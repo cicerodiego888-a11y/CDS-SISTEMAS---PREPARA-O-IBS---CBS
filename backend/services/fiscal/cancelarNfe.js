@@ -14,6 +14,8 @@ const { validarMotivoTexto } = require('../validacao/validarMotivoTexto');
 const { enviarCancelamento } = require('./cancelamentoRuntime');
 const { ModelType } = require('./core/ModelType');
 
+const cancelamentosEmAndamento = new Set();
+
 function getCancelamentoUrlNfe(ambiente) {
   return Number(ambiente) === 1
     ? 'https://nfe.svrs.rs.gov.br/ws/recepcaoevento/recepcaoevento4.asmx'
@@ -36,7 +38,23 @@ function validarPrazoCancelamento(nota) {
   return { ok: true };
 }
 
-async function cancelarNfe(notaId, justificativa, { forcarPrazo = false } = {}) {
+async function cancelarNfe(notaId, justificativa, opcoes = {}) {
+  const id = Number(notaId);
+  if (!Number.isInteger(id) || id <= 0) {
+    return executarCancelamentoNfe(notaId, justificativa, opcoes);
+  }
+  if (cancelamentosEmAndamento.has(id)) {
+    throw Object.assign(new Error('Já existe um cancelamento desta NF-e em andamento.'), { statusCode: 409 });
+  }
+  cancelamentosEmAndamento.add(id);
+  try {
+    return await executarCancelamentoNfe(notaId, justificativa, opcoes);
+  } finally {
+    cancelamentosEmAndamento.delete(id);
+  }
+}
+
+async function executarCancelamentoNfe(notaId, justificativa, { forcarPrazo = false } = {}) {
   const config = await getFiscalConfig();
   const id = Number(notaId);
   if (!Number.isInteger(id) || id <= 0) {
@@ -52,7 +70,7 @@ async function cancelarNfe(notaId, justificativa, { forcarPrazo = false } = {}) 
     db.get(`
       SELECT * FROM nfe_notas
       WHERE id = ?
-        AND status IN ('autorizada', 'cancelamento_rejeitado')
+        AND status = 'autorizada'
         AND chave_acesso IS NOT NULL AND chave_acesso <> ''
       ORDER BY id DESC LIMIT 1
     `, [id], (err, row) => (err ? reject(err) : resolve(row || null)));
@@ -149,28 +167,37 @@ async function cancelarNfe(notaId, justificativa, { forcarPrazo = false } = {}) 
   }
 
   const raw = String(envio.body || '');
-  const cStatOk = /<cStat>135<\/cStat>|<cStat>136<\/cStat>|<cStat>155<\/cStat>/.test(raw);
-  const statusNovo = cStatOk ? 'cancelada' : 'cancelamento_rejeitado';
-  const protEvento = (raw.match(/<nProt>(\d+)<\/nProt>/) || [])[1] || null;
+  const blocoRetornoEvento = (raw.match(/<infEvento\b[^>]*>([\s\S]*?)<\/infEvento>/i) || [])[1] || '';
+  const cStatEvento = (blocoRetornoEvento.match(/<cStat>(\d+)<\/cStat>/i) || [])[1] || null;
+  const cStatOk = ['135', '136', '155'].includes(cStatEvento);
+  const statusNovo = cStatOk ? 'cancelada' : String(nota.status || 'autorizada');
+  const protEvento = (blocoRetornoEvento.match(/<nProt>(\d+)<\/nProt>/i) || [])[1] || null;
+  const xMotivo = (blocoRetornoEvento.match(/<xMotivo>([\s\S]*?)<\/xMotivo>/i) || [])[1] || null;
+  const dataEventoSefaz = (blocoRetornoEvento.match(/<dhRegEvento>([\s\S]*?)<\/dhRegEvento>/i) || [])[1] || null;
 
   await new Promise((resolve, reject) => {
     db.run(`
       UPDATE nfe_notas SET
-        status = ?,
-        protocolo_cancelamento = COALESCE(?, protocolo_cancelamento),
+        status = CASE WHEN ? = 1 THEN 'cancelada' ELSE status END,
+        protocolo_cancelamento = CASE WHEN ? = 1 THEN COALESCE(?, protocolo_cancelamento) ELSE protocolo_cancelamento END,
         xml_cancelamento = ?,
         updated_at = datetime('now','localtime')
       WHERE id = ?
-    `, [statusNovo, protEvento, raw, nota.id], (err) => (err ? reject(err) : resolve()));
+    `, [cStatOk ? 1 : 0, cStatOk ? 1 : 0, cStatOk ? protEvento : null, raw, nota.id], (err) => (err ? reject(err) : resolve()));
   });
 
   return {
     success: cStatOk,
     status: statusNovo,
+    eventoStatus: cStatOk ? 'cancelamento_confirmado' : 'cancelamento_rejeitado',
     notaId: nota.id,
     chaveAcesso,
     protocolo,
-    protocoloCancelamento: protEvento,
+    protocoloCancelamento: cStatOk ? protEvento : null,
+    cStat: cStatEvento,
+    xMotivo,
+    dataEvento,
+    dataEventoSefaz,
     sefaz: raw,
     source: envio.source
   };

@@ -33,6 +33,11 @@ const {
   consultarPagamentoNaoFiscal,
   registrarPagamentoNaoFiscal
 } = VendaPagamentoService;
+const {
+  confirmarPagamentoTef,
+  cancelarAguardandoPorRecusa,
+  liberarFormaPagamentoTef
+} = require('../services/vendas/VendaAguardandoTefService');
 const { devolverParcial } = VendaDevolucaoService;
 const { cancelarVendaPut, cancelarVendaPost } = VendaCancelamentoService;
 const {
@@ -387,6 +392,15 @@ router.post('/preco-cadastro', (req, res) => {
 
 // Sprint 2.2: PDV exige caixa; demais origens reconhecidas sem validarCaixaAberto
 router.post('/', validarCaixaSeOrigemPdv, criarVenda);
+
+// Confirma venda aguardando_pagamento com TEF já aprovado (sem nova cobrança).
+router.post('/:id/confirmar-tef', validarCaixaSeOrigemPdv, confirmarPagamentoTef);
+
+// Recusa financeira confirmada: cancela só a venda pendente (preserva evidências TEF).
+router.post('/:id/cancelar-aguardando-tef', validarCaixaSeOrigemPdv, cancelarAguardandoPorRecusa);
+
+// Libera forma/tentativa TEF sem cancelar a venda (após cancelamento/recusa confirmados).
+router.post('/:id/liberar-forma-tef', validarCaixaSeOrigemPdv, liberarFormaPagamentoTef);
 
 router.get('/:id/pagamento-nao-fiscal', consultarPagamentoNaoFiscal);
 

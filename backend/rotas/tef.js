@@ -257,6 +257,11 @@ router.post('/continuar', async (req, res) => {
   }
 });
 
+router.get('/transacao/:id/diagnostico-leitura', (req, res) => {
+  const { responderDiagnosticoLeitura } = require('../services/tef/tefDiagnosticoLeituraTef6');
+  return responderDiagnosticoLeitura(req, res);
+});
+
 router.get('/transacao/:id', (req, res) => {
   const id = Number(req.params.id);
 

@@ -1,0 +1,684 @@
+'use strict';
+
+/**
+ * Persistência comercial antes da autorização TEF.
+ * Não inicia autorização financeira (sem NativeHost / pinpad / TX_*).
+ * Estoque só na confirmação.
+ */
+
+const db = require('../../database');
+const moment = require('moment');
+const tefFluxoPagamento = require('../tef/tefFluxoPagamento');
+const tefVinculoVendaService = require('../tef/tefVinculoVendaService');
+const { agoraLocalBrasil } = require('./VendaFinanceiroService');
+const { normalizarTipoVendaItem } = require('../vendaUnidadeHelpers');
+
+const STATUS_AGUARDANDO = 'aguardando_pagamento';
+
+function getAsync(sql, params = []) {
+  return new Promise((resolve, reject) => {
+    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
+  });
+}
+
+function allAsync(sql, params = []) {
+  return new Promise((resolve, reject) => {
+    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
+  });
+}
+
+function runAsync(sql, params = []) {
+  return new Promise((resolve, reject) => {
+    db.run(sql, params, function onRun(err) {
+      if (err) return reject(err);
+      resolve({ lastID: this.lastID, changes: this.changes });
+    });
+  });
+}
+
+function execAsync(sql) {
+  return new Promise((resolve, reject) => {
+    db.run(sql, (err) => (err ? reject(err) : resolve()));
+  });
+}
+
+function paraCentavos(valor) {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return null;
+  return Math.round(numero * 100);
+}
+
+function flagAguardar(body = {}) {
+  return body.aguardar_autorizacao_tef === true
+    || body.aguardar_autorizacao_tef === 1
+    || String(body.aguardar_autorizacao_tef || '').toLowerCase() === 'true';
+}
+
+function montarRespostaPendente(venda) {
+  return {
+    sucesso: true,
+    id: venda.id,
+    venda_id: venda.id,
+    codigo: venda.codigo,
+    status: STATUS_AGUARDANDO,
+    status_pagamento: STATUS_AGUARDANDO,
+    aguardando_autorizacao_tef: true,
+    valor_fiscal: Number(venda.valor_fiscal || 0),
+    valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+    total: Number(venda.total || 0),
+    tef_transacao_id: null,
+    fiscal: null,
+    message: 'Venda persistida aguardando autorização TEF.'
+  };
+}
+
+async function buscarPendentePorIdempotencia(chave) {
+  if (!chave) return null;
+  return getAsync(
+    `SELECT id, codigo, total, desconto, status, status_pagamento,
+            valor_fiscal, valor_nao_fiscal, tef_transacao_id,
+            idempotency_key, idempotency_fingerprint, idempotency_response_json
+     FROM vendas WHERE idempotency_key = ?`,
+    [chave]
+  );
+}
+
+/**
+ * Persiste venda comercial sem autorização TEF e sem baixa de estoque.
+ */
+async function persistirAguardandoTef(req, res) {
+  try {
+    const body = req.body || {};
+    const itens = Array.isArray(body.itens) ? body.itens : [];
+    const total = Math.round(Number(body.total || 0) * 100) / 100;
+    const desconto = Math.round(Number(body.desconto || 0) * 100) / 100;
+    const valorFiscal = Math.round(Number(body.valor_fiscal || 0) * 100) / 100;
+    const valorNaoFiscal = Math.round(Number(body.valor_nao_fiscal || 0) * 100) / 100;
+    const formaPagamento = String(body.forma_pagamento || '').trim() || 'cartao_debito';
+
+    if (!itens.length) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'VENDA_SEM_ITENS',
+        error: 'Informe os itens da venda antes da autorização TEF.'
+      });
+    }
+    if (!(total > 0) || paraCentavos(total) == null) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'VENDA_TOTAL_INVALIDO',
+        error: 'O total da venda é inválido.'
+      });
+    }
+    if (!(valorFiscal > 0) || paraCentavos(valorFiscal) == null) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'VENDA_SEM_VALOR_FISCAL',
+        error: 'A autorização TEF exige valor fiscal positivo persistido.'
+      });
+    }
+    if (paraCentavos(valorFiscal) + paraCentavos(valorNaoFiscal || 0) !== paraCentavos(total)) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'VENDA_DISTRIBUICAO_DIVERGENTE',
+        error: 'Distribuição fiscal diverge do total da venda.'
+      });
+    }
+
+    const idem = req.__vendaIdempotencia || null;
+    if (idem?.chave) {
+      const existente = await buscarPendentePorIdempotencia(idem.chave);
+      if (existente) {
+        if (idem.fingerprint && existente.idempotency_fingerprint
+          && existente.idempotency_fingerprint !== idem.fingerprint) {
+          return res.status(409).json({
+            sucesso: false,
+            codigo: 'CHAVE_IDEMPOTENCIA_VENDA_REUTILIZADA',
+            error: 'A chave já foi usada por outra solicitação de venda.'
+          });
+        }
+        if (String(existente.status) === STATUS_AGUARDANDO
+          || String(existente.status_pagamento) === STATUS_AGUARDANDO) {
+          const resposta = montarRespostaPendente(existente);
+          if (!existente.idempotency_response_json) {
+            await runAsync(
+              `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
+              [JSON.stringify(resposta), existente.id]
+            );
+          }
+          return res.status(200).json(resposta);
+        }
+        if (existente.idempotency_response_json) {
+          try {
+            return res.status(200).json(JSON.parse(existente.idempotency_response_json));
+          } catch (_) { /* fallthrough */ }
+        }
+        return res.status(409).json({
+          sucesso: false,
+          codigo: 'VENDA_JA_FINALIZADA',
+          error: 'Já existe venda com esta chave de idempotência.',
+          venda_id: existente.id,
+          status: existente.status
+        });
+      }
+    }
+
+    const agora = agoraLocalBrasil ? agoraLocalBrasil() : moment().format('YYYY-MM-DD HH:mm:ss');
+    const dataVenda = moment().format('YYYY-MM-DD');
+    const codigo = `VND-AGT-${moment().format('YYYYMMDDHHmmss')}-${Math.floor(Math.random() * 900 + 100)}`;
+
+    await execAsync('BEGIN IMMEDIATE');
+    let vendaId;
+    try {
+      const insert = await runAsync(
+        `INSERT INTO vendas (
+          codigo, data_venda, cliente_id, total, desconto, forma_pagamento, status,
+          caixa_sessao_id, caixa_id, terminal_id, operador_id,
+          valor_fiscal, valor_nao_fiscal, status_pagamento, tef_transacao_id,
+          tipo_venda, origem, idempotency_key, idempotency_fingerprint, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        [
+          codigo,
+          dataVenda,
+          body.cliente_id || null,
+          total,
+          desconto,
+          formaPagamento,
+          STATUS_AGUARDANDO,
+          req.caixaSessaoId || null,
+          req.caixaId || null,
+          req.terminalId || null,
+          req.operadorId || null,
+          valorFiscal,
+          valorNaoFiscal,
+          STATUS_AGUARDANDO,
+          String(body.tipo_venda || 'BALCAO').toUpperCase(),
+          String(req.vendaContext?.origem || body.origem || 'PDV').toUpperCase(),
+          idem?.chave || null,
+          idem?.fingerprint || null,
+          agora
+        ]
+      );
+      vendaId = Number(insert.lastID);
+
+      for (const item of itens) {
+        const qtd = Number(item.quantidade || 0);
+        const preco = Number(item.preco_unitario || 0);
+        const subtotal = Number(item.subtotal != null ? item.subtotal : (qtd * preco));
+        const qFiscal = Number(item.quantidade_fiscal != null ? item.quantidade_fiscal : qtd);
+        const qNaoFiscal = Number(item.quantidade_nao_fiscal || 0);
+        const vFiscal = Number(item.valor_fiscal != null ? item.valor_fiscal : subtotal);
+        const vNaoFiscal = Number(item.valor_nao_fiscal || 0);
+        const tipoVenda = normalizarTipoVendaItem(item);
+        await runAsync(
+          `INSERT INTO vendas_itens (
+            venda_id, produto_id, quantidade, preco_unitario, preco_unitario_interno,
+            desconto_percentual, desconto_valor, desconto_manual, promocao_id,
+            desconto_atacado, tipo_preco, subtotal, item_fiscal,
+            quantidade_fiscal, quantidade_nao_fiscal, valor_fiscal, valor_nao_fiscal,
+            tipo_venda, modo_venda
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            vendaId,
+            Number(item.produto_id),
+            qtd,
+            preco,
+            item.preco_unitario_interno != null ? Number(item.preco_unitario_interno) : preco,
+            Number(item.desconto_percentual || 0),
+            Number(item.desconto_valor || 0),
+            Number(item.desconto_manual || 0) === 1 ? 1 : 0,
+            item.promocao_id || null,
+            Number(item.desconto_atacado || 0),
+            item.tipo_preco || 'varejo',
+            subtotal,
+            qFiscal > 0 ? 1 : 0,
+            qFiscal,
+            qNaoFiscal,
+            vFiscal,
+            vNaoFiscal,
+            tipoVenda,
+            item.modo_venda || 'peso'
+          ]
+        );
+      }
+
+      const resposta = montarRespostaPendente({
+        id: vendaId,
+        codigo,
+        total,
+        valor_fiscal: valorFiscal,
+        valor_nao_fiscal: valorNaoFiscal
+      });
+
+      await runAsync(
+        `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
+        [JSON.stringify(resposta), vendaId]
+      );
+
+      await execAsync('COMMIT');
+      return res.status(200).json(resposta);
+    } catch (err) {
+      try { await execAsync('ROLLBACK'); } catch (_) { /* ignore */ }
+      if (/UNIQUE constraint failed: vendas\.idempotency_key/i.test(String(err.message || ''))) {
+        const existente = await buscarPendentePorIdempotencia(idem?.chave);
+        if (existente) {
+          return res.status(200).json(montarRespostaPendente(existente));
+        }
+      }
+      throw err;
+    }
+  } catch (error) {
+    console.error('persistirAguardandoTef:', error);
+    return res.status(500).json({
+      sucesso: false,
+      codigo: 'VENDA_AGUARDANDO_TEF_FALHA',
+      error: error.message || 'Falha ao persistir venda aguardando TEF.'
+    });
+  }
+}
+
+async function confirmarPagamentoTef(req, res) {
+  const vendaId = Number(req.params.id);
+  const body = req.body || {};
+  const tefTransacaoId = Number(
+    body.tef_transacao_id || body.transacao_id || body.tef?.transacao_id || 0
+  );
+
+  if (!Number.isInteger(vendaId) || vendaId <= 0) {
+    return res.status(400).json({ sucesso: false, codigo: 'VENDA_ID_INVALIDO', error: 'venda_id inválido.' });
+  }
+  if (!Number.isInteger(tefTransacaoId) || tefTransacaoId <= 0) {
+    return res.status(400).json({
+      sucesso: false,
+      codigo: 'TEF_TRANSACAO_ID_INVALIDO',
+      error: 'tef_transacao_id obrigatório para confirmar a venda.'
+    });
+  }
+
+  try {
+    const venda = await getAsync(
+      `SELECT id, codigo, total, desconto, status, status_pagamento, valor_fiscal,
+              valor_nao_fiscal, forma_pagamento, tef_transacao_id
+       FROM vendas WHERE id = ?`,
+      [vendaId]
+    );
+    if (!venda) {
+      return res.status(404).json({ sucesso: false, codigo: 'VENDA_INEXISTENTE', error: 'Venda não encontrada.' });
+    }
+
+    if (String(venda.status) === 'concluida' && String(venda.status_pagamento) === 'quitada'
+      && Number(venda.tef_transacao_id) === tefTransacaoId) {
+      return res.status(200).json({
+        sucesso: true,
+        id: venda.id,
+        venda_id: venda.id,
+        codigo: venda.codigo,
+        status: 'concluida',
+        status_pagamento: 'quitada',
+        tef_transacao_id: tefTransacaoId,
+        valor_fiscal: Number(venda.valor_fiscal || 0),
+        valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+        total: Number(venda.total || 0),
+        message: 'Venda já confirmada com este TEF.',
+        ja_confirmada: true
+      });
+    }
+
+    if (String(venda.status) !== STATUS_AGUARDANDO
+      && String(venda.status_pagamento) !== STATUS_AGUARDANDO) {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: 'VENDA_NAO_AGUARDA_TEF',
+        error: 'Venda não está aguardando autorização TEF.',
+        status: venda.status,
+        status_pagamento: venda.status_pagamento
+      });
+    }
+
+    const tef = await getAsync(
+      `SELECT id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente,
+              comprovante_cliente, comprovante_estabelecimento, venda_id, idempotency_key
+       FROM tef_transacoes WHERE id = ?`,
+      [tefTransacaoId]
+    );
+    if (!tef) {
+      return res.status(404).json({
+        sucesso: false,
+        codigo: 'TEF_TRANSACAO_AUSENTE',
+        error: 'Transação TEF não encontrada.'
+      });
+    }
+    if (String(tef.status || '').toLowerCase() !== 'aprovado') {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: 'TEF_NAO_APROVADO',
+        error: 'Só é possível confirmar venda com TEF aprovado.',
+        status_tef: tef.status
+      });
+    }
+    if (paraCentavos(tef.valor) !== paraCentavos(venda.valor_fiscal)) {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: 'TEF_VALOR_DIVERGENTE',
+        error: 'Valor do TEF diverge do valor fiscal da venda.'
+      });
+    }
+    if (tef.venda_id != null && Number(tef.venda_id) !== vendaId) {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: 'TEF_VINCULO_CONFLITO',
+        error: `TEF já vinculado à venda ${tef.venda_id}.`
+      });
+    }
+
+    const vinculo = await tefVinculoVendaService.vincularTransacaoAVenda(tefTransacaoId, vendaId);
+    if (!vinculo.sucesso) {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: vinculo.codigo || 'TEF_VINCULO_FALHA',
+        error: vinculo.mensagem || 'Falha ao vincular TEF à venda.'
+      });
+    }
+
+    const forma = tefFluxoPagamento.formaPagamentoGravacaoFiscal
+      ? tefFluxoPagamento.formaPagamentoGravacaoFiscal(tef.tipo || venda.forma_pagamento)
+      : (tef.tipo || venda.forma_pagamento || 'cartao_debito');
+
+    await execAsync('BEGIN IMMEDIATE');
+    try {
+      const upd = await runAsync(
+        `UPDATE vendas
+         SET status = 'concluida',
+             status_pagamento = 'quitada',
+             tef_transacao_id = ?,
+             forma_pagamento = COALESCE(?, forma_pagamento)
+         WHERE id = ?
+           AND (status = ? OR status_pagamento = ?)`,
+        [tefTransacaoId, forma, vendaId, STATUS_AGUARDANDO, STATUS_AGUARDANDO]
+      );
+      if (Number(upd.changes) !== 1) {
+        throw Object.assign(new Error('Não foi possível concluir a venda aguardando TEF.'), {
+          code: 'VENDA_CONFIRMAR_RACE'
+        });
+      }
+
+      await runAsync(
+        `INSERT INTO venda_recebimentos
+          (venda_id, tipo_recebimento, forma_pagamento, valor, tef_transacao_id, nsu, autorizacao, status)
+         VALUES (?, 'fiscal', ?, ?, ?, ?, ?, 'aprovado')`,
+        [
+          vendaId,
+          forma,
+          Number(venda.valor_fiscal || 0),
+          tefTransacaoId,
+          tef.nsu || body.nsu || null,
+          tef.autorizacao || body.autorizacao || null
+        ]
+      );
+
+      await runAsync(
+        `INSERT INTO venda_pagamentos
+          (venda_id, forma_pagamento, valor, tipo_recebimento,
+           tef_transacao_id, tef_nsu, tef_autorizacao, tef_bandeira, tef_adquirente,
+           tef_comprovante_cliente, tef_comprovante_estabelecimento)
+         VALUES (?, ?, ?, 'A', ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          vendaId,
+          forma,
+          Number(venda.valor_fiscal || 0),
+          tefTransacaoId,
+          tef.nsu || body.nsu || null,
+          tef.autorizacao || body.autorizacao || null,
+          tef.bandeira || body.bandeira || null,
+          tef.adquirente || body.adquirente || null,
+          tef.comprovante_cliente || null,
+          tef.comprovante_estabelecimento || null
+        ]
+      );
+
+      // Baixa de estoque simplificada na confirmação (saldo_fiscal / estoque_atual).
+      const itens = await allAsync(
+        `SELECT id, produto_id, quantidade_fiscal, quantidade_nao_fiscal, quantidade
+         FROM vendas_itens WHERE venda_id = ?`,
+        [vendaId]
+      );
+      for (const item of itens) {
+        const qFiscal = Number(item.quantidade_fiscal || 0);
+        const qNao = Number(item.quantidade_nao_fiscal || 0);
+        const qTotal = qFiscal + qNao > 0 ? qFiscal + qNao : Number(item.quantidade || 0);
+        if (qTotal <= 0) continue;
+        await runAsync(
+          `UPDATE produtos
+           SET saldo_fiscal = CASE
+                 WHEN COALESCE(controla_estoque, 1) = 0 THEN saldo_fiscal
+                 ELSE MAX(0, COALESCE(saldo_fiscal, 0) - ?)
+               END,
+               estoque_atual = CASE
+                 WHEN COALESCE(controla_estoque, 1) = 0 THEN estoque_atual
+                 ELSE MAX(0, COALESCE(estoque_atual, 0) - ?)
+               END
+           WHERE id = ?`,
+          [qFiscal > 0 ? qFiscal : qTotal, qTotal, item.produto_id]
+        );
+      }
+
+      const resposta = {
+        sucesso: true,
+        id: vendaId,
+        venda_id: vendaId,
+        codigo: venda.codigo,
+        status: 'concluida',
+        status_pagamento: 'quitada',
+        tef_transacao_id: tefTransacaoId,
+        nsu: tef.nsu || null,
+        autorizacao: tef.autorizacao || null,
+        valor_fiscal: Number(venda.valor_fiscal || 0),
+        valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+        total: Number(venda.total || 0),
+        fiscal: null,
+        message: 'Venda confirmada com TEF aprovado.'
+      };
+
+      await runAsync(
+        `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
+        [JSON.stringify(resposta), vendaId]
+      );
+
+      await execAsync('COMMIT');
+      return res.status(200).json(resposta);
+    } catch (err) {
+      try { await execAsync('ROLLBACK'); } catch (_) { /* ignore */ }
+      throw err;
+    }
+  } catch (error) {
+    console.error('confirmarPagamentoTef:', error);
+    return res.status(error.code === 'VENDA_CONFIRMAR_RACE' ? 409 : 500).json({
+      sucesso: false,
+      codigo: error.code || 'VENDA_CONFIRMAR_TEF_FALHA',
+      error: error.message || 'Falha ao confirmar venda com TEF.'
+    });
+  }
+}
+
+/**
+ * Libera somente a forma/tentativa de pagamento TEF, preservando a venda e evidências.
+ * Só permite nova cobrança se a tentativa estiver NOT_STARTED / cancelada / recusada.
+ */
+async function liberarFormaPagamentoTef(req, res) {
+  const vendaId = Number(req.params.id);
+  const body = req.body || {};
+  const tefTransacaoId = body.tef_transacao_id != null
+    ? Number(body.tef_transacao_id)
+    : null;
+  const forcarCancelarVenda = body.cancelar_venda === true;
+
+  if (!Number.isInteger(vendaId) || vendaId <= 0) {
+    return res.status(400).json({ sucesso: false, error: 'venda_id inválido.' });
+  }
+
+  try {
+    const venda = await getAsync(
+      `SELECT id, codigo, status, status_pagamento, total, desconto, tef_transacao_id
+       FROM vendas WHERE id = ?`,
+      [vendaId]
+    );
+    if (!venda) {
+      return res.status(404).json({ sucesso: false, error: 'Venda não encontrada.' });
+    }
+    if (String(venda.status) !== STATUS_AGUARDANDO
+      && String(venda.status_pagamento) !== STATUS_AGUARDANDO) {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: 'VENDA_NAO_AGUARDA_TEF',
+        error: 'Somente venda aguardando pagamento permite liberar forma TEF.'
+      });
+    }
+
+    let tef = null;
+    if (Number.isInteger(tefTransacaoId) && tefTransacaoId > 0) {
+      tef = await getAsync(
+        `SELECT id, status, nsu, autorizacao, idempotency_key, valor, tipo, venda_id
+         FROM tef_transacoes WHERE id = ?`,
+        [tefTransacaoId]
+      );
+    } else {
+      tef = await getAsync(
+        `SELECT id, status, nsu, autorizacao, idempotency_key, valor, tipo, venda_id
+         FROM tef_transacoes
+         WHERE venda_id = ?
+         ORDER BY id DESC LIMIT 1`,
+        [vendaId]
+      );
+    }
+
+    if (tef) {
+      const status = String(tef.status || '').toLowerCase();
+      if (status === 'aprovado') {
+        return res.status(409).json({
+          sucesso: false,
+          codigo: 'TEF_APROVADO_EXIGE_ESTORNO',
+          error: 'Pagamento aprovado exige procedimento oficial de estorno/cancelamento financeiro.',
+          tef_transacao_id: tef.id,
+          podeNovaCobranca: false
+        });
+      }
+      if (status === 'pendente') {
+        return res.status(409).json({
+          sucesso: false,
+          codigo: 'TEF_RESULTADO_DESCONHECIDO',
+          error: 'Resultado desconhecido — não é seguro cobrar novamente; verifique a operação.',
+          tef_transacao_id: tef.id,
+          estado: 'UNKNOWN',
+          podeNovaCobranca: false
+        });
+      }
+      if (status !== 'negado' && status !== 'cancelado' && status !== 'erro') {
+        return res.status(409).json({
+          sucesso: false,
+          codigo: 'TEF_ESTADO_NAO_LIBERA',
+          error: 'Estado da tentativa não libera nova cobrança automaticamente.',
+          status_tef: tef.status,
+          podeNovaCobranca: false
+        });
+      }
+    }
+
+    if (forcarCancelarVenda) {
+      return cancelarAguardandoPorRecusa(req, res);
+    }
+
+    // Preserva venda e itens; não apaga TEF/NSU/comprovantes.
+    await runAsync(
+      `INSERT INTO tef_logs (transacao_id, tipo, mensagem, payload, criado_em, hash_integridade)
+       VALUES (?, 'TEF_FORMA_PAGAMENTO_LIBERADA', ?, ?, datetime('now'), ?)`,
+      [
+        tef ? tef.id : null,
+        'Forma de pagamento liberada; venda preservada para nova tentativa',
+        JSON.stringify({
+          vendaId,
+          tef_transacao_id: tef ? tef.id : null,
+          status_tef: tef ? tef.status : null,
+          nsu: tef ? tef.nsu : null,
+          autorizacao: tef ? tef.autorizacao : null,
+          novaCobranca: true
+        }),
+        require('crypto')
+          .createHash('sha256')
+          .update(`liberar-forma-${vendaId}-${tef ? tef.id : 0}-${Date.now()}`)
+          .digest('hex')
+      ]
+    );
+
+    return res.status(200).json({
+      sucesso: true,
+      venda_id: vendaId,
+      codigo: venda.codigo,
+      status: venda.status,
+      status_pagamento: venda.status_pagamento,
+      total: Number(venda.total || 0),
+      desconto: Number(venda.desconto || 0),
+      tef_transacao_id: tef ? tef.id : null,
+      status_tef: tef ? tef.status : null,
+      podeNovaCobranca: true,
+      itens_preservados: true,
+      evidencias_preservadas: true,
+      message: 'Forma de pagamento liberada. Escolha outra modalidade ou nova tentativa TEF.'
+    });
+  } catch (error) {
+    console.error('liberarFormaPagamentoTef:', error);
+    return res.status(500).json({ sucesso: false, error: error.message });
+  }
+}
+
+/**
+ * Recusa financeira confirmada: cancela só a venda pendente. Não apaga TEF.
+ */
+async function cancelarAguardandoPorRecusa(req, res) {
+  const vendaId = Number(req.params.id);
+  if (!Number.isInteger(vendaId) || vendaId <= 0) {
+    return res.status(400).json({ sucesso: false, error: 'venda_id inválido.' });
+  }
+  try {
+    const venda = await getAsync(
+      `SELECT id, status, status_pagamento, tef_transacao_id FROM vendas WHERE id = ?`,
+      [vendaId]
+    );
+    if (!venda) {
+      return res.status(404).json({ sucesso: false, error: 'Venda não encontrada.' });
+    }
+    if (String(venda.status) !== STATUS_AGUARDANDO
+      && String(venda.status_pagamento) !== STATUS_AGUARDANDO) {
+      return res.status(409).json({
+        sucesso: false,
+        codigo: 'VENDA_NAO_AGUARDA_TEF',
+        error: 'Somente venda aguardando TEF pode ser cancelada por recusa.',
+        status: venda.status
+      });
+    }
+    await runAsync(
+      `UPDATE vendas
+       SET status = 'cancelada',
+           status_pagamento = 'cancelada'
+       WHERE id = ? AND (status = ? OR status_pagamento = ?)`,
+      [vendaId, STATUS_AGUARDANDO, STATUS_AGUARDANDO]
+    );
+    return res.status(200).json({
+      sucesso: true,
+      venda_id: vendaId,
+      status: 'cancelada',
+      message: 'Venda pendente cancelada após recusa TEF. Evidências financeiras preservadas.'
+    });
+  } catch (error) {
+    return res.status(500).json({ sucesso: false, error: error.message });
+  }
+}
+
+module.exports = {
+  STATUS_AGUARDANDO,
+  flagAguardar,
+  persistirAguardandoTef,
+  confirmarPagamentoTef,
+  cancelarAguardandoPorRecusa,
+  liberarFormaPagamentoTef,
+  montarRespostaPendente
+};

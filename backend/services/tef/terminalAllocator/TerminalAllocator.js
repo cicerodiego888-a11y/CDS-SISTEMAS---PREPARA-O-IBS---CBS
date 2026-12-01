@@ -5,7 +5,8 @@
  *
  * Controle de ocupação por terminal lógico + runtime (ex. Destaxa global).
  * Não altera locks financeiros (tefLockService / TEF-13/14).
- * Store em memória — após reinício, leases são recuperados como liberados.
+ * Store em memória. No reinício, ocupação comum pode ser encerrada.
+ * Lease com risco financeiro inconclusivo permanece; não recebe RECUPERACAO_REINICIO.
  */
 
 const crypto = require('crypto');
@@ -238,7 +239,6 @@ class TerminalAllocator {
     const reason = String(motivo || '');
     if (lease.resultadoFinanceiroInconclusivo
       && reason !== RELEASE_REASONS.FORCAR_ADMIN
-      && reason !== RELEASE_REASONS.RECUPERACAO_REINICIO
       && opcoes.forcar !== true) {
       return {
         ok: false,
@@ -280,30 +280,44 @@ class TerminalAllocator {
     };
   }
 
+  _riscoFinanceiro(lease) {
+    if (!lease || lease.liberado) return false;
+    if (lease.resultadoFinanceiroInconclusivo === true) return true;
+    const meta = lease.meta || {};
+    return meta.protecaoFinanceira === true || meta.recuperacao === true;
+  }
+
   /**
-   * Recuperação após reinício: limpa todos os leases em memória.
-   * Não toca tef_transacoes / pendências financeiras.
+   * Recuperação após reinício. Encerra só ocupação sem risco financeiro.
+   * Não libera, não apaga e não marca RECUPERACAO_REINICIO em lease inconclusivo.
+   * Não toca tef_transacoes.
    */
   recuperarAposReinicio() {
     const ativos = this.listarLeasesAtivos().map((l) => criarLease(l));
-    for (const lease of this._leases.values()) {
-      if (!lease.liberado) {
-        this._removerIndices(lease);
-        lease.liberado = true;
-        lease.liberadoEm = new Date(this._now()).toISOString();
-        lease.motivoLiberacao = RELEASE_REASONS.RECUPERACAO_REINICIO;
-        // Inconclusivas financeiras permanecem no TefManager/TEF-14 — só zera ocupação em memória
-        lease.resultadoFinanceiroInconclusivo = false;
+    const preservados = [];
+    const liberados = [];
+    for (const lease of [...this._leases.values()]) {
+      if (lease.liberado) continue;
+      if (this._riscoFinanceiro(lease)) {
+        preservados.push(criarLease(lease));
+        continue;
       }
+      this._removerIndices(lease);
+      lease.liberado = true;
+      lease.liberadoEm = new Date(this._now()).toISOString();
+      lease.motivoLiberacao = RELEASE_REASONS.RECUPERACAO_REINICIO;
+      liberados.push(criarLease(lease));
+      this._leases.delete(lease.leaseId);
     }
-    this._porTerminal.clear();
-    this._porRuntime.clear();
-    this._leases.clear();
     return {
       ok: true,
-      liberados: ativos.length,
+      liberados: liberados.length,
+      preservados: preservados.length,
       leasesAnteriores: ativos,
-      mensagem: 'Ocupações em memória recuperadas após reinício (financeiro inconclusivo permanece no TEF-14)'
+      leasesPreservados: preservados,
+      mensagem: preservados.length
+        ? 'Ocupação comum encerrada; lease com risco financeiro inconclusivo preservado'
+        : 'Ocupações sem risco financeiro encerradas após reinício'
     };
   }
 

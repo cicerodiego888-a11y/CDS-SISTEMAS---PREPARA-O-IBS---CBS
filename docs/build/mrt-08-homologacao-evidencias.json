@@ -1,5 +1,5 @@
 {
-  "geradoEm": "2026-10-30T09:54:46.819Z",
+  "geradoEm": "2026-11-30T14:36:14.315Z",
   "total": 13,
   "aprovados": 13,
   "reprovados": 0,
@@ -7,7 +7,7 @@
     {
       "cenario": "C1: 1 PC / 1 PDV / 1 terminal TEF",
       "esperado": "sucesso LOCAL + lease + identidades separadas",
-      "obtido": "sucesso=true lease=lease_01925d4a1e5fa61a tip=tef-pdv1 loc=LOCAL",
+      "obtido": "sucesso=true lease=lease_8fd4c40049666994 tip=tef-pdv1 loc=LOCAL",
       "ok": true,
       "evidencia": {
         "codigo": "REGISTRY_RESOLVED",
@@ -30,7 +30,7 @@
       "obtido": "a=true b=false/RUNTIME_OCUPADO",
       "ok": true,
       "evidencia": {
-        "leaseA": "lease_239bd0a52ed434f5",
+        "leaseA": "lease_976e6ae149d85c94",
         "conflito": "RUNTIME"
       }
     },
@@ -86,7 +86,7 @@
       "obtido": "sucesso=true modo=ALLOCATE tip=singleton:instalacao miss=true",
       "ok": true,
       "evidencia": {
-        "leaseId": "lease_425f359ce1a56c58",
+        "leaseId": "lease_b8641cfd00618e4c",
         "codigo": "ROUTE_OK"
       }
     },

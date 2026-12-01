@@ -111,6 +111,23 @@ function criarTransacaoExclusiva(dados, callback) {
   });
 }
 
+function listarTransacoesComBloqueioFinanceiro(callback) {
+  const consultar = () => db.all(`
+    SELECT id, status, provedor, venda_id, tipo
+    FROM tef_transacoes
+    WHERE status = 'pendente'
+       OR (status = 'aprovado' AND venda_id IS NULL)
+    ORDER BY id ASC
+  `, [], (err, rows) => {
+    if (err) return callback(err, []);
+    callback(null, rows || []);
+  });
+  if (typeof db.whenReady === 'function') {
+    return db.whenReady((erro) => (erro ? callback(erro, []) : consultar()));
+  }
+  return consultar();
+}
+
 /** Transações TEF sem desfecho seguro (status `pendente`), mais antigas primeiro. */
 function listarTransacoesPendentes(callback) {
   if (typeof db.whenReady === 'function') {
@@ -220,8 +237,36 @@ function obterTransacaoPorId(id, callback) {
   });
 }
 
+function comTransacao(trabalho) {
+  return new Promise((resolve, reject) => {
+    db.run('BEGIN IMMEDIATE', (beginErr) => {
+      if (beginErr) return reject(beginErr);
+      Promise.resolve()
+        .then(trabalho)
+        .then((resultado) => {
+          db.run('COMMIT', (commitErr) => (commitErr ? reject(commitErr) : resolve(resultado)));
+        })
+        .catch((error) => {
+          db.run('ROLLBACK', () => reject(error));
+        });
+    });
+  });
+}
+
 function atualizarTransacao(id, dados, callback, condicoes = {}) {
   return atualizarTransacaoNaConexao(db, id, dados, callback, condicoes);
+}
+
+const CAMPOS_PRESERVADOS = Object.freeze([
+  'adquirente',
+  'bandeira',
+  'nsu',
+  'autorizacao',
+  'codigo_transacao'
+]);
+
+function limpezaExplicitaAutorizada(dados, campo) {
+  return Array.isArray(dados && dados.limparCampos) && dados.limparCampos.includes(campo);
 }
 
 function atualizarTransacaoNaConexao(dbExec, id, dados, callback, condicoes = {}) {
@@ -243,34 +288,39 @@ function atualizarTransacaoNaConexao(dbExec, id, dados, callback, condicoes = {}
     parametrosWhere.push(condicoes.payloadEsperado);
   }
 
-  dbExec.run(`
-    UPDATE tef_transacoes
-    SET
-      venda_id = COALESCE(?, venda_id),
-      status = ?,
-      adquirente = ?,
-      bandeira = ?,
-      nsu = ?,
-      autorizacao = ?,
-      codigo_transacao = ?,
-      comprovante_cliente = COALESCE(?, comprovante_cliente),
-      comprovante_estabelecimento = COALESCE(?, comprovante_estabelecimento),
-      payload_retorno = COALESCE(?, payload_retorno),
-      atualizado_em = datetime('now')
-    WHERE ${where.join(' AND ')}
-  `, [
-    dados.venda_id || null,
-    dados.status,
-    dados.adquirente || null,
-    dados.bandeira || null,
-    dados.nsu || null,
-    dados.autorizacao || null,
-    dados.codigo_transacao || null,
+  const atribuicoes = ['venda_id = COALESCE(?, venda_id)'];
+  const parametros = [dados.venda_id || null];
+  if (typeof dados.status === 'string' && dados.status) {
+    atribuicoes.push('status = ?');
+    parametros.push(dados.status);
+  }
+  for (const campo of CAMPOS_PRESERVADOS) {
+    if (!Object.prototype.hasOwnProperty.call(dados, campo)) continue;
+    const valor = dados[campo];
+    const limpar = valor == null || valor === '';
+    if (limpar && !limpezaExplicitaAutorizada(dados, campo)) continue;
+    atribuicoes.push(`${campo} = ?`);
+    parametros.push(limpar ? null : valor);
+  }
+  atribuicoes.push(
+    'comprovante_cliente = COALESCE(?, comprovante_cliente)',
+    'comprovante_estabelecimento = COALESCE(?, comprovante_estabelecimento)',
+    'payload_retorno = COALESCE(?, payload_retorno)',
+    "atualizado_em = datetime('now')"
+  );
+  parametros.push(
     camposCriptografados.comprovanteClienteCriptografado,
     camposCriptografados.comprovanteEstabelecimentoCriptografado,
     camposCriptografados.payloadRetornoCriptografado,
     ...parametrosWhere
-  ], function (err) {
+  );
+
+  dbExec.run(`
+    UPDATE tef_transacoes
+    SET
+      ${atribuicoes.join(',\n      ')}
+    WHERE ${where.join(' AND ')}
+  `, parametros, function (err) {
     if (err) return callback(err);
     if (condicoes.exigirUmaLinha === true && this.changes !== 1) {
       const conflito = new Error(`Atualização TEF concorrente ou registro ausente: ${id}`);
@@ -316,12 +366,14 @@ module.exports = {
   criarTransacao,
   criarTransacaoExclusiva,
   listarTransacoesPendentes,
+  listarTransacoesComBloqueioFinanceiro,
   listarTransacoesFinalizadas,
   listarIdsTransacoesComTentativaReconciliacao,
   listarEvidenciasReconciliacao,
   obterTransacaoPorId,
   atualizarTransacao,
   atualizarTransacaoNaConexao,
+  comTransacao,
   registrarLog,
   registrarAcesso
 };

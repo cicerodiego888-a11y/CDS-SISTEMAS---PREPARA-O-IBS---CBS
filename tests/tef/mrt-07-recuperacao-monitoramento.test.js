@@ -264,7 +264,7 @@ console.log('=== MRT-07 — Recuperação e monitoramento ===\n');
     assert.strictEqual(r2.autoRetry, false);
   });
 
-  await test('sincronizar holds remove apenas quando pendência sumiu', () => {
+  await test('sincronizar holds não libera bloqueio financeiro inconclusivo', () => {
     allocator.resetParaTestes();
     pendenciasMem = [{
       transacaoId: '700',
@@ -279,10 +279,10 @@ console.log('=== MRT-07 — Recuperação e monitoramento ===\n');
     assert.ok(s1.mantidos.length >= 1);
     assert.strictEqual(s1.autoAprovacao, false);
 
-    // pendência resolvida (TEF-14 externo) → remove hold
+    // Lista vazia não libera bloqueio financeiro inconclusivo.
     const s2 = recovery.sincronizarHoldsComPendencias({ pendenciasCompletas: [] });
-    assert.ok(s2.removidos.length >= 1);
-    assert.strictEqual(allocator.statusRuntime('runtime:destaxa:global').ocupado, false);
+    assert.strictEqual(s2.removidos.length, 0);
+    assert.strictEqual(allocator.statusRuntime('runtime:destaxa:global').ocupado, true);
   });
 
   await test('monitor diferencia livre / ocupado / indisponível / recuperação', () => {

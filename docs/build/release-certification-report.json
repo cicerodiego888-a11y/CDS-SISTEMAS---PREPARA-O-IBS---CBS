@@ -2,29 +2,29 @@
   "schema": "cds-release-certification/v1",
   "sprint": "RC4.32.0",
   "status": "APROVADA",
-  "geradoEm": "2026-11-13T20:48:40.421Z",
+  "geradoEm": "2026-11-25T18:24:55.919Z",
   "ambiente": {
     "versao": "1.0.3",
-    "commit": "3176ac0",
-    "build": "2026-11-13T19:32:31.451Z",
-    "hashAppAsar": "8746ff2753f315b87b026a73aba4c3371f1dce6d7d08b3bbf5f1c9dbf071f5fd",
+    "commit": "d04b7c9",
+    "build": "2026-11-23T21:04:14.859Z",
+    "hashAppAsar": "46ffa4afddff92c18dba4cae75fce4e4a5758b237d23104788300e0defed7c77",
     "origem": "instalador-desatualizado"
   },
   "modulos": {
     "inicializacao": {
       "ok": true,
       "titulo": "Inicialização do ERP",
-      "detalhe": "DB ok | pacote: instalador-desatualizado | asar: 8746ff2753f3…"
+      "detalhe": "DB ok | pacote: instalador-desatualizado | asar: 46ffa4afddff…"
     },
     "login": {
       "ok": true,
       "titulo": "Login",
-      "detalhe": "user=rc4320_1794602919949 perfil=SUPER_ADMIN"
+      "detalhe": "user=rc4320_1795631095050 perfil=SUPER_ADMIN"
     },
     "produtos": {
       "ok": true,
       "titulo": "Cadastro de Produtos",
-      "detalhe": "CRUD ok | embalagem CX×12 | codigo=RC4320-1794602918783-P"
+      "detalhe": "CRUD ok | embalagem CX×12 | codigo=RC4320-1795631091648-P"
     },
     "compras": {
       "ok": true,
@@ -69,16 +69,16 @@
     "performance": {
       "ok": true,
       "titulo": "Performance",
-      "detalhe": "1.6s | mem 28.9MB | sql=16"
+      "detalhe": "4.3s | mem 28.9MB | sql=16"
     }
   },
   "estatisticas": {
-    "tempoTotalMs": 1638,
-    "tempoTotalSeg": 1.6,
+    "tempoTotalMs": 4273,
+    "tempoTotalSeg": 4.3,
     "memoriaMaxMb": 28.9,
-    "memoriaAtualMb": 28.8,
-    "cpuUserMs": 781,
-    "cpuSystemMs": 500,
+    "memoriaAtualMb": 26.4,
+    "cpuUserMs": 1516,
+    "cpuSystemMs": 890,
     "quantidadeEtapas": 12,
     "quantidadeExcecoes": 0,
     "quantidadeConsultasSql": 16,
@@ -90,96 +90,96 @@
       {
         "nome": "inicializacao",
         "resultado": "OK",
-        "tempoMs": 1036,
-        "memoriaMb": 14.1,
-        "detalhe": "DB ok | pacote: instalador-desatualizado | asar: 8746ff2753f3…"
+        "tempoMs": 3160,
+        "memoriaMb": 14,
+        "detalhe": "DB ok | pacote: instalador-desatualizado | asar: 46ffa4afddff…"
       },
       {
         "nome": "login",
         "resultado": "OK",
-        "tempoMs": 280,
+        "tempoMs": 421,
         "memoriaMb": 27.9,
-        "detalhe": "user=rc4320_1794602919949 perfil=SUPER_ADMIN"
+        "detalhe": "user=rc4320_1795631095050 perfil=SUPER_ADMIN"
       },
       {
         "nome": "produtos",
         "resultado": "OK",
-        "tempoMs": 32,
+        "tempoMs": 38,
         "memoriaMb": 28.9,
-        "detalhe": "CRUD ok | embalagem CX×12 | codigo=RC4320-1794602918783-P"
+        "detalhe": "CRUD ok | embalagem CX×12 | codigo=RC4320-1795631091648-P"
       },
       {
         "nome": "compras",
         "resultado": "OK",
-        "tempoMs": 256,
-        "memoriaMb": 26.7,
+        "tempoMs": 592,
+        "memoriaMb": 24.3,
         "detalhe": "NF-e …00000064 | status=EM_REVISAO"
       },
       {
         "nome": "miip",
         "resultado": "OK",
-        "tempoMs": 10,
-        "memoriaMb": 27.6,
+        "tempoMs": 27,
+        "memoriaMb": 25.2,
         "detalhe": "MUC 10×12 → 120 UN (MULTIPLICADOR)"
       },
       {
         "nome": "central",
         "resultado": "OK",
         "tempoMs": 0,
-        "memoriaMb": 27.6,
+        "memoriaMb": 25.2,
         "detalhe": "documento 000064 processado"
       },
       {
         "nome": "financeiro",
         "resultado": "OK",
         "tempoMs": 1,
-        "memoriaMb": 27.7,
+        "memoriaMb": 25.2,
         "detalhe": "parser financeiro OK | parcela R$500 | registros financeiro=0"
       },
       {
         "nome": "estoque",
         "resultado": "OK",
         "tempoMs": 10,
-        "memoriaMb": 27.8,
+        "memoriaMb": 25.4,
         "detalhe": "fiscal=6+3 | total=15 UN"
       },
       {
         "nome": "nfce",
         "resultado": "OK",
-        "tempoMs": 1,
-        "memoriaMb": 27.9,
+        "tempoMs": 4,
+        "memoriaMb": 25.5,
         "detalhe": "homologação dest.xNome + módulo emissor presente"
       },
       {
         "nome": "nfe",
         "resultado": "OK",
-        "tempoMs": 3,
-        "memoriaMb": 28,
+        "tempoMs": 6,
+        "memoriaMb": 25.6,
         "detalhe": "autorização cStat=100 | protocolo=123"
       },
       {
         "nome": "relatorios",
         "resultado": "OK",
-        "tempoMs": 2,
-        "memoriaMb": 28.7,
+        "tempoMs": 4,
+        "memoriaMb": 26.2,
         "detalhe": "compras=0 fin=0 prod=0"
       },
       {
         "nome": "performance",
         "resultado": "OK",
         "tempoMs": 0,
-        "memoriaMb": 28.7,
-        "detalhe": "1.6s | mem 28.9MB | sql=16"
+        "memoriaMb": 26.2,
+        "detalhe": "4.3s | mem 28.9MB | sql=16"
       }
     ],
     "excecoes": [],
     "resumo": {
-      "tempoTotalMs": 1638,
-      "tempoTotalSeg": 1.6,
+      "tempoTotalMs": 4273,
+      "tempoTotalSeg": 4.3,
       "memoriaMaxMb": 28.9,
-      "memoriaAtualMb": 28.8,
-      "cpuUserMs": 781,
-      "cpuSystemMs": 500,
+      "memoriaAtualMb": 26.4,
+      "cpuUserMs": 1516,
+      "cpuSystemMs": 890,
       "quantidadeEtapas": 12,
       "quantidadeExcecoes": 0,
       "quantidadeConsultasSql": 16,

@@ -44,8 +44,27 @@ async function processarFluxoPagamentoVenda({
   acrescimo,
   subtotalBruto,
   debugDescontoFiscal,
-  origem
+  origem,
+  itensComerciais,
+  aguardarAutorizacaoTef = false
 }) {
+  // PDV persiste a venda e autoriza via /tef/pagar com venda_id — não iniciar TEF aqui.
+  if (aguardarAutorizacaoTef === true) {
+    return {
+      sucesso: true,
+      statusPagamento: 'aguardando_pagamento',
+      recebimentos: [],
+      distribuicao: {
+        recebimentosFiscal: [],
+        recebimentosNaoFiscal: [],
+        saldoFiscal: 0,
+        saldoNaoFiscal: 0
+      },
+      resultadoFiscal: { sucesso: true, tipo: 'aguardando_tef_pdv', transacoes: [] },
+      pagamentoIntegralConfirmado: false,
+      proximaAcao: 'aguardar_autorizacao_tef'
+    };
+  }
   // Validações básicas — totalFiscal/totalNaoFiscal DEVEM ser líquidos (RC7.10.1 / FISCAL-4.0.2)
   totalFiscal = Number(totalFiscal || 0);
   totalNaoFiscal = Number(totalNaoFiscal || 0);
@@ -61,10 +80,10 @@ async function processarFluxoPagamentoVenda({
     totalLiquidoEsperado
   );
 
-  if (pagamentosEntrada.some((pagamento) => pagamento.tef_transacao_id)) {
+  if (pagamentosEntrada.some((pagamento) => pagamento.tef_transacao_id) && !tefHabilitado) {
     return {
       sucesso: false,
-      erro: 'Transações TEF informadas pelo cliente não comprovam autorização fiscal.'
+      erro: 'Transação TEF informada exige o fluxo TEF para comprovar a aprovação persistida.'
     };
   }
   
@@ -147,7 +166,8 @@ async function processarFluxoPagamentoVenda({
     totalFiscal,
     tefHabilitado,
     formaPagamento,
-    origem
+    origem,
+    itensComerciais
   });
   
   if (!resultadoFiscal.sucesso) {
@@ -214,7 +234,8 @@ async function processarRecebimentoFiscal({
   totalFiscal,
   tefHabilitado,
   formaPagamento,
-  origem
+  origem,
+  itensComerciais
 }) {
   // Se não há fiscal, não processa nada
   if (totalFiscal <= 0 || !recebimentosFiscal || recebimentosFiscal.length === 0) {
@@ -231,16 +252,33 @@ async function processarRecebimentoFiscal({
   });
   
   if (deveUsarTef) {
-    return await processarTEFFiscal(recebimentosFiscal, origem, totalFiscal);
+    return await processarTEFFiscal(recebimentosFiscal, origem, totalFiscal, itensComerciais);
   } else {
     return await processarConfirmacaoManualFiscal(recebimentosFiscal);
   }
 }
 
+async function obterTransacaoTefPersistida(id) {
+  const repository = require('./tef/tefRepository');
+  return new Promise((resolve, reject) => {
+    repository.obterTransacaoPorId(id, (error, row) => (error ? reject(error) : resolve(row || null)));
+  });
+}
+
+async function reutilizarTefPersistida(recebimento, itensComerciais) {
+  const { decidirConsumoTef } = require('./tef/tefMaquinaEstadosFinanceira');
+  const transacao = await obterTransacaoTefPersistida(recebimento.tef_transacao_id);
+  return decidirConsumoTef({
+    pagamento: recebimento,
+    transacao,
+    itensComerciais
+  });
+}
+
 /**
  * Processa TEF para recebimentos fiscais
  */
-async function processarTEFFiscal(recebimentosFiscal, origem, totalFiscal) {
+async function processarTEFFiscal(recebimentosFiscal, origem, totalFiscal, itensComerciais) {
   const tefConfig = await tefConfigService.obterConfiguracao();
   const tefOn = tefFluxoPagamento.parseTefHabilitado(tefConfig.tefHabilitado);
   
@@ -259,14 +297,21 @@ async function processarTEFFiscal(recebimentosFiscal, origem, totalFiscal) {
   }
   
   const transacoesAutorizadas = [];
+  const reutilizadas = new Set();
   let saldoFiscalDisponivel = Number(totalFiscal || 0);
 
   for (const recebimento of recebimentosTEF) {
     if (recebimento.tef_transacao_id) {
-      return {
-        sucesso: false,
-        erro: 'Transação TEF fornecida pelo cliente não foi autorizada pelo fluxo fiscal do backend.'
-      };
+      const reuso = await reutilizarTefPersistida(recebimento, itensComerciais);
+      if (!reuso.reutilizar) {
+        return { sucesso: false, erro: reuso.erro, preservarAprovacao: reuso.preservar === true };
+      }
+      transacoesAutorizadas.push(reuso.transacaoId);
+      reutilizadas.add(String(reuso.transacaoId));
+      recebimento.nsu = reuso.nsu;
+      recebimento.autorizacao = reuso.autorizacao;
+      saldoFiscalDisponivel -= Number(recebimento.valor || 0);
+      continue;
     }
     
     try {
@@ -297,6 +342,7 @@ async function processarTEFFiscal(recebimentosFiscal, origem, totalFiscal) {
       if (!tefContrato.estaAprovado(retornoTEF)) {
         // Cancelar transações anteriores
         for (const transacaoId of transacoesAutorizadas) {
+          if (reutilizadas.has(String(transacaoId))) continue;
           try {
             await tefManager.cancelar(transacaoId, 'Pagamento fiscal não aprovado');
           } catch (cancelError) {
@@ -321,6 +367,7 @@ async function processarTEFFiscal(recebimentosFiscal, origem, totalFiscal) {
       console.error('Erro ao autorizar pagamento TEF fiscal:', error);
       // Cancelar transações anteriores
       for (const transacaoId of transacoesAutorizadas) {
+        if (reutilizadas.has(String(transacaoId))) continue;
         try {
           await tefManager.cancelar(transacaoId, 'Erro no Recebimento A');
         } catch (cancelError) {
@@ -344,8 +391,9 @@ async function processarTEFFiscal(recebimentosFiscal, origem, totalFiscal) {
  */
 async function processarConfirmacaoManualFiscal(recebimentosFiscal) {
   // Confirmação manual apenas marca como aprovado
-  const recebimentosConfirmados = recebimentosFiscal.map(r => ({
+  const recebimentosConfirmados = recebimentosFiscal.map((r) => ({
     ...r,
+    tef_transacao_id: null,
     status: 'aprovado'
   }));
   

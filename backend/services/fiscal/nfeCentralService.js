@@ -446,7 +446,13 @@ async function cancelarNfeCentral(notaId, justificativa, ctx = {}) {
     detalhes: {
       chave: out.chaveAcesso,
       protocoloEvento: out.protocoloCancelamento,
-      status: out.status
+      status: out.status,
+      justificativa: String(justificativa || '').trim(),
+      dataEvento: out.dataEvento,
+      dataEventoSefaz: out.dataEventoSefaz,
+      cStat: out.cStat,
+      xMotivo: out.xMotivo,
+      retornoSefaz: out.sefaz
     }
   });
 

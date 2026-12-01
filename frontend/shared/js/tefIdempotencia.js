@@ -56,16 +56,47 @@
     }
     const status = String(data.status || '').toLowerCase();
     const codigo = String(data.codigo || data.codigo_resposta || '').toUpperCase();
+    const financialState = String(data.financialState || data.estadoFinanceiro || '').toUpperCase();
+    const mensagem = String(data.mensagem || data.error || data.mensagem_resposta || '').toLowerCase();
     const aprovado = data.aprovado === true
       || data.sucesso === true
-      || status === 'aprovado';
+      || status === 'aprovado'
+      || financialState === 'CONFIRMED_SUCCESS';
     if (aprovado) {
       return { estado: ESTADOS.APROVADO, inconclusivo: false, aprovado: true, negado: false };
     }
-    const inconclusivo = data.retryAllowed === false
+
+    // retryAllowed=false NÃO implica UNKNOWN: negado/cancelado confirmados liberam nova tentativa.
+    // Mensagem de cancelamento pelo Client pode vir com status "negado".
+    const canceladoConfirmado = financialState === 'CONFIRMED_CANCELLED'
+      || financialState === 'CANCELLED'
+      || status === 'cancelado'
+      || codigo === 'TEF_CONFIRMED_CANCELLED'
+      || /cancelad/.test(mensagem);
+    const negadoConfirmado = !canceladoConfirmado && (
+      financialState === 'CONFIRMED_DENIED'
+      || status === 'negado'
+      || status === 'erro'
+      || codigo === 'TEF_CONFIRMED_DENIED'
+      || codigo === 'TEF_CONFIRMED_DENIED_NO_RETRY'
+    );
+    if (canceladoConfirmado || negadoConfirmado) {
+      return {
+        estado: ESTADOS.NEGADO,
+        inconclusivo: false,
+        aprovado: false,
+        negado: true,
+        cancelado: canceladoConfirmado === true
+      };
+    }
+
+    const inconclusivo = data.inconclusivo === true
+      || financialState === 'UNKNOWN'
       || status === 'pendente'
       || codigo === 'TIMEOUT'
       || codigo === 'TEF_UNKNOWN'
+      || codigo === 'DESTAXA_CICLO_INCONCLUSIVO'
+      || codigo === 'TEF_NETWORK'
       || meta.httpStatus === 0
       || meta.networkError === true;
     if (inconclusivo) {

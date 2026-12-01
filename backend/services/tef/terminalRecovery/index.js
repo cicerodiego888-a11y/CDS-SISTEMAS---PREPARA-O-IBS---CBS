@@ -15,7 +15,10 @@ const {
   criarTerminalRecoveryService,
   obterTerminalRecoveryService,
   resetTerminalRecoveryServiceParaTestes,
-  HOLD_TERMINAL_PREFIX
+  HOLD_TERMINAL_PREFIX,
+  exigeBloqueioFinanceiro,
+  formalmenteLiberavel,
+  mesclarFonteDuravel
 } = require('./TerminalRecoveryService');
 
 module.exports = {
@@ -27,5 +30,8 @@ module.exports = {
   criarTerminalRecoveryService,
   obterTerminalRecoveryService,
   resetTerminalRecoveryServiceParaTestes,
-  HOLD_TERMINAL_PREFIX
+  HOLD_TERMINAL_PREFIX,
+  exigeBloqueioFinanceiro,
+  formalmenteLiberavel,
+  mesclarFonteDuravel
 };

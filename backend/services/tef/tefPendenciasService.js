@@ -245,8 +245,17 @@ async function reconciliarExplicita(opcoes = {}) {
     financialState,
     usuario,
     observacao,
-    confirmacao_explicita: true
+    confirmacao_explicita: true,
+    adiarPersistencia: true
   });
+  if (resultado.jaConcluida === true) {
+    return {
+      sucesso: true,
+      ...resultado,
+      travaLiberada: true,
+      historicoRegistrado: false
+    };
+  }
 
   const liberacao = await manager.reconciliarNativeHost(transacaoId, {
     financialState,

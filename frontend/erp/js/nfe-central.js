@@ -7,6 +7,7 @@
 let nfeNotasCache = [];
 let nfeNotaSelecionadaId = null;
 let nfeXmlCachePorNota = {};
+const nfeCancelamentosEmAndamento = new Set();
 
 function formatarDataHoraNfe(data) {
   if (!data) return '-';
@@ -326,6 +327,13 @@ function nfeEstaAutorizada(n) {
   return s === 'autorizada' || s === 'autorizado';
 }
 
+function nfePodeCancelarNota(n) {
+  return tipoNfeNota(n) === 'VENDA'
+    && nfeEstaAutorizada(n)
+    && Boolean(String(n?.chave_acesso || '').trim())
+    && Boolean(String(n?.protocolo || '').trim());
+}
+
 /** CC-e: NF-e 55 autorizada (venda ou devolução). Nunca cancelada/rejeitada/pendente. */
 function nfePodeCartaCorrecao(n) {
   const tipo = tipoNfeNota(n);
@@ -469,9 +477,8 @@ function renderAcoesCompactasNfe(n) {
   const tipoJs = escapeHtmlNfe(tipo);
   const venda = tipo === 'VENDA';
   const autorizada = nfeEstaAutorizada(n);
-  const st = String(n.status || '').toLowerCase();
   const temXml = Number(n.tem_xml) === 1 || Boolean(String(n.chave_acesso || '').trim());
-  const podeCancelar = st === 'autorizada' || st === 'cancelamento_rejeitado';
+  const podeCancelar = venda && nfePodeCancelarNota(n);
   const podeDuplicar = podeDuplicarNfeComoDevolucao(n);
   const menuId = `nfeMaisMenu-${tipoJs}-${n.id}`;
 
@@ -951,7 +958,7 @@ function visualizarFichaNfe(id, opcoes = {}) {
       `);
 
       // Ações secundárias no rodapé (cancelar etc.) — principais ficam no cabeçalho
-      const podeCancelar = autorizada || st === 'cancelamento_rejeitado';
+      const podeCancelar = tipoNfeNota(n) === 'VENDA' && nfePodeCancelarNota(n);
       $('#nfeFichaFooter').html(autorizada ? `
         <button type="button" class="btn btn-outline-info btn-sm" onclick="consultarSituacaoNfe(${notaId})">
           <i class="fas fa-sync"></i> Consultar SEFAZ</button>
@@ -959,8 +966,9 @@ function visualizarFichaNfe(id, opcoes = {}) {
           <i class="fas fa-pen"></i> Carta de Correção</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" onclick="abrirHistoricoCartaCorrecaoNfe(${notaId})">
           <i class="fas fa-list-alt"></i> Histórico CC-e</button>
-        <button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelarNfeNota(${notaId})" ${podeCancelar ? '' : 'disabled'}>
-          <i class="fas fa-ban"></i> Cancelar NF-e</button>
+        ${tipoNfeNota(n) === 'VENDA' ? `
+          <button type="button" class="btn btn-outline-danger btn-sm" onclick="cancelarNfeNota(${notaId})" ${podeCancelar ? '' : 'disabled'}>
+            <i class="fas fa-ban"></i> Cancelar NF-e</button>` : ''}
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Fechar</button>
       ` : `
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
@@ -1165,36 +1173,137 @@ function consultarSituacaoNfe(id) {
 }
 
 function cancelarNfeNota(id) {
-  const motivo = prompt('Informe o motivo do cancelamento (mín. 15 caracteres):');
-  if (motivo == null) return;
-  if (String(motivo).trim().length < 15) {
-    showNotification('Motivo deve ter pelo menos 15 caracteres.', 'warning');
+  const notaId = Number(id);
+  if (!Number.isInteger(notaId) || notaId <= 0) {
+    showNotification('NF-e inválida para cancelamento.', 'warning');
     return;
   }
-  if (!confirm('Confirma o cancelamento desta NF-e na SEFAZ? A venda/pedido não serão estornados.')) {
+  if (nfeCancelamentosEmAndamento.has(notaId)) {
+    showNotification('Já existe um cancelamento desta NF-e em andamento.', 'warning');
     return;
   }
 
-  $.ajax({
-    url: `${API_URL}/nfe/notas/${id}/cancelar`,
-    method: 'POST',
-    contentType: 'application/json',
-    data: JSON.stringify({ justificativa: motivo.trim() }),
-    success(resp) {
-      if (resp.success) {
-        showNotification('NF-e cancelada com sucesso.', 'success');
-      } else {
-        showNotification(`Cancelamento rejeitado. Status: ${resp.status}`, 'warning');
-      }
-      carregarNfeNotas();
-      if (nfeNotaSelecionadaId === Number(id)) carregarHistoricoNfe(id);
-      const fichaEl = document.getElementById('nfeFichaModal');
-      if (fichaEl && fichaEl.classList.contains('show')) {
-        visualizarFichaNfe(id);
-      }
-    },
-    error(xhr) {
-      showNotification(xhr.responseJSON?.error || 'Erro ao cancelar NF-e.', 'danger');
+  const nota = localizarNotaNfe(notaId, 'VENDA');
+  if (!nfeEstaAutorizada(nota)) {
+    showNotification('Somente NF-e AUTORIZADA pode ser cancelada.', 'warning');
+    return;
+  }
+  if (tipoNfeNota(nota) !== 'VENDA') {
+    showNotification('O cancelamento pela Central está disponível somente para NF-e de venda.', 'warning');
+    return;
+  }
+  if (!String(nota.chave_acesso || '').trim() || !String(nota.protocolo || '').trim()) {
+    showNotification('NF-e autorizada sem chave de acesso ou protocolo de autorização.', 'warning');
+    return;
+  }
+
+  const modalId = `nfeCancelamentoModal-${notaId}`;
+  if (document.getElementById(modalId)) return;
+  const destinatario = nota.destinatario_nome || nota.cliente_nome || '—';
+  const valor = nota.valor_total != null ? nota.valor_total : nota.valor;
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = `
+    <div class="modal fade" id="${modalId}" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header bg-danger text-white">
+            <h5 class="modal-title"><i class="fas fa-ban"></i> Cancelar NF-e</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-warning small">
+              O cancelamento será transmitido à SEFAZ. A venda, o pedido e os movimentos comerciais não serão estornados.
+            </div>
+            <dl class="row small mb-3">
+              <dt class="col-4">Número da NF-e</dt>
+              <dd class="col-8">${escapeHtmlNfe(nota.numero || notaId)}</dd>
+              <dt class="col-4">Destinatário</dt>
+              <dd class="col-8">${escapeHtmlNfe(destinatario)}</dd>
+              <dt class="col-4">Valor</dt>
+              <dd class="col-8">${escapeHtmlNfe(formatarMoedaNfe(valor))}</dd>
+            </dl>
+            <label class="form-label fw-semibold" for="nfeCancelamentoJustificativa-${notaId}">
+              Justificativa do cancelamento (mínimo 15 caracteres)
+            </label>
+            <textarea id="nfeCancelamentoJustificativa-${notaId}" class="form-control" rows="4"
+              minlength="15" maxlength="255" required
+              placeholder="Descreva o motivo do cancelamento"></textarea>
+            <div class="form-text text-end"><span id="nfeCancelamentoContador-${notaId}">0</span>/255</div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-danger" id="nfeCancelamentoConfirmar-${notaId}">
+              <i class="fas fa-ban"></i> Confirmar Cancelamento
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(wrapper);
+
+  const modalEl = document.getElementById(modalId);
+  const modal = new bootstrap.Modal(modalEl);
+  const textarea = document.getElementById(`nfeCancelamentoJustificativa-${notaId}`);
+  const contador = document.getElementById(`nfeCancelamentoContador-${notaId}`);
+  const botao = document.getElementById(`nfeCancelamentoConfirmar-${notaId}`);
+  const liberarEnvio = () => {
+    nfeCancelamentosEmAndamento.delete(notaId);
+    botao.disabled = false;
+    botao.innerHTML = '<i class="fas fa-ban"></i> Confirmar Cancelamento';
+  };
+
+  textarea.addEventListener('input', () => {
+    contador.textContent = String(textarea.value.length);
+  });
+  modalEl.addEventListener('hidden.bs.modal', () => wrapper.remove());
+  modal.show();
+  setTimeout(() => textarea.focus(), 100);
+
+  botao.addEventListener('click', () => {
+    const justificativa = String(textarea.value || '').trim();
+    if (justificativa.length < 15) {
+      showNotification('A justificativa deve ter pelo menos 15 caracteres.', 'warning');
+      textarea.focus();
+      return;
+    }
+    if (justificativa.length > 255) {
+      showNotification('A justificativa deve ter no máximo 255 caracteres.', 'warning');
+      textarea.focus();
+      return;
+    }
+    if (nfeCancelamentosEmAndamento.has(notaId)) return;
+
+    nfeCancelamentosEmAndamento.add(notaId);
+    botao.disabled = true;
+    botao.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Transmitindo…';
+    try {
+      $.ajax({
+        url: `${API_URL}/nfe/notas/${notaId}/cancelar`,
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({ justificativa }),
+        success(resp) {
+          liberarEnvio();
+          if (resp?.success === true) {
+            showNotification('NF-e cancelada com confirmação da SEFAZ.', 'success');
+            modal.hide();
+          } else {
+            const detalhe = resp?.xMotivo ? ` ${escapeHtmlNfe(resp.xMotivo)}` : '';
+            showNotification(`Cancelamento rejeitado pela SEFAZ. A NF-e permanece AUTORIZADA.${detalhe}`, 'warning');
+          }
+          carregarNfeNotas();
+          if (nfeNotaSelecionadaId === notaId) carregarHistoricoNfe(notaId);
+          const fichaEl = document.getElementById('nfeFichaModal');
+          if (fichaEl && fichaEl.classList.contains('show')) visualizarFichaNfe(notaId);
+        },
+        error(xhr) {
+          liberarEnvio();
+          showNotification(xhr.responseJSON?.error || 'Erro ao cancelar NF-e.', 'danger');
+        }
+      });
+    } catch (err) {
+      liberarEnvio();
+      showNotification(err.message || 'Erro ao iniciar o cancelamento da NF-e.', 'danger');
     }
   });
 }

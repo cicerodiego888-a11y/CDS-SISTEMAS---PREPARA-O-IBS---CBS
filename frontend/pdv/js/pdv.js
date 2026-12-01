@@ -1434,8 +1434,411 @@ function mostrarModalAutorizacaoSupervisor(onAuthorized, onCancel) {
     });
 }
 
+function ehBloqueioPreAutorizacaoTef(data = {}, httpStatus = 0) {
+    const codigo = String(data.codigo || data.errorCode || '').toUpperCase();
+    if (codigo === 'TEF_CONTEXTO_FISCAL_AUSENTE' || codigo.indexOf('TEF_CONTEXTO_') === 0) {
+        return true;
+    }
+    if (Number(httpStatus) === 403 && /venda persistida|valor válido|contexto fiscal/i.test(String(data.error || data.mensagem || ''))) {
+        return true;
+    }
+    return false;
+}
+
+function notificarAutorizacaoTefNaoIniciada(ModalTef, data = {}) {
+    if (ModalTef && typeof ModalTef.notificar === 'function') {
+        ModalTef.notificar({
+            tipo: 'AUTORIZACAO_NAO_INICIADA',
+            codigo: data.codigo || 'TEF_CONTEXTO_FISCAL_AUSENTE',
+            fonte: 'local'
+        });
+    }
+}
+
+function respostaTefBloqueioPreAuth(data = {}, idempotencyKey = null) {
+    return {
+        sucesso: false,
+        aprovado: false,
+        autorizacaoIniciada: false,
+        status: 'bloqueado',
+        codigo: data.codigo || 'TEF_CONTEXTO_FISCAL_AUSENTE',
+        mensagem: data.error || data.mensagem || 'A autorização TEF exige uma venda persistida e um valor válido.',
+        idempotency_key: idempotencyKey,
+        retryAllowed: false
+    };
+}
+
+async function persistirVendaAguardandoTefPdv(dadosVenda) {
+    const payload = anexarChaveIdempotenciaVenda({
+        ...dadosVenda,
+        aguardar_autorizacao_tef: true,
+        emitir_fiscal: false,
+        origem: 'PDV'
+    });
+    const terminalPayload = typeof getTerminalRequestData === 'function'
+        ? getTerminalRequestData(payload)
+        : payload;
+    const response = await fetch(`${API_URL}/vendas`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+        },
+        body: JSON.stringify(terminalPayload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const erro = new Error(data.error || data.mensagem || 'Falha ao persistir venda antes do TEF.');
+        erro.codigo = data.codigo || 'VENDA_AGUARDANDO_TEF_FALHA';
+        erro.payload = data;
+        throw erro;
+    }
+    return data;
+}
+
+async function confirmarVendaComTefPdv(vendaId, retornoTef) {
+    const tefObj = montarObjetoTEF(retornoTef || {});
+    let body = {
+        origem: 'PDV',
+        tef_transacao_id: tefObj.transacao_id,
+        nsu: tefObj.nsu,
+        autorizacao: tefObj.autorizacao,
+        bandeira: tefObj.bandeira,
+        adquirente: tefObj.adquirente,
+        tef: tefObj
+    };
+    if (typeof getTerminalRequestData === 'function') {
+        body = getTerminalRequestData(body);
+    }
+    const response = await fetch(`${API_URL}/vendas/${Number(vendaId)}/confirmar-tef`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+        },
+        body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const erro = new Error(data.error || data.mensagem || 'Falha ao confirmar venda com TEF.');
+        erro.codigo = data.codigo || 'VENDA_CONFIRMAR_TEF_FALHA';
+        erro.payload = data;
+        throw erro;
+    }
+    return data;
+}
+
+async function cancelarVendaAguardandoTefPdv(vendaId) {
+    if (!vendaId) return null;
+    try {
+        let body = { origem: 'PDV', motivo: 'recusa_tef_confirmada' };
+        if (typeof getTerminalRequestData === 'function') {
+            body = getTerminalRequestData(body);
+        }
+        const response = await fetch(`${API_URL}/vendas/${Number(vendaId)}/cancelar-aguardando-tef`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+            },
+            body: JSON.stringify(body)
+        });
+        return await response.json().catch(() => ({}));
+    } catch (_) {
+        return null;
+    }
+}
+
+async function liberarFormaPagamentoTefPdv(vendaId, tefTransacaoId = null) {
+    if (!vendaId) return { sucesso: false, podeNovaCobranca: false, httpStatus: 0 };
+    try {
+        let body = {
+            origem: 'PDV',
+            tef_transacao_id: tefTransacaoId,
+            cancelar_venda: false
+        };
+        if (typeof getTerminalRequestData === 'function') {
+            body = getTerminalRequestData(body);
+        }
+        const response = await fetch(`${API_URL}/vendas/${Number(vendaId)}/liberar-forma-tef`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+            },
+            body: JSON.stringify(body)
+        });
+        const data = await response.json().catch(() => ({ sucesso: false }));
+        return {
+            ...data,
+            sucesso: data.sucesso === true || response.ok,
+            podeNovaCobranca: data.podeNovaCobranca === true,
+            httpStatus: response.status,
+            codigo: data.codigo || null
+        };
+    } catch (_) {
+        return { sucesso: false, podeNovaCobranca: false, httpStatus: 0, codigo: 'TEF_NETWORK' };
+    }
+}
+
+function logCancelarTentativaTefPdv(payload = {}) {
+    try {
+        console.info('[TEF][cancelar-tentativa]', {
+            tentativa: payload.tentativa || null,
+            estadoAnterior: payload.estadoAnterior || null,
+            acao: payload.acao || null,
+            endpoint: payload.endpoint || null,
+            httpStatus: payload.httpStatus != null ? payload.httpStatus : null,
+            resultado: payload.resultado || null,
+            estadoPosterior: payload.estadoPosterior || null,
+            motivoBloqueio: payload.motivoBloqueio || null,
+            vendaId: payload.vendaId || null,
+            tefTransacaoId: payload.tefTransacaoId || null
+            // sem PAN, senha, track ou dados de cartão
+        });
+    } catch (_) { /* ignore */ }
+}
+
+function classificarTentativaTefPdv(data = {}, meta = {}) {
+    const Tent = window.TefTentativaEstado;
+    if (Tent && typeof Tent.classificarTentativa === 'function') {
+        return Tent.classificarTentativa(data, meta);
+    }
+    return {
+        estado: 'UNKNOWN',
+        podeNovaCobranca: false,
+        mensagemChave: 'DESCONHECIDO'
+    };
+}
+
+function mensagemTentativaTefPdv(classificacao) {
+    const Tent = window.TefTentativaEstado;
+    if (Tent && typeof Tent.mensagemOperador === 'function') {
+        return Tent.mensagemOperador(classificacao);
+    }
+    return 'Resultado desconhecido — não tente cobrar novamente; verifique a operação.';
+}
+
+function liberarIdentidadeTentativaTefPdv() {
+    const Idem = window.TefIdempotencia;
+    if (Idem && typeof Idem.limpar === 'function') {
+        Idem.limpar();
+    }
+}
+
+function liberarFormaPagamentoLocalPdv() {
+    formaPagamentoSelecionada = null;
+    formaPagamentoSelecionadaPDV = null;
+    pagamentosMistos = [];
+    pagamentoFiscalAtual = null;
+    vendaEmProcessamento = false;
+    liberarIdentidadeTentativaTefPdv();
+    try {
+        $('#formaPagamentoPdv').val('');
+    } catch (_) { /* ignore */ }
+    showNotification(
+        'Forma de pagamento liberada. A venda e os itens foram preservados — escolha outra modalidade.',
+        'info'
+    );
+}
+
+window.__pdvCancelarTentativaTef = async function __pdvCancelarTentativaTef() {
+    if (window.__pdvCancelarTentativaTefEmAndamento) return;
+    window.__pdvCancelarTentativaTefEmAndamento = true;
+    const ModalTef = window.PdvTefProcessamentoModal;
+    try {
+        const ok = window.confirm(
+            'Cancelar somente esta tentativa de pagamento?\nA venda e os produtos serão preservados.'
+        );
+        if (!ok) return;
+
+        const vendaId = window.__pdvVendaAguardandoTefId || null;
+        const snap = ModalTef && typeof ModalTef.snapshot === 'function' ? ModalTef.snapshot() : null;
+        const tefId = snap && snap.transacaoId ? snap.transacaoId : null;
+        const estadoAnterior = snap
+            ? {
+                etapa: snap.etapa,
+                mensagem: snap.mensagem,
+                resultadoFinanceiro: snap.resultadoFinanceiro,
+                verificando: snap.verificando === true,
+                bloqueioRecuperacao: snap.bloqueioRecuperacao === true
+            }
+            : null;
+        const endpoint = vendaId
+            ? `${API_URL}/vendas/${Number(vendaId)}/liberar-forma-tef`
+            : null;
+
+        logCancelarTentativaTefPdv({
+            tentativa: tefId || 'sem-tef-id',
+            estadoAnterior,
+            acao: 'CANCELAR_TENTATIVA',
+            endpoint,
+            vendaId,
+            tefTransacaoId: tefId
+        });
+
+        // Tentativa ainda não iniciada / sem venda persistida: encerrar só o visual local.
+        if (!vendaId) {
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'CANCELAR_TENTATIVA',
+                    financialState: 'CONFIRMED_CANCELLED',
+                    forcarOperador: true,
+                    fonte: 'local'
+                });
+            }
+            liberarFormaPagamentoLocalPdv();
+            if (ModalTef && typeof ModalTef.fechar === 'function') {
+                ModalTef.fechar(true);
+            }
+            logCancelarTentativaTefPdv({
+                tentativa: tefId || 'sem-tef-id',
+                estadoAnterior,
+                acao: 'CANCELAR_TENTATIVA',
+                resultado: 'NOT_STARTED_LOCAL',
+                estadoPosterior: 'CONFIRMED_CANCELLED',
+                vendaId: null
+            });
+            return;
+        }
+
+        const libera = await liberarFormaPagamentoTefPdv(vendaId, tefId);
+        const classificacao = classificarTentativaTefPdv({
+            financialState: libera.estado || libera.financialState,
+            status: libera.status_tef || libera.status,
+            codigo: libera.codigo,
+            error: libera.error,
+            mensagem: libera.message || libera.error,
+            inconclusivo: libera.codigo === 'TEF_RESULTADO_DESCONHECIDO'
+        }, {
+            httpStatus: libera.httpStatus,
+            networkError: libera.httpStatus === 0
+        });
+
+        // Pagamento aprovado: não remover localmente — exige estorno oficial.
+        if (
+            libera.codigo === 'TEF_APROVADO_EXIGE_ESTORNO'
+            || classificacao.estado === 'CONFIRMED_SUCCESS'
+        ) {
+            showNotification(
+                libera.error
+                    || 'Pagamento aprovado — use o fluxo oficial de cancelamento/estorno financeiro.',
+                'warning'
+            );
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'APROVADO',
+                    financialState: 'CONFIRMED_SUCCESS',
+                    fonte: 'local',
+                    forcarOperador: true
+                });
+            }
+            logCancelarTentativaTefPdv({
+                tentativa: tefId,
+                estadoAnterior,
+                acao: 'CANCELAR_TENTATIVA',
+                endpoint,
+                httpStatus: libera.httpStatus,
+                resultado: libera.codigo || 'TEF_APROVADO_EXIGE_ESTORNO',
+                estadoPosterior: 'CONFIRMED_SUCCESS',
+                motivoBloqueio: 'aprovado_exige_estorno',
+                vendaId,
+                tefTransacaoId: tefId
+            });
+            return;
+        }
+
+        // Liberação confirmada pelo backend: forma liberada, nova identidade, fecha modal.
+        if (libera.podeNovaCobranca === true) {
+            const statusTef = String(libera.status_tef || '').toLowerCase();
+            const estadoLiberado = (
+                classificacao.estado === 'CONFIRMED_DECLINED'
+                || statusTef === 'negado'
+                || statusTef === 'erro'
+            )
+                ? 'CONFIRMED_DENIED'
+                : 'CONFIRMED_CANCELLED';
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: estadoLiberado === 'CONFIRMED_DENIED' ? 'NEGADO' : 'CANCELAR_TENTATIVA',
+                    financialState: estadoLiberado,
+                    forcarOperador: true,
+                    fonte: 'local'
+                });
+            }
+            liberarFormaPagamentoLocalPdv();
+            if (ModalTef && typeof ModalTef.fechar === 'function') {
+                ModalTef.fechar(true);
+            }
+            logCancelarTentativaTefPdv({
+                tentativa: tefId,
+                estadoAnterior,
+                acao: 'CANCELAR_TENTATIVA',
+                endpoint,
+                httpStatus: libera.httpStatus,
+                resultado: 'LIBERADO',
+                estadoPosterior: estadoLiberado,
+                vendaId,
+                tefTransacaoId: tefId
+            });
+            return;
+        }
+
+        // UNKNOWN / pendente / recuperação: não apaga tentativa, não libera cobrança.
+        if (
+            libera.codigo === 'TEF_RESULTADO_DESCONHECIDO'
+            || classificacao.estado === 'UNKNOWN'
+            || classificacao.estado === 'RECOVERY_REQUIRED'
+            || classificacao.estado === 'IN_PROGRESS'
+            || libera.podeNovaCobranca === false
+        ) {
+            const msgFinal = 'Resultado ainda desconhecido. A tentativa permanece bloqueada para evitar cobrança duplicada.';
+            const isFalhaHttp = libera.httpStatus === 0 || (libera.httpStatus >= 500);
+            showNotification(
+                libera.error || (isFalhaHttp
+                    ? 'Falha ao cancelar a tentativa. O estado financeiro foi preservado.'
+                    : msgFinal),
+                isFalhaHttp ? 'danger' : 'warning'
+            );
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'BLOQUEIO_UNKNOWN_FINAL',
+                    codigo: libera.codigo || 'TEF_RESULTADO_DESCONHECIDO',
+                    financialState: 'UNKNOWN',
+                    inconclusivo: true,
+                    bloqueioRecuperacao: true,
+                    finalizarConsulta: true,
+                    forcarOperador: true,
+                    fonte: 'local'
+                });
+            }
+            if (ModalTef && typeof ModalTef._fecharStream === 'function') {
+                ModalTef._fecharStream();
+            }
+            logCancelarTentativaTefPdv({
+                tentativa: tefId,
+                estadoAnterior,
+                acao: 'CANCELAR_TENTATIVA',
+                endpoint,
+                httpStatus: libera.httpStatus,
+                resultado: libera.codigo || classificacao.estado || 'UNKNOWN',
+                estadoPosterior: 'BLOQUEIO_UNKNOWN_FINAL',
+                motivoBloqueio: isFalhaHttp
+                    ? 'endpoint_falhou_estado_seguro'
+                    : 'resultado_desconhecido_bloqueia_nova_cobranca',
+                vendaId,
+                tefTransacaoId: tefId
+            });
+            return;
+        }
+    } finally {
+        window.__pdvCancelarTentativaTefEmAndamento = false;
+    }
+};
+
 async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
     const Idem = window.TefIdempotencia;
+    const ModalTef = window.PdvTefProcessamentoModal;
     let idempotencyKey = null;
     let envioIniciado = false;
 
@@ -1451,20 +1854,45 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
         const ehPixTef = TefFluxoPagamento.ehPagamentoPixTef(tipoTef);
         const parcelasTef = Number(parcelas || 1);
         const valorTef = Number(valor);
-        const vendaId = opcoes.venda_id || null;
+        const vendaIdRaw = opcoes.venda_id != null ? opcoes.venda_id : opcoes.vendaId;
+        const vendaId = Number(vendaIdRaw);
+        const vendaIdValido = Number.isInteger(vendaId) && vendaId > 0;
+
+        if (!vendaIdValido || !(valorTef > 0) || !Number.isFinite(valorTef)) {
+            notificarAutorizacaoTefNaoIniciada(ModalTef, { codigo: 'TEF_CONTEXTO_FISCAL_AUSENTE' });
+            showNotification(
+                'Autorização não iniciada: é necessário persistir a venda com valor válido antes do TEF.',
+                'warning'
+            );
+            return respostaTefBloqueioPreAuth({
+                codigo: 'TEF_CONTEXTO_FISCAL_AUSENTE',
+                error: 'A autorização TEF exige uma venda persistida e um valor válido.'
+            }, null);
+        }
+
+        if (ModalTef && typeof ModalTef.iniciar === 'function') {
+            ModalTef.iniciar({
+                valor: valorTef,
+                modalidade: tipoTef,
+                tipo: tipoTef,
+                apiUrl: API_URL,
+                token: localStorage.getItem('token') || '',
+                terminal: localStorage.getItem('terminalNome') || localStorage.getItem('nomeTerminal') || 'Terminal TEF'
+            });
+        }
 
         const identidade = Idem && typeof Idem.obterOuCriarChave === 'function'
             ? Idem.obterOuCriarChave({
                 tipo: tipoTef,
                 valor: valorTef,
                 parcelas: parcelasTef,
-                venda_id: vendaId,
+                venda_id: vendaIdValido ? vendaId : null,
                 idempotency_key: opcoes.idempotency_key || null,
                 novaOperacao: opcoes.novaOperacao === true
             })
             : {
                 chave: opcoes.idempotency_key
-                    || `pdv-op-fallback-${tipoTef}-${valorTef.toFixed(2)}`,
+                    || `pdv-op-fallback-${tipoTef}-${valorTef.toFixed(2)}-v${vendaId}`,
                 reutilizada: Boolean(opcoes.idempotency_key)
             };
 
@@ -1520,6 +1948,15 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
                     retryAllowed: false
                 }, { networkError: true, httpStatus: 0 });
             }
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'ERRO_COMUNICACAO',
+                    codigo: 'TEF_NETWORK',
+                    financialState: 'UNKNOWN',
+                    inconclusivo: true,
+                    fonte: 'local'
+                });
+            }
             showNotification(
                 'Falha de rede após envio TEF. Não tente outro pagamento: a operação pode estar em andamento. Use a mesma tentativa.',
                 'warning'
@@ -1538,6 +1975,14 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
 
         let data = await response.json().catch(() => ({}));
         data.idempotency_key = data.idempotency_key || idempotencyKey;
+        if (ModalTef && typeof ModalTef.notificar === 'function'
+          && (data.transacao_id != null || data.transacaoId != null)) {
+            ModalTef.notificar({
+                tipo: 'VINCULO_IDENTIDADE',
+                transacaoId: data.transacao_id || data.transacaoId,
+                fonte: 'local'
+            });
+        }
 
         console.log('RETORNO TEF:', data);
 
@@ -1560,29 +2005,78 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
         }
 
         if (response.status === 409 && data.codigo === 'TRANSACAO_DUPLICADA') {
-            const aprovadoDup = data.aprovado === true
+            const classificacaoDup = classificarTentativaTefPdv(data, { httpStatus: 409 });
+            const aprovadoDup = classificacaoDup.estado === 'CONFIRMED_SUCCESS'
+                || data.aprovado === true
                 || data.sucesso === true
                 || data.status === 'aprovado';
             if (aprovadoDup) {
                 showNotification('Pagamento TEF já autorizado.', 'info');
                 return data;
             }
-            if (String(data.status || '').toLowerCase() === 'pendente') {
-                showNotification(
-                    'Já existe operação TEF pendente com esta chave. Não inicie nova cobrança.',
-                    'warning'
-                );
-                return { ...data, inconclusivo: true, retryAllowed: false };
+            if (classificacaoDup.estado === 'UNKNOWN' || String(data.status || '').toLowerCase() === 'pendente') {
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: 'TIMEOUT',
+                        financialState: 'UNKNOWN',
+                        inconclusivo: true,
+                        transacaoId: data.transacao_id || data.transacaoId || null,
+                        fonte: 'local'
+                    });
+                }
+                showNotification(mensagemTentativaTefPdv(classificacaoDup), 'warning');
+                return { ...data, inconclusivo: true, retryAllowed: false, classificacaoTentativa: classificacaoDup };
+            }
+            if (classificacaoDup.podeNovaCobranca) {
+                liberarIdentidadeTentativaTefPdv();
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: classificacaoDup.estado === 'CONFIRMED_CANCELLED' ? 'CANCELADO' : 'NEGADO',
+                        financialState: classificacaoDup.estado === 'CONFIRMED_CANCELLED'
+                            ? 'CONFIRMED_CANCELLED'
+                            : 'CONFIRMED_DENIED',
+                        transacaoId: data.transacao_id || data.transacaoId || null,
+                        fonte: 'local'
+                    });
+                }
+                showNotification(mensagemTentativaTefPdv(classificacaoDup), 'warning');
+                return {
+                    ...data,
+                    sucesso: false,
+                    aprovado: false,
+                    status: data.status || 'negado',
+                    retryAllowed: false,
+                    podeNovaCobranca: true,
+                    classificacaoTentativa: classificacaoDup
+                };
             }
             throw new Error(data.mensagem || 'Transação TEF duplicada.');
         }
 
         // 202 = continuidade já tratada acima; demais !ok
         if (!response.ok && response.status !== 202) {
+            if (ehBloqueioPreAutorizacaoTef(data, response.status)) {
+                notificarAutorizacaoTefNaoIniciada(ModalTef, data);
+                showNotification(
+                    data.error || data.mensagem || 'Autorização não iniciada.',
+                    'warning'
+                );
+                return respostaTefBloqueioPreAuth(data, idempotencyKey);
+            }
             const classificacao = Idem && typeof Idem.classificarResposta === 'function'
                 ? Idem.classificarResposta(data, { httpStatus: data.httpStatus || response.status })
                 : null;
             if (classificacao?.inconclusivo || data.inconclusivo === true) {
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: 'TIMEOUT',
+                        codigo: data.codigo || 'TIMEOUT',
+                        financialState: data.financialState || 'UNKNOWN',
+                        inconclusivo: true,
+                        transacaoId: data.transacao_id || data.transacaoId || null,
+                        fonte: 'local'
+                    });
+                }
                 showNotification(
                     data.mensagem || 'TEF inconclusivo (timeout/pendente). Não gere nova cobrança — a mesma chave será reutilizada.',
                     'warning'
@@ -1597,29 +2091,96 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
             || data.status === 'aprovado';
 
         if (!aprovado) {
-            const status = String(data.status || '').toLowerCase();
             const codigo = String(data.codigo || '').toUpperCase();
             // Continuidade pendente de operador (sem timeout) não vira "inconclusivo financeiro"
             if (Cont && Cont.ehContinuidade(data)) {
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({ tipo: 'PROCESSANDO', codigo: data.codigo || '99', transacaoId: data.transacao_id || data.transacaoId || null, fonte: 'local' });
+                }
                 showNotification(
                     data.mensagem || 'TEF ainda aguarda continuidade. Não inicie outra cobrança.',
                     'warning'
                 );
                 return { ...data, retryAllowed: false, idempotency_key: idempotencyKey };
             }
-            const inconclusivo = data.inconclusivo === true
-                || status === 'pendente'
-                || codigo === 'TIMEOUT'
-                || codigo === 'TEF_UNKNOWN'
-                || codigo === 'DESTAXA_CICLO_INCONCLUSIVO';
-            if (inconclusivo) {
-                showNotification(
-                    data.mensagem || 'Resultado TEF inconclusivo. Não inicie outro pagamento com nova chave.',
-                    'warning'
-                );
-                return { ...data, inconclusivo: true, retryAllowed: false, idempotency_key: idempotencyKey };
+            const classificacaoTentativa = classificarTentativaTefPdv(data, { httpStatus: response.status });
+            if (classificacaoTentativa.estado === 'UNKNOWN' || classificacaoTentativa.estado === 'RECOVERY_REQUIRED') {
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: 'TIMEOUT',
+                        codigo,
+                        financialState: 'UNKNOWN',
+                        inconclusivo: true,
+                        transacaoId: data.transacao_id || data.transacaoId || null,
+                        fonte: 'local'
+                    });
+                }
+                showNotification(mensagemTentativaTefPdv(classificacaoTentativa), 'warning');
+                return {
+                    ...data,
+                    inconclusivo: true,
+                    retryAllowed: false,
+                    podeNovaCobranca: false,
+                    idempotency_key: idempotencyKey,
+                    classificacaoTentativa
+                };
             }
-            throw new Error(data.mensagem || 'Pagamento TEF negado.');
+            if (
+                classificacaoTentativa.estado === 'CONFIRMED_CANCELLED'
+                || classificacaoTentativa.estado === 'CONFIRMED_DECLINED'
+            ) {
+                liberarIdentidadeTentativaTefPdv();
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: classificacaoTentativa.estado === 'CONFIRMED_CANCELLED' ? 'CANCELADO' : 'NEGADO',
+                        codigo,
+                        financialState: classificacaoTentativa.estado === 'CONFIRMED_CANCELLED'
+                            ? 'CONFIRMED_CANCELLED'
+                            : 'CONFIRMED_DENIED',
+                        transacaoId: data.transacao_id || data.transacaoId || null,
+                        fonte: 'local'
+                    });
+                }
+                showNotification(mensagemTentativaTefPdv(classificacaoTentativa), 'warning');
+                return {
+                    ...data,
+                    sucesso: false,
+                    aprovado: false,
+                    status: data.status || (classificacaoTentativa.estado === 'CONFIRMED_CANCELLED' ? 'cancelado' : 'negado'),
+                    podeNovaCobranca: true,
+                    retryAllowed: false,
+                    idempotency_key: idempotencyKey,
+                    classificacaoTentativa
+                };
+            }
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'NEGADO',
+                    codigo,
+                    financialState: 'CONFIRMED_DENIED',
+                    transacaoId: data.transacao_id || data.transacaoId || null,
+                    fonte: 'local'
+                });
+            }
+            liberarIdentidadeTentativaTefPdv();
+            return {
+                ...data,
+                sucesso: false,
+                aprovado: false,
+                podeNovaCobranca: true,
+                mensagem: data.mensagem || mensagemTentativaTefPdv({ estado: 'CONFIRMED_DECLINED' }),
+                idempotency_key: idempotencyKey
+            };
+        }
+
+        if (ModalTef && typeof ModalTef.notificar === 'function') {
+            ModalTef.notificar({
+                tipo: 'APROVADO',
+                financialState: 'CONFIRMED_SUCCESS',
+                codigo: data.codigo || '00',
+                transacaoId: data.transacao_id || data.transacaoId || null,
+                fonte: 'local'
+            });
         }
 
         if (ehPixTef) {
@@ -2657,9 +3218,10 @@ function montarObjetoTEF(retornoTef) {
     };
 }
 
-async function processarPagamentosMistosTEF(pagamentos) {
+async function processarPagamentosMistosTEF(pagamentos, opcoes = {}) {
     const pagamentosProcessados = [];
     const tefHabilitado = await obterTefHabilitadoConfig();
+    const vendaId = opcoes.venda_id != null ? opcoes.venda_id : opcoes.vendaId;
 
     for (const pagamento of pagamentos) {
         const formaNormalizada = normalizarFormaPagamentoTEF(pagamento.forma_pagamento);
@@ -2681,7 +3243,8 @@ async function processarPagamentosMistosTEF(pagamentos) {
         const retornoTef = await processarPagamentoTEF(
             TefFluxoPagamento.normalizarTipoTef(formaNormalizada),
             valorPagamento,
-            parcelasTef
+            parcelasTef,
+            { venda_id: vendaId }
         );
 
         if (!retornoTef || !(retornoTef.aprovado || retornoTef.sucesso || retornoTef.status === 'aprovado')) {
@@ -7378,24 +7941,188 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
             fluxoAB
         });
 
+        // TEF: persistir venda aguardando_pagamento → autorizar com venda_id → confirmar.
+        // Sem nova cobrança no Orquestrador; sem CRT/TX_* nesta etapa de persistência.
+        let vendaAguardandoTefId = null;
+        let vendaConfirmadaViaTef = false;
+
+        if (deveUsarTefAutomatico && (ehPagamentoMisto || (fluxoAB.abrirA && !ehPagamentoMisto))) {
+            try {
+                const pendente = await persistirVendaAguardandoTefPdv(dados);
+                vendaAguardandoTefId = Number(pendente.venda_id || pendente.id || 0);
+                if (!Number.isInteger(vendaAguardandoTefId) || vendaAguardandoTefId <= 0) {
+                    throw new Error('Venda aguardando TEF sem ID persistido.');
+                }
+                window.__pdvVendaAguardandoTefId = vendaAguardandoTefId;
+            } catch (persistErr) {
+                vendaEmProcessamento = false;
+                const ModalTefPersist = window.PdvTefProcessamentoModal;
+                notificarAutorizacaoTefNaoIniciada(ModalTefPersist, {
+                    codigo: persistErr.codigo || 'VENDA_AGUARDANDO_TEF_FALHA'
+                });
+                showNotification(
+                    persistErr.message || 'Falha ao persistir a venda antes da autorização TEF.',
+                    'danger'
+                );
+                return;
+            }
+        }
+
         if (deveUsarTefAutomatico && ehPagamentoMisto) {
-            dados.pagamentos = normalizarPagamentosSemTef(pagamentosMistos);
+            dados.pagamentos = await processarPagamentosMistosTEF(pagamentosMistos, {
+                venda_id: vendaAguardandoTefId
+            });
             dados.forma_pagamento = 'misto';
+            const tefMisto = dados.pagamentos.find((p) => p && p.tef_transacao_id);
+            const bloqueioMisto = dados.pagamentos.find((p) => p && p.autorizacaoIniciada === false);
+            if (bloqueioMisto) {
+                vendaEmProcessamento = false;
+                showNotification(bloqueioMisto.mensagem || 'Autorização não iniciada.', 'warning');
+                return;
+            }
+            if (!tefMisto) {
+                vendaEmProcessamento = false;
+                showNotification('Pagamento TEF não aprovado.', 'danger');
+                return;
+            }
+            dados.tef_transacao_id = tefMisto.tef_transacao_id;
+            pagamentoFiscalAtual = tefMisto.tef || {
+                transacao_id: tefMisto.tef_transacao_id,
+                nsu: tefMisto.nsu,
+                autorizacao: tefMisto.autorizacao
+            };
+            const ModalTefMisto = window.PdvTefProcessamentoModal;
+            if (ModalTefMisto && typeof ModalTefMisto.notificar === 'function') {
+                ModalTefMisto.notificar({ tipo: 'PERSISTINDO_VENDA', fonte: 'local' });
+            }
+            const confMisto = await confirmarVendaComTefPdv(vendaAguardandoTefId, pagamentoFiscalAtual);
+            vendaConfirmadaViaTef = true;
+            if (ModalTefMisto && typeof ModalTefMisto.notificar === 'function') {
+                ModalTefMisto.notificar({
+                    tipo: 'TEF_VINCULADO',
+                    vendaId: confMisto.venda_id || vendaAguardandoTefId,
+                    tefVinculada: true,
+                    fonte: 'local'
+                });
+                ModalTefMisto.notificar({
+                    tipo: 'VENDA_CONCLUIDA',
+                    vendaId: confMisto.venda_id || vendaAguardandoTefId,
+                    tefVinculada: true,
+                    fonte: 'local'
+                });
+            }
+            vendaEmProcessamento = false;
+            pagamentoFiscalAtual = null;
+            limparChaveIdempotenciaVenda();
+            if (typeof finalizarPosVenda === 'function') {
+                finalizarPosVenda();
+            }
+            showNotification('Venda finalizada com sucesso.', 'success');
+            return;
         }
 
         if (fluxoAB.abrirA) {
             if (deveUsarTefAutomatico && !ehPagamentoMisto) {
                 const formaFiscal = obterFormaPagamentoFiscal();
-                if (fluxoAB.abrirB) {
-                    dados.pagamentos = normalizarPagamentosSemTef(dados.pagamentos);
-                } else {
-                    dados.pagamentos = [
-                        {
-                            forma_pagamento: formaPagamentoGravacaoFiscalPDV(formaFiscal),
-                            valor: fluxoAB.valorA,
-                            tipo_recebimento: 'fiscal'
-                        }
-                    ];
+                const tipoTef = TefFluxoPagamento.normalizarTipoTef(formaFiscal);
+                const retornoTef = await processarPagamentoTEF(tipoTef, fluxoAB.valorA, 1, {
+                    venda_id: vendaAguardandoTefId
+                });
+                if (retornoTef && retornoTef.autorizacaoIniciada === false) {
+                    vendaEmProcessamento = false;
+                    showNotification(
+                        retornoTef.mensagem || 'Autorização não iniciada.',
+                        'warning'
+                    );
+                    return;
+                }
+                const aprovadoTef = Boolean(
+                    retornoTef
+                    && (retornoTef.aprovado === true
+                        || retornoTef.sucesso === true
+                        || retornoTef.status === 'aprovado')
+                );
+                if (!aprovadoTef) {
+                    vendaEmProcessamento = false;
+                    if (retornoTef && retornoTef.inconclusivo === true) {
+                        // Timeout/UNKNOWN: mantém venda aguardando_pagamento; sem nova cobrança.
+                        showNotification(
+                            mensagemTentativaTefPdv(retornoTef.classificacaoTentativa || { estado: 'UNKNOWN' }),
+                            'warning'
+                        );
+                        return;
+                    }
+                    const classificacao = retornoTef && retornoTef.classificacaoTentativa
+                        ? retornoTef.classificacaoTentativa
+                        : classificarTentativaTefPdv(retornoTef || {});
+                    if (classificacao.podeNovaCobranca) {
+                        await liberarFormaPagamentoTefPdv(
+                            vendaAguardandoTefId,
+                            retornoTef && (retornoTef.transacao_id || retornoTef.tef_transacao_id)
+                        );
+                        liberarFormaPagamentoLocalPdv();
+                        showNotification(
+                            mensagemTentativaTefPdv(classificacao),
+                            'warning'
+                        );
+                        return;
+                    }
+                    showNotification(
+                        mensagemTentativaTefPdv(classificacao)
+                            || (retornoTef && (retornoTef.mensagem || retornoTef.error))
+                            || 'Resultado desconhecido — não tente cobrar novamente.',
+                        'warning'
+                    );
+                    return;
+                }
+                pagamentoFiscalAtual = retornoTef;
+                const tefObj = montarObjetoTEF(retornoTef);
+                dados.tef_transacao_id = tefObj.transacao_id;
+                const ModalTef = window.PdvTefProcessamentoModal;
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({ tipo: 'PERSISTINDO_VENDA', fonte: 'local' });
+                }
+                try {
+                    const conf = await confirmarVendaComTefPdv(vendaAguardandoTefId, retornoTef);
+                    vendaConfirmadaViaTef = true;
+                    if (ModalTef && typeof ModalTef.notificar === 'function') {
+                        ModalTef.notificar({
+                            tipo: 'TEF_VINCULADO',
+                            vendaId: conf.venda_id || vendaAguardandoTefId,
+                            tefVinculada: true,
+                            fonte: 'local'
+                        });
+                        ModalTef.notificar({
+                            tipo: 'VENDA_CONCLUIDA',
+                            vendaId: conf.venda_id || vendaAguardandoTefId,
+                            tefVinculada: true,
+                            fonte: 'local'
+                        });
+                    }
+                    refletirPrecosAtualizadosNoCatalogoPdv(dados.itens);
+                    vendaEmProcessamento = false;
+                    pagamentoFiscalAtual = null;
+                    limparChaveIdempotenciaVenda();
+                    imprimirCupomNaoFiscal(conf.venda_id || vendaAguardandoTefId, {
+                        ...dados,
+                        itens: dados.itens
+                    }, total, desconto, { automatico: true });
+                    if (typeof finalizarPosVenda === 'function') {
+                        finalizarPosVenda();
+                    }
+                    showNotification('Venda finalizada com sucesso.', 'success');
+                    return;
+                } catch (confErr) {
+                    vendaEmProcessamento = false;
+                    if (ModalTef && typeof ModalTef.notificar === 'function') {
+                        ModalTef.notificar({ tipo: 'FALHA_VENDA', fonte: 'local' });
+                    }
+                    showNotification(
+                        confErr.message
+                            || 'Pagamento aprovado. Falha ao gravar a venda. A aprovação foi preservada.',
+                        'danger'
+                    );
+                    return;
                 }
             } else if (!deveUsarTefAutomatico) {
                 const resultadoManual = await processarVendaFiscalManual(dados, fluxoAB.valorA);
@@ -7456,6 +8183,16 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
         payload = anexarChaveIdempotenciaVenda(payload);
         let handoffNaoFiscal = false;
         let posVendaEncerrada = false;
+        const ModalTef = window.PdvTefProcessamentoModal;
+        const tefInformada = Boolean(
+            payload?.tef_transacao_id
+            || (Array.isArray(payload?.pagamentos) && payload.pagamentos.some((p) => p && p.tef_transacao_id))
+            || pagamentoFiscalAtual?.transacao_id
+            || pagamentoFiscalAtual?.tef_transacao_id
+        );
+        if (tefInformada && ModalTef && typeof ModalTef.notificar === 'function') {
+            ModalTef.notificar({ tipo: 'PERSISTINDO_VENDA', fonte: 'local' });
+        }
 
         function encerrarPosVendaUmaVez() {
             if (posVendaEncerrada) return;
@@ -7468,11 +8205,15 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
             method: 'POST',
             contentType: 'application/json',
             data: JSON.stringify(payload),
-            timeout: 120000,
+            // TEF-RECOVERY-01: margem sobre timeout operacional TEF (120s) + buffer.
+            timeout: 150000,
             success: function(response) {
                 try {
                     if (!response || typeof response !== 'object') {
                         vendaEmProcessamento = false;
+                        if (tefInformada && ModalTef && typeof ModalTef.notificar === 'function') {
+                            ModalTef.notificar({ tipo: 'FALHA_VENDA', fonte: 'local' });
+                        }
                         showNotification('Resposta inválida ao finalizar a venda.', 'danger');
                         return;
                     }
@@ -7480,12 +8221,39 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                     const vendaId = response.venda_id || response.id || response.vendaId || response.venda?.id;
                     const statusPagamento = response.status_pagamento;
                     const vendaQuitada = pdvVendaRespostaQuitada(response);
+                    const tefVinculo = response.tef_transacao_id
+                        || payload?.tef_transacao_id
+                        || pagamentoFiscalAtual?.transacao_id
+                        || pagamentoFiscalAtual?.tef_transacao_id
+                        || null;
 
                     if (!vendaId) {
                         vendaEmProcessamento = false;
                         console.error('Resposta da venda sem ID:', response);
+                        if (tefInformada && ModalTef && typeof ModalTef.notificar === 'function') {
+                            ModalTef.notificar({ tipo: 'FALHA_VENDA', fonte: 'local' });
+                        }
                         showNotification('Venda finalizada, mas não foi possível localizar o ID da venda.', 'danger');
                         return;
+                    }
+
+                    if (tefInformada && ModalTef && typeof ModalTef.notificar === 'function') {
+                        if (tefVinculo) {
+                            ModalTef.notificar({
+                                tipo: 'TEF_VINCULADO',
+                                vendaId,
+                                tefVinculada: true,
+                                fonte: 'local'
+                            });
+                            ModalTef.notificar({
+                                tipo: 'VENDA_CONCLUIDA',
+                                vendaId,
+                                tefVinculada: true,
+                                fonte: 'local'
+                            });
+                        } else {
+                            ModalTef.notificar({ tipo: 'FALHA_VENDA', vendaId, fonte: 'local' });
+                        }
                     }
 
                     refletirPrecosAtualizadosNoCatalogoPdv(payload.itens);
@@ -7553,6 +8321,9 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                 }
 
                 vendaEmProcessamento = false;
+                if (tefInformada && ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({ tipo: 'FALHA_VENDA', fonte: 'local' });
+                }
 
                 if (textStatus === 'timeout') {
                     showNotification(

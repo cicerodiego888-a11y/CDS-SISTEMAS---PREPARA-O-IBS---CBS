@@ -552,10 +552,25 @@ async function processarPagamentosTef(recebimentos) {
   }
 
   const transacoesAutorizadas = [];
+  const reutilizadas = new Set();
+  const { decidirConsumoTef } = require('../tef/tefMaquinaEstadosFinanceira');
+  const tefRepository = require('../tef/tefRepository');
 
   for (const pagamento of pagamentosTef) {
     if (pagamento.tef_transacao_id) {
-      transacoesAutorizadas.push(pagamento.tef_transacao_id);
+      const transacao = await new Promise((resolve, reject) => {
+        tefRepository.obterTransacaoPorId(pagamento.tef_transacao_id, (error, row) => (
+          error ? reject(error) : resolve(row || null)
+        ));
+      });
+      const reuso = decidirConsumoTef({ pagamento, transacao });
+      if (!reuso.reutilizar) {
+        return { sucesso: false, erro: reuso.erro, preservarAprovacao: true };
+      }
+      transacoesAutorizadas.push(reuso.transacaoId);
+      reutilizadas.add(String(reuso.transacaoId));
+      pagamento.nsu = reuso.nsu;
+      pagamento.autorizacao = reuso.autorizacao;
       continue;
     }
 
@@ -571,6 +586,7 @@ async function processarPagamentosTef(recebimentos) {
       if (!tefContrato.estaAprovado(retornoTEF)) {
         // Cancelar transações anteriores
         for (const transacaoId of transacoesAutorizadas) {
+          if (reutilizadas.has(String(transacaoId))) continue;
           try {
             await tefManager.cancelar(transacaoId, 'Pagamento fiscal não aprovado');
           } catch (cancelError) {
@@ -590,6 +606,7 @@ async function processarPagamentosTef(recebimentos) {
       console.error('Erro ao autorizar pagamento TEF fiscal:', error);
       // Cancelar transações anteriores
       for (const transacaoId of transacoesAutorizadas) {
+        if (reutilizadas.has(String(transacaoId))) continue;
         try {
           await tefManager.cancelar(transacaoId, 'Erro no pagamento fiscal');
         } catch (cancelError) {
@@ -968,6 +985,14 @@ if (!req.__vendaIdempotenciaVerificada) {
   req.__vendaIdempotencia = idempotencia;
   if (idempotencia) {
     return responderVendaIdempotenteExistente(req, res, () => criarVenda(req, res));
+  }
+}
+
+// TEF — venda persistida antes da autorização (sem CRT/TX_* nesta etapa).
+{
+  const { flagAguardar, persistirAguardandoTef } = require('./VendaAguardandoTefService');
+  if (flagAguardar(req.body)) {
+    return persistirAguardandoTef(req, res);
   }
 }
 
@@ -1390,7 +1415,8 @@ db.all(`
       desconto: Number(desconto || 0),
       acrescimo: Number(acrescimo || 0),
       subtotalBruto: Number(resultadoMotor.totalVendaBruto || 0),
-      debugDescontoFiscal: process.env.CDS_DEBUG_DESCONTO_FISCAL === '1'
+      debugDescontoFiscal: process.env.CDS_DEBUG_DESCONTO_FISCAL === '1',
+      itensComerciais: req.body.itens
     });
 
     if (!resultadoPagamento.sucesso) {
@@ -1714,7 +1740,8 @@ const executarVenda = async () => {
     desconto: Number(desconto || 0),
     acrescimo: Number(acrescimo || 0),
     subtotalBruto: Number(resultadoMotor.totalVendaBruto || 0),
-    debugDescontoFiscal: process.env.CDS_DEBUG_DESCONTO_FISCAL === '1'
+    debugDescontoFiscal: process.env.CDS_DEBUG_DESCONTO_FISCAL === '1',
+    itensComerciais: req.body.itens
   });
 
   if (!resultadoPagamento.sucesso) {

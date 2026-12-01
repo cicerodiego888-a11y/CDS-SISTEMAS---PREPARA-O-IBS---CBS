@@ -411,12 +411,19 @@ async function prepararChaveCriptograficaTef() {
         && (codigo === 'TEF_CONTEXTO_LOCAL_STATE_AUSENTE'
           || codigo === 'TEF_CHAVE_ARMAZENAMENTO_INDISPONIVEL'
           || codigo === 'TEF_CHAVE_AUSENTE_SEM_FALLBACK'
+          || codigo === 'TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU'
+          || codigo === 'TEF_CHAVE_VERIFICACAO_FALHOU'
+          || codigo === 'TEF_CHAVE_INVALIDA'
           || codigo === 'TEF_CHAVE_PROVISIONAMENTO_FALHOU')) {
       console.error('[TEF] FIRST_INSTALL: TEF indisponível; ERP segue sem chave TEF:', {
         modulo: MODULO_ELECTRON,
         etapa,
         codigo,
-        mensagem
+        mensagem,
+        causaNativa: error.cause ? {
+          nome: error.cause.name || null,
+          codigo: error.cause.code || null
+        } : null
       });
       resultadoProvisionamentoChaveTef = 'tef-indisponivel-first-install';
       return resultadoProvisionamentoChaveTef;
@@ -425,7 +432,11 @@ async function prepararChaveCriptograficaTef() {
     console.error('[TEF] Startup bloqueado por falha criptográfica:', {
       modulo: MODULO_ELECTRON,
       etapa,
-      codigo
+      codigo,
+      causaNativa: error.cause ? {
+        nome: error.cause.name || null,
+        codigo: error.cause.code || null
+      } : null
     });
     dialog.showErrorBox('TEF indisponível', `${mensagem}\n\nEtapa: ${etapa}\nCódigo: ${codigo}`);
     resultadoProvisionamentoChaveTef = false;

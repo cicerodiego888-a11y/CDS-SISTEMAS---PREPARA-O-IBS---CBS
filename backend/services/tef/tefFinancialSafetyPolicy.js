@@ -228,9 +228,16 @@ const LATE_RESULT_RESOLUTIONS = Object.freeze({
 function decidirResultadoTardio(resultado = {}) {
   const d = classificarResultadoFinanceiro(resultado);
   const negado = d.financialState === FINANCIAL_STATES.CONFIRMED_DENIED;
+  const { ESTADOS } = require('./tefMaquinaEstadosFinanceira');
+  const estadoMaquina = d.financialState === FINANCIAL_STATES.CONFIRMED_SUCCESS
+    ? ESTADOS.CONFIRMED_SUCCESS
+    : negado
+      ? ESTADOS.CONFIRMED_DENIED
+      : ESTADOS.UNKNOWN;
   return {
     ...d,
     lateResult: true,
+    estadoMaquina,
     resolution: negado ? LATE_RESULT_RESOLUTIONS.FINAL_DENIED : LATE_RESULT_RESOLUTIONS.RECONCILIATION_REQUIRED,
     releaseLock: negado,
     reconciliationRequired: !negado,

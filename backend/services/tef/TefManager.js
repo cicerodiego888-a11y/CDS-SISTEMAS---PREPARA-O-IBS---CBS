@@ -32,7 +32,10 @@ const tefCircuitBreakerService = require('./tefCircuitBreakerService');
 const tefFailureNotificationService = require('./tefFailureNotificationService');
 const tefFluxoPagamento = require('./tefFluxoPagamento');
 const tefRouterIntegration = require('./tefRouterIntegration');
-const { obterTerminalRecoveryService } = require('./terminalRecovery');
+const {
+  obterTerminalRecoveryService,
+  mesclarFonteDuravel
+} = require('./terminalRecovery');
 const {
   ESTADOS_BOOTSTRAP,
   PROTOCOLO
@@ -232,10 +235,11 @@ function processoVivo(pid) {
 class TefManager {
 
   constructor(opcoes = {}) {
-    // Timeout operacional do CDS (configurável via variável de ambiente). Não é
-    // autoridade sobre o resultado: adapters com contratoTimeout.resultadoTardio
+    // Timeout operacional do CDS (único ponto: tefTimeoutConfig / TEF_TIMEOUT_MS).
+    // Não é autoridade sobre o resultado: adapters com contratoTimeout.resultadoTardio
     // seguem executando e o desfecho tardio passa por _registrarResultadoTardio.
-    this.timeout = Number(process.env.TEF_TIMEOUT_MS) || 30000; // 30 segundos padrão
+    const { resolverTimeoutOperacionalMs } = require('./tefTimeoutConfig');
+    this.timeout = resolverTimeoutOperacionalMs();
     // Espelho em memória das linhas tef_transacoes com status `pendente`
     // (operação sem desfecho seguro). O banco é a fonte da verdade.
     this._pendencias = new Map();
@@ -393,8 +397,9 @@ class TefManager {
           transactionId
         }
         : null;
+      const { permitExcluiIdentidade } = require('./tefBootstrapBloqueio');
       const blockedIdentities = linhasParaBloqueio
-        .filter((linha) => !(permit && String(linha.id) === transactionId))
+        .filter((linha) => !permitExcluiIdentidade(permit, linha))
         .map((linha) => {
           const payload = linha.payload_retorno || {};
           const persistencia = payload.persistencia || {};
@@ -1223,6 +1228,14 @@ class TefManager {
           provider: provedorEmCurso,
           operation: dadosNormalizados.tipo
         });
+        try {
+          tefEvents.emitirEstado(tefEvents.estados.ERRO_COMUNICACAO, {
+            transacaoId: transacaoEmCursoId,
+            codigo: 'TIMEOUT',
+            financialState: FINANCIAL_STATES.UNKNOWN,
+            verificacaoPendente: true
+          });
+        } catch (_) { /* UI best-effort */ }
         const respTimeout = {
           sucesso: false,
           status: tefContrato.STATUS.PENDENTE,
@@ -1240,6 +1253,7 @@ class TefManager {
           transacaoId: transacaoEmCursoId,
           forcarInconclusivo: transacaoEmCursoId != null
         });
+        await this._persistirTimeoutDesconhecido(transacaoEmCursoId, dadosNormalizados);
         return anexarContextoRota(respTimeout);
       }
       if (error.message && error.message.includes('lock')) {
@@ -1392,6 +1406,35 @@ class TefManager {
     } catch (_) { /* best-effort */ }
   }
 
+  async _persistirTimeoutDesconhecido(transacaoId, dados = {}) {
+    if (transacaoId == null) return;
+    try {
+      const { marcarTimeout } = require('./tefMaquinaEstadosFinanceira');
+      const linha = await this._obterTransacaoPersistida(transacaoId);
+      if (!linha || linha.status !== tefContrato.STATUS.PENDENTE) return;
+      const efeito = marcarTimeout({
+        ...linha,
+        idempotency_key: linha.idempotency_key || dados.idempotency_key || null
+      });
+      const payloadNovo = mesclarPayloadPreservandoIdentidade({
+        financialState: efeito.financialState,
+        estadoMaquina: efeito.estado,
+        timeoutLocal: true,
+        idempotency_key: efeito.idempotency_key
+      }, lerPayloadTransacao(linha));
+      await this._atualizarTransacaoPersistida(transacaoId, {
+        status: tefContrato.STATUS.PENDENTE,
+        payload_retorno: payloadNovo
+      }, {
+        statusEsperado: tefContrato.STATUS.PENDENTE,
+        payloadEsperado: linha.payload_retorno_criptografado,
+        exigirUmaLinha: true
+      });
+    } catch (_) {
+      /* A identidade gravada antes da chamada permanece. Timeout não vira recusa. */
+    }
+  }
+
   /** Chamada ao adapter terminou dentro do prazo: pendente mantém a trava, desfecho final a remove. */
   _concluirExecucao(transacaoId, status, dados) {
     const id = String(transacaoId);
@@ -1444,11 +1487,24 @@ class TefManager {
   garantirRecuperacao() {
     if (!this._recuperacao) {
       this._recuperacao = this.recarregarPendencias()
-        .then((trava) => {
+        .then(async (trava) => {
           try {
             const recovery = obterTerminalRecoveryService();
+            let linhas = [];
+            try {
+              linhas = await new Promise((resolve, reject) => {
+                repository.listarTransacoesComBloqueioFinanceiro((err, rows) => (
+                  err ? reject(err) : resolve(rows || [])
+                ));
+              });
+            } catch (_) {
+              linhas = [];
+            }
             this._ultimaRecuperacaoTerminais = recovery.recuperarAposReinicio({
-              pendenciasCompletas: this.listarTravasPendencias()
+              pendenciasCompletas: mesclarFonteDuravel(
+                this.listarTravasPendencias(),
+                linhas
+              )
             });
           } catch (_) {
             this._ultimaRecuperacaoTerminais = null;
@@ -1772,6 +1828,26 @@ class TefManager {
 
   async _registrarResultadoTardio(transacaoId, provedor, operacao, retornoBruto) {
     const decisao = decidirResultadoTardio(retornoBruto);
+    const { aplicarResultadoTardio } = require('./tefMaquinaEstadosFinanceira');
+    let aplicacaoTardia = null;
+    try {
+      const linhaPrevia = await this._obterTransacaoPersistida(transacaoId);
+      aplicacaoTardia = aplicarResultadoTardio({
+        ...linhaPrevia,
+        payload_retorno: lerPayloadTransacao(linhaPrevia)
+      }, {
+        transacaoId,
+        codigo: retornoBruto.codigo,
+        nsu: retornoBruto.nsu,
+        autorizacao: retornoBruto.autorizacao,
+        codigo_transacao: retornoBruto.codigo_transacao
+      });
+      if (aplicacaoTardia.idempotente) return decisao;
+    } catch (error) {
+      if (error.code === 'TEF_TRANSICAO_PROIBIDA' || error.code === 'TEF_RESULTADO_TARDIO_CORRELACAO' || error.code === 'TEF_RESULTADO_TARDIO_INCOMPLETO') {
+        throw error;
+      }
+    }
     const status = decisao.releaseLock ? tefContrato.STATUS.NEGADO : tefContrato.STATUS.PENDENTE;
     const retorno = tefContrato.criarRespostaAutorizacao({
       sucesso: false,
@@ -1797,6 +1873,9 @@ class TefManager {
     const resultadoTardio = {
       codigo: decisao.resultCode || null,
       financialState: decisao.financialState,
+      estadoMaquina: aplicacaoTardia?.estado || decisao.estadoMaquina || null,
+      sequencia: aplicacaoTardia?.sequencia || 1,
+      correlacao: String(transacaoId),
       resolution: decisao.resolution,
       reconciliationRequired: decisao.reconciliationRequired,
       recebidoEm: new Date().toISOString()
@@ -1833,14 +1912,14 @@ class TefManager {
         },
         anterior
       );
-      await this._atualizarTransacaoPersistida(transacaoId, {
+      await repository.comTransacao(() => this._atualizarTransacaoPersistida(transacaoId, {
         ...persistencia,
         payload_retorno: payloadNovo
       }, {
         statusEsperado: tefContrato.STATUS.PENDENTE,
         payloadEsperado: linhaAnterior.payload_retorno_criptografado,
         exigirUmaLinha: true
-      });
+      }));
       const linhaGravada = await this._obterTransacaoPersistida(transacaoId);
       const identidadeGravada = identidadeTransacaoPersistida(linhaGravada);
       if (!linhaGravada
@@ -1920,20 +1999,22 @@ class TefManager {
       if (![tefContrato.STATUS.PENDENTE, status].includes(linhaAnterior.status)) {
         falhar('TEF_RECONCILIACAO_STATUS_DIVERGENTE', 'Status persistido incompatível com a reconciliação solicitada');
       }
-      await registrarLogPersistido(
-        transacaoId,
-        'RECONCILIACAO_RESULTADO_TARDIO',
-        `Reconciliação como ${dados.financialState}`,
-        {
-          transactionId: identidade.transactionId,
-          operation_id: identidade.operation_id,
-          idempotency_key: identidade.idempotency_key,
-          fingerprint: identidade.fingerprint,
-          financialState: dados.financialState,
-          usuario: String(dados.usuario),
-          retryAllowed: false
-        }
-      );
+      if (dados.adiarPersistencia !== true) {
+        await registrarLogPersistido(
+          transacaoId,
+          'RECONCILIACAO_RESULTADO_TARDIO',
+          `Reconciliação como ${dados.financialState}`,
+          {
+            transactionId: identidade.transactionId,
+            operation_id: identidade.operation_id,
+            idempotency_key: identidade.idempotency_key,
+            fingerprint: identidade.fingerprint,
+            financialState: dados.financialState,
+            usuario: String(dados.usuario),
+            retryAllowed: false
+          }
+        );
+      }
       trava.reconciliacao = reconciliacaoAnterior;
       return {
         transacaoId: id,
@@ -1941,6 +2022,7 @@ class TefManager {
         financialState: dados.financialState,
         travaLiberada: false,
         persistenciaValidada: true,
+        jaConcluida: linhaAnterior.status === status,
         identidade
       };
     }
@@ -1963,6 +2045,19 @@ class TefManager {
     const payloadNovo = mesclarPayloadPreservandoIdentidade({
       reconciliacao
     }, lerPayloadTransacao(linhaAnterior));
+    if (dados.adiarPersistencia === true) {
+      return {
+        transacaoId: id,
+        status,
+        financialState: dados.financialState,
+        travaLiberada: false,
+        persistenciaValidada: false,
+        persistenciaAdiada: true,
+        identidade,
+        reconciliacaoProposta: reconciliacao,
+        payloadProposto: payloadNovo
+      };
+    }
     await this._atualizarTransacaoPersistida(transacaoId, {
       status: tefContrato.STATUS.PENDENTE,
       payload_retorno: payloadNovo
@@ -2025,7 +2120,20 @@ class TefManager {
     this._liberacoesBootstrapPendentes.add(id);
 
     const cliente = this._nativeHostClient;
-    const linha = await this._obterTransacaoPersistida(transacaoId);
+    let linha = await this._obterTransacaoPersistida(transacaoId);
+    if (resultado.persistenciaAdiada === true && linha?.status !== statusFinal) {
+      if (typeof cliente.atualizarBootstrapSeguranca !== 'function') {
+        const error = new Error('NativeHost sem atualização de bootstrap para a identidade persistida');
+        error.code = 'TEF_NATIVE_HOST_BOOTSTRAP_FALHOU';
+        throw error;
+      }
+      const bootstrapPrevio = await cliente.atualizarBootstrapSeguranca();
+      if (!bootstrapPrevio?.sucesso) {
+        const error = new Error(bootstrapPrevio?.mensagem || 'Bootstrap não reconheceu a identidade persistida');
+        error.code = bootstrapPrevio?.codigo || 'TEF_NATIVE_HOST_BOOTSTRAP_FALHOU';
+        throw error;
+      }
+    }
     if (linha?.status === statusFinal) {
       const registroFinal = validarRegistroReconciliacao(
         linha,
@@ -2064,8 +2172,11 @@ class TefManager {
       };
     }
 
+    const linhaParaHost = linha?.payload_retorno?.reconciliacao
+      ? linha
+      : { ...linha, payload_retorno: resultado.payloadProposto };
     const registroValidado = validarRegistroReconciliacao(
-      linha,
+      linhaParaHost,
       { financialState: dados.financialState, usuario: String(dados.usuario), observacao: String(dados.observacao) },
       tefContrato.STATUS.PENDENTE
     );
@@ -2088,6 +2199,32 @@ class TefManager {
       const error = new Error(liberacao?.mensagem || 'NativeHost não confirmou a liberação autorizada');
       error.code = liberacao?.codigo || 'TEF_NATIVE_HOST_RECONCILIACAO_FALHOU';
       throw error;
+    }
+
+    if (resultado.persistenciaAdiada === true && !linha?.payload_retorno?.reconciliacao) {
+      await this._atualizarTransacaoPersistida(transacaoId, {
+        status: tefContrato.STATUS.PENDENTE,
+        payload_retorno: resultado.payloadProposto
+      }, {
+        statusEsperado: tefContrato.STATUS.PENDENTE,
+        payloadEsperado: linha.payload_retorno_criptografado,
+        exigirUmaLinha: true
+      });
+      await registrarLogPersistido(
+        transacaoId,
+        'RECONCILIACAO_RESULTADO_TARDIO',
+        `Reconciliado como ${dados.financialState}`,
+        {
+          transactionId: registroValidado.identidade.transactionId,
+          operation_id: registroValidado.identidade.operation_id,
+          idempotency_key: registroValidado.identidade.idempotency_key,
+          fingerprint: registroValidado.identidade.fingerprint,
+          financialState: dados.financialState,
+          usuario: String(dados.usuario),
+          retryAllowed: false
+        }
+      );
+      linha = await this._obterTransacaoPersistida(transacaoId);
     }
 
     await this._atualizarTransacaoPersistida(transacaoId, {

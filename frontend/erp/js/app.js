@@ -44,6 +44,7 @@ const CDS_ERP_PAGE_SCRIPTS = Object.freeze({
         '/shared/js/cupomPrintPolicy.js',
         '/shared/js/fiscalImpressao.js',
         '/shared/js/vendasHistoricoUi.js',
+        '/pdv/js/pdvTef28Homologacao.js',
         '/pdv/js/pdvTefEstornoUi.js',
         '/erp/js/vendas.js'
     ],
@@ -96,6 +97,7 @@ const CDS_ERP_PAGE_SCRIPTS = Object.freeze({
         '/shared/js/cupomPrintPolicy.js',
         '/shared/js/fiscalImpressao.js',
         '/shared/js/vendasHistoricoUi.js',
+        '/pdv/js/pdvTef28Homologacao.js',
         '/pdv/js/pdvTefEstornoUi.js',
         '/erp/js/fiscal.js'
     ],

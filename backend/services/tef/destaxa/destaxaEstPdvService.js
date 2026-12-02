@@ -95,7 +95,8 @@ function statusBloqueioPdv(opcoes = {}) {
   });
   const diagnostico = diagnosticarProntidaoEstTef28({
     venda_id: vendaId,
-    tef_transacao_id: tefId
+    tef_transacao_id: tefId,
+    slot_id: opcoes.slot_id || opcoes.slotId
   });
 
   // Flag comercial continua false; TEF-28 pode autorizar caminho restrito sem ligá-la.
@@ -126,7 +127,9 @@ function statusBloqueioPdv(opcoes = {}) {
     tef28_menu: menuTef28,
     diagnostico_tef28: diagnostico,
     passos_pendentes: diagnostico.passos_pendentes,
+    slot_tef27: diagnostico.slot_tef27,
     slot_tef27_debito: diagnostico.slot_tef27_debito,
+    slot_tef27_credito: diagnostico.slot_tef27_credito,
     venda_id: vendaId != null ? Number(vendaId) : null,
     tef_transacao_id: tefId != null ? Number(tefId) : null,
     estados: ROTULOS_ESTADO_PDV,
@@ -182,9 +185,11 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
     try {
       const { inspecionarSessaoTef28 } = require('./destaxaHomologacaoTef28Ativacao');
       const snap = inspecionarSessaoTef28();
-      const slot = snap?.sessao?.slots?.['TEF27-DEBITO'] || null;
-      if (slot?.tefTransacaoId != null
-        && (vendaId == null || Number(slot.vendaId) === Number(vendaId))) {
+      const slots = Object.values(snap?.sessao?.slots || {});
+      const vinculados = slots.filter((slot) => vendaId != null
+        && Number(slot.vendaId) === Number(vendaId));
+      const slot = vinculados.length === 1 ? vinculados[0] : null;
+      if (slot?.tefTransacaoId != null) {
         tefId = slot.tefTransacaoId;
       }
     } catch (_) { /* best-effort */ }
@@ -1753,6 +1758,27 @@ async function iniciarEstornoHomologacaoTef28(body = {}, ctx = {}) {
       resultado: resultadoAudit,
       mensagem: ciclo.mensagem || null
     });
+    if (resultadoAudit === 'CONFIRMADO' && tef.venda_id != null) {
+      try {
+        const { obterDestaxaSlotRecoveryService } = require('./destaxaSlotRecoveryService');
+        const recuperacao = await obterDestaxaSlotRecoveryService()
+          .reconciliarVenda(tef.venda_id, tef.id);
+        require('../tefRepository').registrarLog(
+          tef.id,
+          'TEF28_SLOT_RECOVERY',
+          `Reconciliação automática após EST confirmado: ${recuperacao.status || 'AVALIADA'}`,
+          { recuperacao }
+        );
+      } catch (error) {
+        require('../tefRepository').registrarLog(
+          tef.id,
+          'TEF28_SLOT_RECOVERY_ERRO',
+          error.message || 'Falha ao reconciliar slot após EST confirmado.',
+          { codigo: error.codigo || error.code || null }
+        );
+        console.error('Falha explícita na reconciliação do slot após EST confirmado:', error);
+      }
+    }
 
     const dllChamada = driverRes.dll_nativa === true
       && ciclo.execucaoRealRecusada !== true

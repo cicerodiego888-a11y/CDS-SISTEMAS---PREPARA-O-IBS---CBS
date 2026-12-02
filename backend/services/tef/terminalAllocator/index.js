@@ -9,6 +9,7 @@ const {
   TerminalAllocator,
   criarTerminalAllocator,
   obterTerminalAllocator,
+  obterTerminalAllocatorExistente,
   resetTerminalAllocatorParaTestes
 } = require('./TerminalAllocator');
 
@@ -17,5 +18,6 @@ module.exports = {
   TerminalAllocator,
   criarTerminalAllocator,
   obterTerminalAllocator,
+  obterTerminalAllocatorExistente,
   resetTerminalAllocatorParaTestes
 };

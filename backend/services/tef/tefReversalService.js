@@ -102,6 +102,29 @@ async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão autom
       resultado
     );
 
+    if (String(transacao.provedor || '').toLowerCase().includes('destaxa')
+      && transacao.venda_id != null) {
+      try {
+        const { obterDestaxaSlotRecoveryService } = require('./destaxa/destaxaSlotRecoveryService');
+        const recuperacao = await obterDestaxaSlotRecoveryService()
+          .reconciliarVenda(transacao.venda_id, transacaoId);
+        repository.registrarLog(
+          transacaoId,
+          'TEF28_SLOT_RECOVERY',
+          `Reconciliação automática após reversão confirmada: ${recuperacao.status || 'AVALIADA'}`,
+          { recuperacao }
+        );
+      } catch (error) {
+        repository.registrarLog(
+          transacaoId,
+          'TEF28_SLOT_RECOVERY_ERRO',
+          error.message || 'Falha ao reconciliar slot após reversão confirmada.',
+          { codigo: error.codigo || error.code || null }
+        );
+        console.error('Falha explícita na reconciliação do slot após reversão:', error);
+      }
+    }
+
     tefEvents.emitirEstado('CANCELADO', {
       transacao_id: transacaoId,
       motivo

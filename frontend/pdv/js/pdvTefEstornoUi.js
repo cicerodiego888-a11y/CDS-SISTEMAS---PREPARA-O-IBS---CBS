@@ -11,6 +11,8 @@
    */
 
   const FRASE_GO_TEF37_PADRAO = 'CONFIRMO GO TEF37 EST REAL VENDA87 TEF15 NSU2906';
+  const FRASE_RECONCILIACAO_TEF65 =
+    'CONFIRMO RECONCILIACAO TEF65 TEF18 VENDA102 CREDITO';
   const ALVO_GO_TEF37 = Object.freeze({
     slotId: 'TEF27-DEBITO',
     vendaId: 87,
@@ -145,12 +147,73 @@
       </div>`;
   }
 
-  function renderSlotDebito(slot) {
+  function renderSincronizacaoCrtTef65(status, vendaId, tefId) {
+    const passos = status.passos_pendentes
+      || status.diagnostico_tef28?.passos_pendentes
+      || [];
+    if (!passos.some((p) => p && p.acao === 'sincronizar_crt')) return '';
+    if (Number(vendaId) !== 102 || Number(tefId) !== 18) return '';
+
+    const tef = status.tef_resumo || {};
+    const diagnostico = status.diagnostico_tef28 || {};
+    const slot = status.slot_tef27 || diagnostico.slot_tef27 || {};
+    const slotId = diagnostico.slotId || slot.slotId || '';
+    const alvoValido = Number(vendaId) === 102
+      && Number(tefId) === 18
+      && String(tef.status || '').toLowerCase() === 'aprovado'
+      && String(tef.tipo || '').toLowerCase() === 'cartao_credito'
+      && Math.round(Number(tef.valor) * 100) === 100
+      && slotId === 'TEF27-CREDITO'
+      && Number(slot.vendaId) === 102
+      && String(slot.modalidade || '').toLowerCase() === 'cartao_credito'
+      && slot.estado === 'PAGAMENTO_EM_CURSO'
+      && (slot.tefTransacaoId == null || Number(slot.tefTransacaoId) === 18)
+      && slot.pagamentoPermit === 'CONSUMED';
+
+    if (!alvoValido) {
+      return `
+        <div class="alert alert-warning small" id="blocoSincronizarCrtTef65">
+          Sincronização administrativa bloqueada nesta tela: exige evidência compatível com venda 102 / TEF 18,
+          crédito de R$ 1,00 e slot TEF27-CREDITO em estado inconclusivo. Corrija ou investigue a divergência
+          pelo fluxo administrativo; nenhum sync será solicitado.
+        </div>`;
+    }
+
+    return `
+      <div class="border rounded p-3 mb-3" id="blocoSincronizarCrtTef65">
+        <div class="fw-bold mb-1">Sincronizar CRT confirmado — TEF 18 / venda 102</div>
+        <div class="small mb-2">
+          Ação administrativa autenticada; valida as evidências persistidas e atualiza somente o ledger TEF-28.
+          Não inicia cobrança, CRT, EST ou DLL e não altera a venda, pagamento, comprovantes ou lease.
+        </div>
+        <div class="small mb-2">Slot validado: <code>TEF27-CREDITO</code> · permit consumido, sem reutilização.</div>
+        <div class="mb-1">Frase oficial:</div>
+        <code id="txtFraseReconciliacaoTef65" class="d-block mb-2 user-select-all">${FRASE_RECONCILIACAO_TEF65}</code>
+        <button type="button" class="btn btn-sm btn-outline-dark mb-2" id="btnCopiarFraseReconciliacaoTef65">
+          Copiar frase
+        </button>
+        <input type="text" class="form-control form-control-sm mb-2" id="txtFraseReconciliacaoTef65Input"
+          autocomplete="off" value="" placeholder="Cole aqui a frase copiada" />
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="chkConfirmarReconciliacaoTef65">
+          <label class="form-check-label" for="chkConfirmarReconciliacaoTef65">
+            Confirmo sincronizar somente o CRT já aprovado, sem nova operação financeira.
+          </label>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btnSincronizarCrtTef65">
+          Sincronizar CRT confirmado
+        </button>
+        <div id="msgSincronizarCrtTef65" class="small mt-2" role="status" aria-live="polite"></div>
+      </div>`;
+  }
+
+  function renderSlot(slot, slotId) {
     if (!slot) {
-      return '<p class="small mb-0 text-muted">Slot TEF27-DEBITO: (sem sessão / não projetado)</p>';
+      return `<p class="small mb-0 text-muted">Slot ${escapeHtml(slotId || 'TEF27')}:
+        (sem sessão / não projetado)</p>`;
     }
     return `<p class="small mb-0">
-      Slot <code>TEF27-DEBITO</code>:
+      Slot <code>${escapeHtml(slot.slotId || slotId || 'TEF27')}</code>:
       estado=<code>${escapeHtml(slot.estado || '—')}</code>
       · venda=<code>${escapeHtml(String(slot.vendaId != null ? slot.vendaId : '—'))}</code>
       · TEF=<code>${escapeHtml(String(slot.tefTransacaoId != null ? slot.tefTransacaoId : '—'))}</code>
@@ -275,6 +338,43 @@
     }
   }
 
+  function renderConsultaRuntimeReadOnly() {
+    const homologacaoTef28 = root.PdvTef28Homologacao;
+    if (!homologacaoTef28
+      || typeof homologacaoTef28.consultarEstadoRuntimeReadOnly !== 'function') return '';
+    return `
+      <section class="border rounded p-3 mb-3" id="blocoRuntimeTef28ReadOnly">
+        <div class="fw-bold mb-1">Consulta runtime TEF-28 — somente leitura</div>
+        <div class="small text-muted mb-2">
+          Consulta o snapshot atual do Native Host e da lease. Não inicia Host nem envia comandos TEF.
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <button type="button" class="btn btn-sm btn-outline-primary" id="btnConsultarRuntimeTef28">
+            Consultar Native Host e lease
+          </button>
+          <span class="small">Horário: <code id="horarioConsultaRuntimeTef28">Não consultado</code></span>
+          <span class="badge text-bg-secondary" id="httpStatusRuntimeTef28">Sem consulta</span>
+        </div>
+        <pre class="small border rounded bg-light p-2 mb-2 text-wrap" id="jsonRuntimeTef28"
+          role="status" aria-live="polite">Nenhuma consulta realizada.</pre>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="btnCopiarRuntimeTef28" disabled>
+          Copiar resultado JSON
+        </button>
+        <span class="small ms-2" id="resultadoCopiaRuntimeTef28" role="status" aria-live="polite"></span>
+      </section>`;
+  }
+
+  function renderizarResultadoRuntimeReadOnly(resultado, elementos) {
+    const statusHttp = resultado.httpStatus == null
+      ? 'Sem resposta HTTP'
+      : `HTTP ${resultado.httpStatus}`;
+    elementos.horario.textContent = resultado.consultadoEm || '—';
+    elementos.httpStatus.textContent = statusHttp;
+    elementos.httpStatus.className = `badge ${resultado.ok ? 'text-bg-success' : 'text-bg-danger'}`;
+    elementos.json.textContent = resultado.json || '';
+    elementos.copiar.disabled = !resultado.json;
+  }
+
   async function abrirEstornoTefPdv(vendaId, opcoes = {}) {
     removerModal();
     let tefId = opcoes.tefTransacaoId != null && opcoes.tefTransacaoId !== ''
@@ -312,6 +412,8 @@
       status.tef_transacao_id
       || status.tef_resumo?.id
       || status.tef28_menu?.tefTransacaoId
+      || status.slot_tef27?.tefTransacaoId
+      || status.slot_tef27_credito?.tefTransacaoId
       || status.slot_tef27_debito?.tefTransacaoId
       || status.driver_est?.permitLedger?.tefTransacaoId
       || tefId
@@ -319,13 +421,18 @@
     if (Number.isFinite(tefResolvido) && tefResolvido > 0) tefId = tefResolvido;
 
     const viaTef28 = caminhoTef28(status);
+    const alvoGoCompativel = viaTef28
+      && status.tef28_menu?.slotId === ALVO_GO_TEF37.slotId
+      && Number(vendaId) === ALVO_GO_TEF37.vendaId
+      && Number(tefId) === ALVO_GO_TEF37.tefTransacaoId;
     const passos = status.passos_pendentes
       || status.diagnostico_tef28?.passos_pendentes
       || [];
-    const rotulo = status?.rotulo_menu
-      || (viaTef28
-        ? 'Estorno TEF (EST — homologação TEF-28)'
-        : 'Estorno TEF (EST — mock/bloqueado)');
+    const rotulo = alvoGoCompativel
+      ? (status?.rotulo_menu || 'Estorno TEF (EST — homologação TEF-28)')
+      : (viaTef28
+        ? 'CRT sincronizado TEF-28 (EST bloqueado para este alvo)'
+        : (status?.rotulo_menu || 'Estorno TEF (EST — mock/bloqueado)'));
     const motivo = status.motivo_bloqueio
       || status.tef28_menu?.codigo
       || status.diagnostico_tef28?.codigo
@@ -364,12 +471,12 @@
       <div class="modal fade" id="modalEstornoTefPdv" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
           <div class="modal-content">
-            <div class="modal-header ${viaTef28 ? 'bg-primary text-white' : 'bg-warning'}">
+            <div class="modal-header ${alvoGoCompativel ? 'bg-primary text-white' : 'bg-warning'}">
               <h5 class="modal-title">${escapeHtml(rotulo)} — venda #${Number(vendaId) || '—'}</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
-              <div class="alert ${viaTef28 ? 'alert-primary' : 'alert-warning'}">
+              <div class="alert ${alvoGoCompativel ? 'alert-primary' : 'alert-warning'}">
                 <strong>${escapeHtml(status?.mensagem || 'EST não autorizado.')}</strong>
                 <div class="small mt-1">
                   Venda <code>${escapeHtml(String(vendaId || status.venda_id || '—'))}</code>
@@ -378,27 +485,37 @@
                   ${motivo ? `· motivo <code>${escapeHtml(motivo)}</code>` : ''}
                 </div>
                 <div class="small mt-1">
-                  ${viaTef28
+                  ${alvoGoCompativel
                     ? 'Caminho TEF-28 autorizado. Gates globais permanecem OFF. NFC-e não é cancelada automaticamente. EST não inicia sozinho.'
+                    : (viaTef28
+                      ? 'CRT confirmado está vinculado ao slot correto. EST permanece bloqueado para este alvo; esta tela não autoriza nem inicia EST.'
                     : (passos.some((p) => p && p.acao === 'reconciliar_est_sem_tx')
                       ? 'Estado bloqueado por EST RECUSADO/CONSUMED pré-TX. <strong>Não</strong> ative sessão, <strong>não</strong> sincronize CRT e <strong>não</strong> inicie EST — use a reconciliação administrativa abaixo.'
                       : (passos.some((p) => p && p.acao === 'sincronizar_crt')
                         ? 'EST legado/mock <strong>não</strong> será usado. Sincronize o CRT confirmado apenas se o vínculo venda/TEF ainda não existir (sem nova cobrança).'
-                        : 'EST legado/mock <strong>não</strong> será usado. Siga a ação indicada nos passos pendentes — não repita etapas incompatíveis.'))}
+                        : 'EST legado/mock <strong>não</strong> será usado. Siga a ação indicada nos passos pendentes — não repita etapas incompatíveis.')))}
                 </div>
               </div>
 
               <div class="mb-3">
                 <div class="fw-bold mb-1">Passos pendentes</div>
-                ${viaTef28
+                ${alvoGoCompativel
                   ? '<p class="small mb-0 text-success">Nenhum — caminho TEF-28 pronto para confirmação manual.</p>'
                   : renderPassosPendentes(passos)}
               </div>
 
               ${viaTef28 ? '' : renderRecuperacaoEstPreTx(status, vendaId, tefId)}
+              ${renderSincronizacaoCrtTef65(status, vendaId, tefId)}
 
               <div class="mb-3 border rounded p-2 bg-light">
-                ${renderSlotDebito(status.slot_tef27_debito || status.diagnostico_tef28?.slot_tef27_debito)}
+                ${renderSlot(status.slot_tef27 || status.diagnostico_tef28?.slot_tef27,
+                  status.diagnostico_tef28?.slotId || status.tef28_menu?.slotId)}
+                ${status.diagnostico_tef28?.slotId !== 'TEF27-DEBITO'
+                  ? `<hr class="my-2">${renderSlot(
+                    status.slot_tef27_debito || status.diagnostico_tef28?.slot_tef27_debito,
+                    'TEF27-DEBITO'
+                  )}`
+                  : ''}
               </div>
 
               ${(() => {
@@ -437,9 +554,11 @@
                 </div>`;
               })()}
 
-              ${viaTef28 ? renderBlocoGoTef37(goInfo) : ''}
+              ${alvoGoCompativel ? renderBlocoGoTef37(goInfo) : ''}
 
-              ${viaTef28 ? `
+              ${renderConsultaRuntimeReadOnly()}
+
+              ${alvoGoCompativel ? `
               <div class="form-check mb-3">
                 <input class="form-check-input" type="checkbox" id="chkConfirmarOperadorEst">
                 <label class="form-check-label" for="chkConfirmarOperadorEst">
@@ -449,6 +568,9 @@
               <div class="mb-2 small text-muted">
                 Slot: <code>${escapeHtml(status?.tef28_menu?.slotId || 'TEF27-DEBITO')}</code>
                 · TEF: <code>${escapeHtml(String(tefId || status?.tef28_menu?.tefTransacaoId || '—'))}</code>
+              </div>` : (viaTef28 ? `
+              <div class="alert alert-secondary small">
+                CRT sincronizado sem nova cobrança. EST permanece bloqueado para este alvo; a operação desta sprint termina aqui.
               </div>` : `
               <div class="alert alert-secondary small">
                 Ação EST permanece bloqueada até autorização TEF-28.
@@ -457,23 +579,23 @@
                   : (passos.some((p) => p && p.acao === 'sincronizar_crt')
                     ? 'Se o vínculo venda/TEF ainda não existir, sincronize o CRT confirmado (sem nova cobrança) e atualize o diagnóstico.'
                     : 'Atualize o diagnóstico após concluir a ação indicada nos passos pendentes.')}
-              </div>`}
+              </div>`)}
 
               <div id="estPdvResultado" class="border rounded p-3 bg-light d-none"></div>
             </div>
             <div class="modal-footer flex-wrap gap-2">
               <button type="button" class="btn btn-outline-secondary" id="btnAtualizarDiagEstPdv">Atualizar diagnóstico</button>
-              ${viaTef28
+              ${alvoGoCompativel
                 ? (extrairEstadoGo(goInfo) === 'AUSENTE' || extrairEstadoGo(goInfo) === 'BLOQUEADO'
                   ? '<button type="button" class="btn btn-outline-warning" id="btnAutorizarGoTef37">Autorizar GO TEF-37 — EST real</button>'
                   : `<button type="button" class="btn btn-outline-secondary" id="btnAutorizarGoTef37" disabled title="GO já ${escapeHtml(extrairEstadoGo(goInfo))} — não reemitir">GO ${escapeHtml(extrairEstadoGo(goInfo))} — emissão bloqueada</button>`)
                 : ''}
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-              ${viaTef28
-                ? (String(status.slot_tef27_debito?.estado || status.diagnostico_tef28?.slot_tef27_debito?.estado || '') === 'CONCLUIDO'
+              ${alvoGoCompativel
+                ? (String(status.slot_tef27?.estado || status.slot_tef27_debito?.estado || status.diagnostico_tef28?.slot_tef27?.estado || '') === 'CONCLUIDO'
                   ? '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="EST já concluído">EST concluído</button>'
                   : '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv">Iniciar EST homologação TEF-28</button>')
-                : '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="EST bloqueado — ver passos pendentes">EST bloqueado</button>'}
+                : `<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="EST bloqueado para este alvo">EST bloqueado</button>`}
             </div>
           </div>
         </div>
@@ -487,16 +609,81 @@
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
     notify(
-      viaTef28
+      alvoGoCompativel
         ? 'Diagnóstico EST: caminho TEF-28 autorizado (execução só com confirmação).'
-        : `Diagnóstico EST: ${motivo || 'bloqueado'} — veja os passos pendentes.`,
-      viaTef28 ? 'info' : 'warning'
+        : (viaTef28
+          ? 'CRT confirmado no ledger; EST permanece bloqueado para este alvo.'
+          : `Diagnóstico EST: ${motivo || 'bloqueado'} — veja os passos pendentes.`),
+      alvoGoCompativel ? 'info' : 'warning'
     );
 
     document.getElementById('btnAtualizarDiagEstPdv').addEventListener('click', () => {
       modal.hide();
       abrirEstornoTefPdvSeguro(vendaId, { tefTransacaoId: tefId });
     });
+
+    const btnConsultarRuntime = document.getElementById('btnConsultarRuntimeTef28');
+    const btnCopiarRuntime = document.getElementById('btnCopiarRuntimeTef28');
+    const horarioRuntime = document.getElementById('horarioConsultaRuntimeTef28');
+    const statusRuntime = document.getElementById('httpStatusRuntimeTef28');
+    const jsonRuntime = document.getElementById('jsonRuntimeTef28');
+    const msgCopiaRuntime = document.getElementById('resultadoCopiaRuntimeTef28');
+    let jsonRuntimeParaCopiar = '';
+    const homologacaoTef28 = root.PdvTef28Homologacao;
+    if (btnConsultarRuntime && homologacaoTef28
+      && typeof homologacaoTef28.consultarEstadoRuntimeReadOnly === 'function') {
+      btnConsultarRuntime.addEventListener('click', async () => {
+        btnConsultarRuntime.disabled = true;
+        if (statusRuntime) {
+          statusRuntime.textContent = 'Consultando';
+          statusRuntime.className = 'badge text-bg-secondary';
+        }
+        try {
+          const resultado = await homologacaoTef28.consultarEstadoRuntimeReadOnly();
+          renderizarResultadoRuntimeReadOnly(resultado, {
+            horario: horarioRuntime,
+            httpStatus: statusRuntime,
+            json: jsonRuntime,
+            copiar: btnCopiarRuntime
+          });
+          jsonRuntimeParaCopiar = resultado.json || '';
+          if (msgCopiaRuntime) msgCopiaRuntime.textContent = '';
+        } catch (_) {
+          const consultadoEm = new Date().toISOString();
+          const resultado = {
+            ok: false,
+            httpStatus: null,
+            consultadoEm,
+            json: JSON.stringify({
+              consultadoEm,
+              httpStatus: null,
+              resposta: { error: 'Falha ao apresentar o resultado da consulta runtime.' }
+            }, null, 2)
+          };
+          renderizarResultadoRuntimeReadOnly(resultado, {
+            horario: horarioRuntime,
+            httpStatus: statusRuntime,
+            json: jsonRuntime,
+            copiar: btnCopiarRuntime
+          });
+          jsonRuntimeParaCopiar = resultado.json;
+        } finally {
+          btnConsultarRuntime.disabled = false;
+        }
+      });
+    }
+    if (btnCopiarRuntime && homologacaoTef28
+      && typeof homologacaoTef28.copiarJsonRuntimeReadOnly === 'function') {
+      btnCopiarRuntime.addEventListener('click', async () => {
+        const copiado = await homologacaoTef28.copiarJsonRuntimeReadOnly(jsonRuntimeParaCopiar);
+        if (msgCopiaRuntime) {
+          msgCopiaRuntime.textContent = copiado
+            ? 'JSON sanitizado copiado.'
+            : 'Não foi possível copiar o JSON.';
+          msgCopiaRuntime.className = copiado ? 'small ms-2 text-success' : 'small ms-2 text-danger';
+        }
+      });
+    }
 
     const btnCopiarRec = document.getElementById('btnCopiarFraseReconciliacaoEst');
     if (btnCopiarRec) {
@@ -573,6 +760,106 @@
           notify(`Falha na reconciliação: ${err && err.message ? err.message : err}`, 'danger');
         }
         btnReconciliar.disabled = false;
+      });
+    }
+
+    const btnSincronizarCrt = document.getElementById('btnSincronizarCrtTef65');
+    const msgSincronizarCrt = document.getElementById('msgSincronizarCrtTef65');
+    const btnCopiarFraseTef65 = document.getElementById('btnCopiarFraseReconciliacaoTef65');
+    if (btnCopiarFraseTef65) {
+      btnCopiarFraseTef65.addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(FRASE_RECONCILIACAO_TEF65);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = FRASE_RECONCILIACAO_TEF65;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          notify('Frase TEF-65 copiada.', 'success');
+        } catch (_) {
+          notify('Não foi possível copiar a frase TEF-65.', 'warning');
+        }
+      });
+    }
+    if (btnSincronizarCrt) {
+      btnSincronizarCrt.addEventListener('click', async () => {
+        const confirmado =
+          document.getElementById('chkConfirmarReconciliacaoTef65')?.checked === true;
+        const fraseEsperada =
+          document.getElementById('txtFraseReconciliacaoTef65')?.textContent?.trim()
+          || FRASE_RECONCILIACAO_TEF65;
+        const frase = String(
+          document.getElementById('txtFraseReconciliacaoTef65Input')?.value || ''
+        ).trim();
+        if (!confirmado) {
+          notify('Marque a confirmação explícita para sincronizar somente o CRT aprovado.', 'warning');
+          return;
+        }
+        if (frase !== fraseEsperada || frase !== FRASE_RECONCILIACAO_TEF65) {
+          if (msgSincronizarCrt) {
+            msgSincronizarCrt.innerHTML =
+              '<span class="text-danger">A frase não corresponde à confirmação oficial TEF-65.</span>';
+          }
+          notify('Frase TEF-65 incorreta.', 'warning');
+          return;
+        }
+        if (btnSincronizarCrt.disabled || btnSincronizarCrt.dataset.emAndamento === '1') return;
+
+        btnSincronizarCrt.dataset.emAndamento = '1';
+        btnSincronizarCrt.disabled = true;
+        try {
+          const { response, data } = await fetchJson(
+            '/tef/homologacao-tef28/reconciliar-credito-tef65',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                venda_id: 102,
+                transacao_id: 18,
+                confirmacao_explicita_operador: true,
+                confirmacao_reconciliacao: frase
+              })
+            }
+          );
+          if (response.ok && data?.sucesso === true && data?.ok === true) {
+            const estadoSlot = data.slot?.estado || 'atualizado';
+            const estadoLease = data.lease?.estado
+              || 'PENDENTE_VERIFICACAO_NO_PROCESSO_PROPRIETARIO';
+            if (msgSincronizarCrt) {
+              msgSincronizarCrt.innerHTML = `<span class="text-success">
+                CRT sincronizado no ledger (${escapeHtml(estadoSlot)}). Nenhuma cobrança ou EST foi iniciado.
+                Lease: <code>${escapeHtml(estadoLease)}</code>. Use “Atualizar diagnóstico” para confirmar o estado;
+                não execute EST nesta etapa.
+              </span>`;
+            }
+            btnSincronizarCrt.textContent = 'CRT sincronizado — atualizar diagnóstico';
+            notify('CRT confirmado sincronizado sem nova operação financeira.', 'success');
+          } else {
+            if (msgSincronizarCrt) {
+              msgSincronizarCrt.innerHTML = `<span class="text-danger">
+                ${escapeHtml(data?.mensagem || data?.codigo || `Falha HTTP ${response.status}`)}
+              </span>`;
+            }
+            btnSincronizarCrt.disabled = false;
+            notify(data?.mensagem || 'Sincronização recusada pelas validações TEF-65.', 'warning');
+          }
+        } catch (error) {
+          if (msgSincronizarCrt) {
+            msgSincronizarCrt.innerHTML = `<span class="text-danger">
+              ${escapeHtml(error && error.message ? error.message : error)}
+            </span>`;
+          }
+          btnSincronizarCrt.disabled = false;
+          notify('Falha ao solicitar sincronização CRT TEF-65.', 'danger');
+        } finally {
+          btnSincronizarCrt.dataset.emAndamento = '0';
+        }
       });
     }
 
@@ -727,7 +1014,7 @@
     }
 
     const btnIniciar = document.getElementById('btnIniciarEstPdv');
-    if (viaTef28 && btnIniciar) {
+    if (alvoGoCompativel && btnIniciar) {
       btnIniciar.addEventListener('click', async () => {
         const confirmado = document.getElementById('chkConfirmarOperadorEst')?.checked;
         if (!confirmado) {
@@ -849,6 +1136,8 @@
     atualizarRotulosMenuEstornoHistorico,
     normalizarEstadoGo,
     extrairEstadoGo,
+    renderConsultaRuntimeReadOnly,
+    renderizarResultadoRuntimeReadOnly,
     FRASE_GO_TEF37_PADRAO,
     ALVO_GO_TEF37,
     ESTADOS_ORDEM

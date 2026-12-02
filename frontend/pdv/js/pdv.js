@@ -1462,6 +1462,7 @@ function notificarAutorizacaoTefNaoIniciada(ModalTef, data = {}) {
         ModalTef.notificar({
             tipo: 'AUTORIZACAO_NAO_INICIADA',
             codigo: data.codigo || 'TEF_CONTEXTO_FISCAL_AUSENTE',
+            mensagem: data.mensagem || data.error || data.message || null,
             fonte: 'local'
         });
     }
@@ -1890,7 +1891,10 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
         const vendaIdValido = Number.isInteger(vendaId) && vendaId > 0;
 
         if (!vendaIdValido || !(valorTef > 0) || !Number.isFinite(valorTef)) {
-            notificarAutorizacaoTefNaoIniciada(ModalTef, { codigo: 'TEF_CONTEXTO_FISCAL_AUSENTE' });
+            notificarAutorizacaoTefNaoIniciada(ModalTef, {
+                codigo: 'TEF_CONTEXTO_FISCAL_AUSENTE',
+                mensagem: 'Autorização não iniciada: é necessário persistir a venda com valor válido antes do TEF.'
+            });
             showNotification(
                 'Autorização não iniciada: é necessário persistir a venda com valor válido antes do TEF.',
                 'warning'
@@ -1966,7 +1970,10 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
                 vendaId
             });
             if (!prep28.ok) {
-                notificarAutorizacaoTefNaoIniciada(ModalTef, { codigo: prep28.codigo });
+                notificarAutorizacaoTefNaoIniciada(ModalTef, {
+                    codigo: prep28.codigo,
+                    mensagem: prep28.mensagem
+                });
                 showNotification(prep28.mensagem || 'Homologação TEF-28 não liberada.', 'warning');
                 return respostaTefBloqueioPreAuth({
                     codigo: prep28.codigo || 'TEF28_BLOQUEADO',

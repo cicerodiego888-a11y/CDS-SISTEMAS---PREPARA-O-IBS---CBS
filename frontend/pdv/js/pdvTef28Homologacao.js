@@ -16,6 +16,8 @@
   });
 
   const FRASE_ATIVACAO = 'CONFIRMO HOMOLOGACAO TEF28 TRES VENDAS REAIS';
+  const ROTA_RUNTIME_READONLY = '/tef/homologacao-tef28/estado-runtime-readonly';
+  const CAMPO_CREDENCIAL = /(authorization|cookie|token|password|senha|secret|api[_-]?key)/i;
 
   const ESTADOS_INCONCLUSIVOS = Object.freeze([
     'PAGAMENTO_EM_CURSO',
@@ -75,6 +77,100 @@
       };
     }
     return { ok: true, ...data };
+  }
+
+  function sanitizarRespostaRuntimeReadOnly(valor) {
+    if (Array.isArray(valor)) {
+      return valor.map(sanitizarRespostaRuntimeReadOnly);
+    }
+    if (valor && typeof valor === 'object') {
+      return Object.keys(valor).reduce((resultado, chave) => {
+        resultado[chave] = CAMPO_CREDENCIAL.test(chave)
+          ? '[REDACTED]'
+          : sanitizarRespostaRuntimeReadOnly(valor[chave]);
+        return resultado;
+      }, {});
+    }
+    if (typeof valor === 'string') {
+      return valor
+        .replace(/\bBearer\s+[^\s,;]+/gi, 'Bearer [REDACTED]')
+        .replace(/\b(?:set-cookie|cookie)\s*:\s*[^\r\n]+/gi, 'Cookie: [REDACTED]');
+    }
+    return valor;
+  }
+
+  async function consultarEstadoRuntimeReadOnly() {
+    const consultadoEm = new Date().toISOString();
+    try {
+      const { response, data } = await fetchJson(ROTA_RUNTIME_READONLY, {
+        credentials: 'omit'
+      });
+      const resposta = sanitizarRespostaRuntimeReadOnly(data);
+      const json = JSON.stringify({
+        consultadoEm,
+        httpStatus: response.status,
+        resposta
+      }, null, 2);
+      return {
+        ok: response.ok && data?.sucesso !== false,
+        httpStatus: response.status,
+        consultadoEm,
+        resposta,
+        json
+      };
+    } catch (error) {
+      const mensagem = error && error.message
+        ? String(error.message)
+        : String(error || 'Falha de comunicação ao consultar o runtime TEF-28.');
+      const resposta = sanitizarRespostaRuntimeReadOnly({ error: mensagem });
+      const json = JSON.stringify({
+        consultadoEm,
+        httpStatus: null,
+        resposta
+      }, null, 2);
+      return {
+        ok: false,
+        httpStatus: null,
+        consultadoEm,
+        resposta,
+        json
+      };
+    }
+  }
+
+  async function copiarJsonRuntimeReadOnly(json) {
+    let textoSeguro;
+    try {
+      textoSeguro = JSON.stringify(
+        sanitizarRespostaRuntimeReadOnly(JSON.parse(String(json || ''))),
+        null,
+        2
+      );
+    } catch (_) {
+      return false;
+    }
+    try {
+      if (root.navigator?.clipboard
+        && typeof root.navigator.clipboard.writeText === 'function') {
+        await root.navigator.clipboard.writeText(textoSeguro);
+        return true;
+      }
+      if (!root.document || typeof root.document.execCommand !== 'function') return false;
+      const textarea = root.document.createElement('textarea');
+      textarea.value = textoSeguro;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      root.document.body.appendChild(textarea);
+      try {
+        textarea.select();
+        return root.document.execCommand('copy') === true;
+      } finally {
+        root.document.body.removeChild(textarea);
+      }
+    } catch (_) {
+      return false;
+    }
   }
 
   function resumirSlots(sessao) {
@@ -392,6 +488,8 @@
     slotIdParaTipo,
     rotuloModalidade,
     obterStatusTef28,
+    consultarEstadoRuntimeReadOnly,
+    copiarJsonRuntimeReadOnly,
     resumirSlots,
     pedirLiberacaoGateHomologacao,
     pedirConfirmacaoOperador,

@@ -16,6 +16,11 @@ function escapeHtmlHistoricoVenda(text) {
         .replace(/'/g, '&#039;');
 }
 
+const CDS_TEF65_VENDA_ALVO = 102;
+const CDS_TEF65_TEF_ALVO = 18;
+const CDS_TEF65_FRASE_CONFIRMACAO =
+    'CONFIRMO RECONCILIACAO TEF65 TEF18 VENDA102 CREDITO';
+
 /** @deprecated Histórico é sempre comercial; mantido para compatibilidade. */
 function historicoVendaModoFiscalAtivo() {
     return false;
@@ -432,6 +437,16 @@ function montarHtmlAcoesHistoricoVenda(venda, opcoes = {}) {
                             <i class="fas fa-file-alt fa-fw me-2 text-muted"></i>Resumo NFC-e / TEF
                         </button>
                     </li>
+                    ${id === CDS_TEF65_VENDA_ALVO
+                        && Number(venda.tef_transacao_id) === CDS_TEF65_TEF_ALVO ? `
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li>
+                        <button type="button" class="dropdown-item py-2 text-warning"
+                            onclick="event.preventDefault();event.stopPropagation();abrirReconciliacaoTef65Historico()">
+                            <i class="fas fa-clipboard-check fa-fw me-2"></i>
+                            Reconciliação administrativa TEF-65 — venda 102 / TEF 18
+                        </button>
+                    </li>` : ''}
                     ${Number(venda.tef_transacao_id) || String(venda.forma_pagamento || '').toLowerCase().indexOf('cartao') >= 0 ? `
                     <li>
                         <button type="button" class="dropdown-item py-2 btn-estorno-tef-menu"
@@ -455,6 +470,169 @@ function montarHtmlAcoesHistoricoVenda(venda, opcoes = {}) {
             </div>
         </div>
     `;
+}
+
+function abrirReconciliacaoTef65Historico() {
+    const modalId = 'modalReconciliacaoTef65Historico';
+    const existente = document.getElementById(modalId);
+    if (existente) existente.remove();
+
+    const html = `
+        <div class="modal fade" id="${modalId}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-warning">
+                        <h5 class="modal-title">Reconciliação administrativa TEF-65</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-warning small">
+                            Ação exclusiva para a aprovação persistida da venda 102 / TEF 18,
+                            crédito de R$ 1,00. O servidor validará pagamento, recebimento,
+                            comprovantes e logs antes de alterar somente o ledger TEF-28.
+                        </div>
+                        <p class="small mb-2">
+                            Não inicia cobrança, CRT, EST ou DLL; não altera venda, NFC-e,
+                            pagamento, recebimento nem lease. O permit consumido não será reutilizado.
+                        </p>
+                        <label class="form-label small" for="txtFraseReconciliacaoTef65Historico">
+                            Digite a frase oficial exatamente:
+                        </label>
+                        <code class="d-block mb-2 user-select-all">${CDS_TEF65_FRASE_CONFIRMACAO}</code>
+                        <input type="text" class="form-control mb-3"
+                            id="txtFraseReconciliacaoTef65Historico" autocomplete="off">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox"
+                                id="chkConfirmarReconciliacaoTef65Historico">
+                            <label class="form-check-label small"
+                                for="chkConfirmarReconciliacaoTef65Historico">
+                                Confirmo reconciliar somente o ledger administrativo da TEF 18 / venda 102.
+                            </label>
+                        </div>
+                        <div id="msgReconciliacaoTef65Historico" class="small mt-3"
+                            role="status" aria-live="polite"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                        <button type="button" class="btn btn-warning"
+                            id="btnConfirmarReconciliacaoTef65Historico">
+                            Confirmar reconciliação TEF-65
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>`;
+    const host = document.getElementById('modal-container')
+        || document.getElementById('pdv-modal-container')
+        || document.body;
+    host.insertAdjacentHTML('beforeend', html);
+
+    const modalEl = document.getElementById(modalId);
+    const modal = window.bootstrap && bootstrap.Modal
+        ? bootstrap.Modal.getOrCreateInstance(modalEl)
+        : null;
+    if (modal) modal.show();
+    else if (typeof $ !== 'undefined') $(`#${modalId}`).modal('show');
+    else {
+        modalEl.remove();
+        if (typeof showNotification === 'function') {
+            showNotification('Modal de confirmação TEF-65 indisponível.', 'danger');
+        }
+        return;
+    }
+
+    const btn = document.getElementById('btnConfirmarReconciliacaoTef65Historico');
+    const mensagem = document.getElementById('msgReconciliacaoTef65Historico');
+    btn.addEventListener('click', async () => {
+        const confirmado = document.getElementById(
+            'chkConfirmarReconciliacaoTef65Historico'
+        )?.checked === true;
+        const frase = String(document.getElementById(
+            'txtFraseReconciliacaoTef65Historico'
+        )?.value || '').trim();
+        if (!confirmado) {
+            if (mensagem) mensagem.textContent = 'Marque a confirmação explícita do operador.';
+            return;
+        }
+        if (frase !== CDS_TEF65_FRASE_CONFIRMACAO) {
+            if (mensagem) mensagem.textContent = 'A frase não corresponde à confirmação oficial TEF-65.';
+            return;
+        }
+        if (btn.disabled) return;
+
+        btn.disabled = true;
+        if (mensagem) mensagem.textContent = 'Validando autorização e evidências persistidas…';
+        const token = localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+        const endpoint = `${typeof API_URL !== 'undefined' ? API_URL : '/api'}`
+            + '/tef/homologacao-tef28/reconciliar-credito-tef65';
+        const payload = {
+            venda_id: CDS_TEF65_VENDA_ALVO,
+            transacao_id: CDS_TEF65_TEF_ALVO,
+            confirmacao_explicita_operador: true,
+            confirmacao_reconciliacao: frase
+        };
+
+        const enviar = async (senhaAdmin) => {
+            const body = senhaAdmin ? { ...payload, senha_admin: senhaAdmin } : payload;
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/json'
+                },
+                body: JSON.stringify(body)
+            });
+            const data = await response.json().catch(() => ({}));
+            return { response, data };
+        };
+
+        try {
+            let resultado = await enviar(null);
+            if (resultado.response.status === 403
+                && resultado.data.requer_senha_admin === true) {
+                if (typeof window.solicitarSenhaAdministrador !== 'function') {
+                    throw new Error('Autorização administrativa indisponível nesta tela.');
+                }
+                const senha = await window.solicitarSenhaAdministrador({
+                    titulo: 'Autorização administrativa TEF-65',
+                    mensagem: 'Informe a senha do administrador para reconciliar somente o ledger TEF-28.'
+                });
+                resultado = await enviar(senha);
+            }
+
+            const { response, data } = resultado;
+            if (!response.ok || data.sucesso !== true || data.ok !== true) {
+                throw new Error(data.mensagem || data.error || data.codigo
+                    || `Reconciliação recusada (HTTP ${response.status}).`);
+            }
+
+            const estadoSlot = data.slot?.estado || 'não informado';
+            const estadoPermit = data.slot?.fases?.PAGAMENTO?.status || 'não informado';
+            const lease = data.lease?.estado || 'pendente de verificação no processo proprietário';
+            if (mensagem) {
+                mensagem.innerHTML = `<span class="text-success">
+                    Reconciliação TEF-65 aplicada. Slot crédito: <code>${escapeHtmlHistoricoVenda(estadoSlot)}</code>;
+                    permit de pagamento: <code>${escapeHtmlHistoricoVenda(estadoPermit)}</code> (não reutilizável).
+                    Lease: <code>${escapeHtmlHistoricoVenda(lease)}</code>. Nenhuma operação financeira foi iniciada.
+                </span>`;
+            }
+            btn.textContent = 'Reconciliação aplicada';
+            if (typeof showNotification === 'function') {
+                showNotification('Reconciliação TEF-65 aplicada ao ledger.', 'success');
+            }
+        } catch (error) {
+            if (mensagem) {
+                mensagem.innerHTML = `<span class="text-danger">${escapeHtmlHistoricoVenda(
+                    error && error.message ? error.message : error
+                )}</span>`;
+            }
+            btn.disabled = false;
+            if (typeof showNotification === 'function') {
+                showNotification(error.message || 'Reconciliação TEF-65 recusada.', 'danger');
+            }
+        }
+    });
 }
 
 /** TEF-32 — caminho canônico da UI EST (compartilhado PDV/ERP). */
@@ -553,5 +731,6 @@ window.vendaHistoricoTemNfe = vendaHistoricoTemNfe;
 window.montarHtmlNfeVinculadaHistorico = montarHtmlNfeVinculadaHistorico;
 window.abrirDanfeNfeHistorico = abrirDanfeNfeHistorico;
 window.acionarEstornoTefHistorico = acionarEstornoTefHistorico;
+window.abrirReconciliacaoTef65Historico = abrirReconciliacaoTef65Historico;
 window.carregarScriptTefEstornoUiHistorico = carregarScriptTefEstornoUiHistorico;
 window.visualizarXmlNfce = visualizarXmlNfce;

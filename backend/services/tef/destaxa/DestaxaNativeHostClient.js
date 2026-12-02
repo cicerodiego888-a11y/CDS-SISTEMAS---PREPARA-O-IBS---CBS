@@ -296,6 +296,26 @@ class DestaxaNativeHostClient extends EventEmitter {
     return this._estado;
   }
 
+  obterSnapshotReadOnly() {
+    const conectado = this._processo ? this._processo.connected !== false : false;
+    const pronto = this._estado === ESTADOS_CLIENTE.READY && conectado;
+    const operacaoEmVoo = this._emVoo && this._emVoo.req
+      ? this._emVoo.req.operation || null
+      : null;
+
+    return Object.freeze({
+      status: pronto ? 'READY' : 'NOT_READY',
+      estado: this._estado,
+      pronto,
+      pid: this._info?.pid || this._processo?.pid || null,
+      conectado,
+      securityBootstrapState: this._securityBootstrapState,
+      operacaoEmVoo: operacaoEmVoo !== null,
+      encerramentoPendente: this._encerramentoPendente,
+      capturadoEm: new Date().toISOString()
+    });
+  }
+
   getEstado() {
     return {
       estado: this._estado,

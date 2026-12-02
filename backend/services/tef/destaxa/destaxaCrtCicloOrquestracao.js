@@ -90,6 +90,133 @@ function bloquearCicloPorGate(passos, transactionId, soContinuidade = false) {
   };
 }
 
+function validarPermitPixTef28(permit, deps) {
+  const meta = deps.tef28Meta || {};
+  const valorCentavos = Number(deps.valorCentavos);
+  const vendaId = Number(deps.vendaId);
+  const modalidade = String(permit?.modalidade || '').trim().toLowerCase();
+  const modalidadeMeta = String(meta.modalidade || '').trim().toLowerCase();
+  const permitId = String(permit?.permitId || '').trim();
+  const authorizationId = String(permit?.authorizationId || '').trim();
+  const fase = String(permit?.fase || '').trim().toUpperCase();
+  const operacao = String(permit?.operacao || '').trim().toUpperCase();
+  const operacaoMeta = String(meta.operacao || '').trim().toUpperCase();
+  const consumidoEm = permit?.consumidoEm || null;
+  const diagnostico = {
+    exceptional: { ok: permit?.exceptional === true },
+    oneShot: { ok: permit?.oneShot === true },
+    tef28: { ok: permit?.tef28 === true },
+    fase: { ok: fase === 'PAGAMENTO', recebido: fase || null, esperado: 'PAGAMENTO' },
+    slot: {
+      ok: permit?.slotId === 'TEF27-PIX' && permit?.slotId === meta.slotId,
+      recebido: permit?.slotId || null,
+      meta: meta.slotId || null,
+      esperado: 'TEF27-PIX'
+    },
+    modalidade: {
+      ok: ['pix', 'pix_tef'].includes(modalidade)
+        && ['pix', 'pix_tef'].includes(modalidadeMeta),
+      permit: modalidade || null,
+      meta: modalidadeMeta || null
+    },
+    operacao: {
+      ok: operacao === OPERACOES.PIX && operacaoMeta === OPERACOES.PIX,
+      permit: operacao || null,
+      meta: operacaoMeta || null,
+      esperado: OPERACOES.PIX
+    },
+    venda: {
+      ok: Number.isSafeInteger(vendaId) && vendaId > 0
+        && Number(permit?.vendaId) === vendaId
+        && Number(meta.vendaId) === vendaId,
+      permit: permit?.vendaId ?? null,
+      meta: meta.vendaId ?? null,
+      ciclo: Number.isSafeInteger(vendaId) ? vendaId : null
+    },
+    valor: {
+      ok: Number.isFinite(valorCentavos)
+        && Number(permit?.valorCentavos) === valorCentavos
+        && Number(meta.valorCentavos) === valorCentavos,
+      permitCentavos: permit?.valorCentavos ?? null,
+      metaCentavos: meta.valorCentavos ?? null,
+      cicloCentavos: Number.isFinite(valorCentavos) ? valorCentavos : null
+    },
+    identidade: {
+      ok: Boolean(permitId) && authorizationId === permitId,
+      permitId: permitId || null,
+      authorizationId: authorizationId || null
+    },
+    consumo: {
+      ok: Number.isFinite(Date.parse(consumidoEm))
+        && permit?.retryAllowed === false
+        && permit?.revogado !== true
+        && permit?.resultado == null,
+      consumidoEm,
+      retryAllowed: permit?.retryAllowed ?? null,
+      revogado: permit?.revogado === true,
+      resultadoPresente: permit?.resultado != null
+    },
+    capability: { ok: null, codigo: null },
+    ledger: { ok: null, codigo: 'NAO_VALIDADO' }
+  };
+  const prevalidacaoOk = diagnostico.exceptional.ok
+    && diagnostico.oneShot.ok
+    && diagnostico.tef28.ok
+    && diagnostico.fase.ok
+    && diagnostico.slot.ok
+    && diagnostico.modalidade.ok
+    && diagnostico.operacao.ok
+    && diagnostico.venda.ok
+    && diagnostico.valor.ok
+    && diagnostico.identidade.ok
+    && diagnostico.consumo.ok;
+  if (!prevalidacaoOk) {
+    return {
+      ok: false,
+      codigo: ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+      diagnostico
+    };
+  }
+
+  const { validarPermitExcepcional } = require('./destaxaAutorizacaoExcepcional');
+  const check = validarPermitExcepcional(permit, {
+    valorCentavos,
+    tipoPdv: 'pix',
+    operacao: OPERACOES.PIX
+  });
+  diagnostico.capability = {
+    ok: check.ok === true && check.tef28 === true,
+    codigo: check.codigo || null
+  };
+  if (!check.ok || check.tef28 !== true) {
+    return {
+      ok: false,
+      codigo: check.codigo || ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+      diagnostico
+    };
+  }
+
+  const tef28 = require('./destaxaHomologacaoTef28Ativacao');
+  const ledgerCheck = tef28.validarPermitPagamentoConsumidoTef28({
+    permitId,
+    sessaoId: permit.sessaoId,
+    consumidoEm,
+    slotId: permit.slotId,
+    vendaId,
+    valorCentavos,
+    modalidade,
+    operacao: OPERACOES.PIX
+  });
+  diagnostico.ledger = {
+    ok: ledgerCheck.ok === true,
+    codigo: ledgerCheck.codigo || null
+  };
+  return {
+    ...ledgerCheck,
+    diagnostico
+  };
+}
+
 function codigoDe(resultado) {
   return String(resultado?.codigoDestaxa || resultado?.codigo || '').trim().toUpperCase();
 }
@@ -469,17 +596,18 @@ async function executarCicloCrt(deps = {}) {
       permitCiclo = orq.obterPermitExcepcional() || permitCiclo;
     }
   } catch (_) { /* ignore */ }
-  const pixViaTef28 = operacao === OPERACOES.PIX
-    && permitCiclo
-    && permitCiclo.tef28 === true
-    && String(permitCiclo.operacao || '').toUpperCase() === OPERACOES.PIX;
+  const pixPermitCheck = operacao === OPERACOES.PIX
+    ? validarPermitPixTef28(permitCiclo, deps)
+    : null;
+  const pixViaTef28 = pixPermitCheck?.ok === true;
   if (operacao !== OPERACOES.CRT && !pixViaTef28) {
     return {
       sucesso: false,
       conclusivo: true,
       retryAllowed: false,
-      codigo: ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
-      mensagem: `Ciclo CRT recusou operação ${operacao}`,
+      codigo: pixPermitCheck?.codigo || ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+      mensagem: `Ciclo CRT recusou operação ${operacao}: permit TEF-28 PIX ausente, inválido ou desvinculado`,
+      diagnosticoPermitPix: pixPermitCheck?.diagnostico || null,
       ciclo: { passos, txStartExecutado: false, continues: 0, finalizado: false }
     };
   }

@@ -18,6 +18,7 @@ const {
   transacaoRealHabilitada
 } = require('../../backend/services/tef/destaxa/destaxaConstantes');
 const auth = require('../../backend/services/tef/destaxa/destaxaAutorizacaoExcepcional');
+const tef28 = require('../../backend/services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
 const DestaxaRealAdapter = require('../../backend/services/tef/adapters/DestaxaRealAdapter');
 const DestaxaNativeBridge = require('../../backend/services/tef/destaxa/DestaxaNativeBridge');
 const DestaxaTransacaoOrquestrador = require('../../backend/services/tef/destaxa/destaxaTransacaoOrquestrador');
@@ -28,6 +29,7 @@ let passou = 0;
 let falhou = 0;
 const ledgerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cds-tef-5102-'));
 const ledgerPath = path.join(ledgerDir, 'ledger.json');
+const tef28LedgerPath = path.join(ledgerDir, 'tef28-ledger.json');
 
 async function test(nome, fn) {
   try {
@@ -55,8 +57,11 @@ function comGate(valor, fn) {
 
 function resetLedger() {
   auth.configurarCaminhoLedgerParaTeste(ledgerPath);
+  tef28.configurarCaminhoLedgerParaTeste(tef28LedgerPath);
   try { fs.unlinkSync(ledgerPath); } catch (_) { /* */ }
   try { fs.unlinkSync(`${ledgerPath}.lock`); } catch (_) { /* */ }
+  try { fs.unlinkSync(tef28LedgerPath); } catch (_) { /* */ }
+  try { fs.unlinkSync(`${tef28LedgerPath}.lock`); } catch (_) { /* */ }
 }
 
 function criarBridgeMockOrquestrador() {
@@ -463,6 +468,7 @@ async function main() {
   });
 
   auth.limparCaminhoLedgerDeTeste();
+  tef28.limparCaminhoLedgerDeTeste();
   try { fs.rmSync(ledgerDir, { recursive: true, force: true }); } catch (_) { /* */ }
 
   console.log(`\nResultado: ${passou} ok / ${falhou} falhas`);

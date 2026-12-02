@@ -221,7 +221,7 @@ async function main() {
     ok('3. Múltiplas continuações', r.sucesso === true && r.ciclo.continues === 3 && bridge.contadores.continua === 3);
   }
 
-  // 4. Finalização aprovada (via adapter)
+  // 4. Gate OFF sem permit: o adapter deve bloquear antes de habilitar o bridge.
   {
     const bridge = criarBridgeMock([
       { fn: 'inicia', codigo: '00', saida: '' },
@@ -229,7 +229,7 @@ async function main() {
     ]);
     const adapter = criarAdapterComBridge(bridge);
     const r = await adapter.autorizarPagamento({
-      tipo: 'credito',
+      tipo: 'debito',
       valor: 1,
       venda_id: 501,
       pdv_codigo: 'PDV1'
@@ -240,10 +240,12 @@ async function main() {
       clientInitializationCode: '00',
       checks: {}
     } });
-    ok('4. Finalização aprovada', r.sucesso === true && r.status === tefContrato.STATUS.APROVADO
-      && r.cicloCrt?.finalizado === true
-      && r.vinculoVendaPdv?.venda_id === 501
-      && r.retryAllowed === false);
+    ok('4. Gate OFF sem permit bloqueia antes do bridge',
+      r.sucesso === false
+      && r.codigo === ERROS.DESTAXA_REAL_TRANSACTION_DISABLED
+      && r.transactionAttempted === false
+      && bridge.contadores.enable === 0
+      && bridge.contadores.inicia === 0);
   }
 
   // 5. Finalização negada (código 03 no start)

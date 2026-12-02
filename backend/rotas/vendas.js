@@ -164,6 +164,7 @@ router.get('/', (req, res) => {
       v.valor_nao_fiscal,
       v.desconto,
       v.forma_pagamento,
+      v.tef_transacao_id,
       v.status,
       v.pedido_id,
       n.id AS nfce_id,
@@ -396,7 +397,7 @@ router.post('/', validarCaixaSeOrigemPdv, criarVenda);
 // Confirma venda aguardando_pagamento com TEF já aprovado (sem nova cobrança).
 router.post('/:id/confirmar-tef', validarCaixaSeOrigemPdv, confirmarPagamentoTef);
 
-// Recusa financeira confirmada: cancela só a venda pendente (preserva evidências TEF).
+// Recusa confirmada ou encerramento administrativo sem TEF/pagamento (preserva evidências TEF).
 router.post('/:id/cancelar-aguardando-tef', validarCaixaSeOrigemPdv, cancelarAguardandoPorRecusa);
 
 // Libera forma/tentativa TEF sem cancelar a venda (após cancelamento/recusa confirmados).

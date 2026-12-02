@@ -99,6 +99,26 @@ class TerminalAllocator {
     return this._leases.get(String(leaseId)) || null;
   }
 
+  obterSnapshotLeasesReadOnly() {
+    const agora = this._now();
+    const leases = [...this._leases.values()].map((lease) => Object.freeze({
+      leaseId: lease.leaseId,
+      terminalTefId: lease.terminalTefId,
+      runtimeKey: lease.runtimeKey,
+      provedor: lease.provedor,
+      adquiridoEm: lease.adquiridoEm,
+      expiraEm: lease.expiraEm,
+      expirado: Boolean(lease.expiraEm && agora >= new Date(lease.expiraEm).getTime()),
+      resultadoFinanceiroInconclusivo: lease.resultadoFinanceiroInconclusivo === true,
+      liberado: lease.liberado === true
+    }));
+
+    return Object.freeze({
+      capturadoEm: new Date(agora).toISOString(),
+      leases: Object.freeze(leases)
+    });
+  }
+
   listarLeasesAtivos() {
     this._varrerExpirados();
     return [...this._leases.values()].filter((l) => !l.liberado);
@@ -280,6 +300,47 @@ class TerminalAllocator {
     };
   }
 
+  liberarAposReconciliacao(leaseId, motivo, evidencia = {}) {
+    const lease = this._leases.get(String(leaseId || ''));
+    if (!lease) {
+      return {
+        ok: false,
+        codigo: ALLOCATION_CODES.LEASE_NAO_ENCONTRADO,
+        mensagem: 'Lease não encontrado para reconciliação'
+      };
+    }
+    if (lease.liberado) {
+      return {
+        ok: true,
+        idempotente: true,
+        codigo: ALLOCATION_CODES.LEASE_JA_LIBERADO,
+        lease: criarLease(lease)
+      };
+    }
+    if (evidencia.verificada !== true
+      || evidencia.runtimeVerificado !== true
+      || !Number.isSafeInteger(Number(evidencia.vendaId))
+      || Number(evidencia.vendaId) <= 0
+      || !Number.isSafeInteger(Number(evidencia.tefTransacaoId))
+      || Number(evidencia.tefTransacaoId) <= 0
+      || !['PRE_TX_FAILED', 'CONFIRMED_DENIED', 'PAYMENT_CONFIRMED_LINKED', 'REVERSAL_CONFIRMED']
+        .includes(String(evidencia.resultado || ''))) {
+      return {
+        ok: false,
+        codigo: ALLOCATION_CODES.PARAMETRO_INVALIDO,
+        mensagem: 'Lease requer evidência runtime e financeira correlacionada.'
+      };
+    }
+
+    const inconclusivoAnterior = lease.resultadoFinanceiroInconclusivo;
+    lease.resultadoFinanceiroInconclusivo = false;
+    const resultado = this.liberar(leaseId, motivo);
+    if (resultado.ok !== true) {
+      lease.resultadoFinanceiroInconclusivo = inconclusivoAnterior;
+    }
+    return resultado;
+  }
+
   _riscoFinanceiro(lease) {
     if (!lease || lease.liberado) return false;
     if (lease.resultadoFinanceiroInconclusivo === true) return true;
@@ -338,6 +399,10 @@ function obterTerminalAllocator() {
   return compartilhado;
 }
 
+function obterTerminalAllocatorExistente() {
+  return compartilhado;
+}
+
 function resetTerminalAllocatorParaTestes() {
   if (compartilhado) compartilhado.resetParaTestes();
   compartilhado = null;
@@ -347,5 +412,6 @@ module.exports = {
   TerminalAllocator,
   criarTerminalAllocator,
   obterTerminalAllocator,
+  obterTerminalAllocatorExistente,
   resetTerminalAllocatorParaTestes
 };

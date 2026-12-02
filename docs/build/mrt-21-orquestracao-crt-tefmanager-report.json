@@ -1,7 +1,7 @@
 {
   "sprint": "MRT-21",
   "title": "Orquestração do ciclo CRT no TefManager",
-  "generatedAt": "2026-10-30T18:53:36.322Z",
+  "generatedAt": "2026-12-02T22:28:20.030Z",
   "classificacao": "ORQUESTRAÇÃO CRT VALIDADA",
   "restricoesObservadas": {
     "harnessControladoReal": false,
@@ -41,7 +41,7 @@
       "ok": true
     },
     {
-      "nome": "4. Finalização aprovada",
+      "nome": "4. Gate OFF sem permit bloqueia antes do bridge",
       "ok": true
     },
     {

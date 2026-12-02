@@ -382,3 +382,40 @@ test('10) UNKNOWN continua bloqueando nova cobrança e não é pré-CRT', () => 
     /desconhecido|verifique/i
   );
 });
+
+test('11) bloqueio pré-autorização mostra o motivo e limpa etapas anteriores', () => {
+  const sessao = criarSessao({ valor: 1, modalidade: 'debito' });
+  aplicarEvento(sessao, { tipo: 'ENVIANDO', fonte: 'local' });
+  aplicarEvento(sessao, { tipo: 'CONECTADO', fonte: 'sse' });
+
+  const mensagem = 'Slot TEF27-DEBITO já vinculado à venda #107. Use essa venda ou reative a sessão.';
+  const snap = aplicarEvento(sessao, {
+    tipo: 'AUTORIZACAO_NAO_INICIADA',
+    codigo: 'TEF28_VENDA_DIVERGENTE',
+    mensagem,
+    fonte: 'local'
+  });
+
+  assert.equal(snap.autorizacaoNaoIniciada, true);
+  assert.equal(snap.mensagem, mensagem);
+  assert.equal(snap.etapa, null);
+  assert.ok(snap.etapas.every((etapa) =>
+    !etapa.ativa && !etapa.concluida && !etapa.aguardando));
+
+  const { Modal, document } = carregarModal();
+  Modal.iniciar({ valor: 1, modalidade: 'debito' });
+  Modal.notificar({ tipo: 'ENVIANDO', fonte: 'local' });
+  Modal.notificar({ tipo: 'CONECTADO', fonte: 'sse' });
+  Modal.notificar({
+    tipo: 'AUTORIZACAO_NAO_INICIADA',
+    codigo: 'TEF28_VENDA_DIVERGENTE',
+    mensagem,
+    fonte: 'local'
+  });
+  const modal = document.getElementById('pdv-tef-processamento-modal');
+  assert.equal(modal.querySelector('.tef-proc-mensagem').textContent, mensagem);
+  assert.doesNotMatch(modal.querySelector('.tef-proc-etapas').innerHTML, /text-success|text-primary/);
+
+  const pdvSource = fs.readFileSync(path.join(ROOT, 'frontend/pdv/js/pdv.js'), 'utf8');
+  assert.match(pdvSource, /mensagem:\s*prep28\.mensagem/);
+});

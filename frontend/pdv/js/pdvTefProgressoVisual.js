@@ -245,7 +245,12 @@
       || codigo.indexOf('TEF_CONTEXTO_') === 0
       || codigo.indexOf('DESTAXA_AMBIENTE_') === 0) {
       // TEF-14 / pré-CRT: estado terminal visual — sem UNKNOWN e sem processamento.
-      sessao.mensagem = MENSAGENS.AUTORIZACAO_NAO_INICIADA;
+      const mensagem = typeof evento.mensagem === 'string' ? evento.mensagem.trim() : '';
+      sessao.etapa = null;
+      sessao.bufferPendentes = [];
+      sessao.mensagem = mensagem
+        ? mensagem.slice(0, 500)
+        : MENSAGENS.AUTORIZACAO_NAO_INICIADA;
       sessao.indeterminado = false;
       sessao.verificando = false;
       sessao.concluido = false;

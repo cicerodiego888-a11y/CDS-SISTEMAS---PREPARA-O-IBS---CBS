@@ -1188,6 +1188,13 @@ class TefManager {
                           financialState: retorno.financialState,
                           codigo: retorno.codigo
                         });
+                        if (String(selecao.provedor || adapter.nome).toLowerCase().includes('destaxa')) {
+                          await this._reconciliarSlotDestaxa(
+                            dadosNormalizados.venda_id || null,
+                            transacaoId,
+                            'resultado_tef_persistido'
+                          );
+                        }
                       }
 
                       if (tefContrato.estaAprovado(retorno)) {
@@ -1515,6 +1522,33 @@ class TefManager {
     }
   }
 
+  async _reconciliarSlotDestaxa(vendaId, tefTransacaoId, origem) {
+    if (vendaId == null) return { status: 'NOOP', codigo: 'TEF_SLOT_VENDA_AUSENTE' };
+    try {
+      const { obterDestaxaSlotRecoveryService } = require('./destaxa/destaxaSlotRecoveryService');
+      const resultado = await obterDestaxaSlotRecoveryService()
+        .reconciliarVenda(vendaId, tefTransacaoId);
+      if (resultado.status !== 'NOOP') {
+        repository.registrarLog(
+          tefTransacaoId,
+          'TEF28_SLOT_RECOVERY',
+          `Reconciliação automática de slot: ${resultado.status || 'CONCLUIDA'}`,
+          { origem, resultado }
+        );
+      }
+      return resultado;
+    } catch (error) {
+      repository.registrarLog(
+        tefTransacaoId,
+        'TEF28_SLOT_RECOVERY_ERRO',
+        error.message || 'Falha ao reconciliar slot TEF-28.',
+        { origem, codigo: error.codigo || error.code || null }
+      );
+      console.error('Falha explícita na reconciliação automática de slot TEF-28:', error);
+      return { status: 'ERROR', codigo: error.codigo || error.code || 'TEF28_SLOT_RECOVERY_ERRO' };
+    }
+  }
+
   _gravar(executar) {
     const escrita = new Promise((resolve, reject) => {
       let concluida = false;
@@ -1575,6 +1609,17 @@ class TefManager {
                 linhas
               )
             });
+            try {
+              const { obterDestaxaSlotRecoveryService } = require('./destaxa/destaxaSlotRecoveryService');
+              this._ultimaRecuperacaoSlotsDestaxa = await obterDestaxaSlotRecoveryService()
+                .reconciliarTodos();
+            } catch (error) {
+              this._ultimaRecuperacaoSlotsDestaxa = {
+                status: 'ERROR',
+                codigo: error.codigo || error.code || 'TEF28_SLOT_RECOVERY_ERRO'
+              };
+              console.error('Falha explícita na recuperação de slots TEF-28:', error);
+            }
           } catch (_) {
             this._ultimaRecuperacaoTerminais = null;
           }
@@ -2735,6 +2780,13 @@ class TefManager {
           financialState: retorno.financialState,
           codigo: retorno.codigo
         });
+        if (String(cicloAdapter.provedor || adapter.nome).toLowerCase().includes('destaxa')) {
+          await this._reconciliarSlotDestaxa(
+            dados.venda_id || transacao.venda_id || null,
+            transacaoId,
+            'continuidade_tef_persistida'
+          );
+        }
       }
 
       const api = tefContrato.paraRespostaApi(retorno, transacaoId);

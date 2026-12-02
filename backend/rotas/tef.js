@@ -419,7 +419,7 @@ router.get('/homologacao-tef28/driver-est/diagnostico', verificarToken, async (r
       diagnosticarDisponibilidadeDriverEstTef28
     } = require('../services/tef/destaxa/destaxaEstPdvService');
     const diag = await diagnosticarDisponibilidadeDriverEstTef28({
-      tef_transacao_id: req.query?.tef_transacao_id || 15,
+      tef_transacao_id: req.query?.tef_transacao_id ?? null,
       permitirLoadDiagnostico: String(req.query?.load || '1') !== '0',
       sincronizarHostSeguranca: String(req.query?.sync_security || '1') !== '0'
     });
@@ -440,6 +440,98 @@ router.get('/homologacao-tef28/driver-est/diagnostico', verificarToken, async (r
       est_executado: false,
       crt_chamada: false,
       permit_consumido: false
+    });
+  }
+});
+
+router.get('/homologacao-tef28/estado-runtime-readonly', verificarToken, (req, res) => {
+  const capturadoEm = new Date().toISOString();
+  try {
+    const {
+      clienteCompartilhadoExistente
+    } = require('../services/tef/destaxa/DestaxaNativeHostClient');
+    const allocatorModule = require('../services/tef/terminalAllocator');
+    const {
+      obterSnapshotTef28ReadOnly
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const cliente = clienteCompartilhadoExistente();
+    const host = cliente && typeof cliente.obterSnapshotReadOnly === 'function'
+      ? cliente.obterSnapshotReadOnly()
+      : null;
+    const allocator = allocatorModule.obterTerminalAllocatorExistente();
+    const allocatorSnapshot = allocator
+      && typeof allocator.obterSnapshotLeasesReadOnly === 'function'
+      ? allocator.obterSnapshotLeasesReadOnly()
+      : null;
+    const runtimeKey = allocatorModule.ISOLATION_POLICIES.destaxa.runtimeKey;
+    const runtimeAcessivel = Boolean(
+      host
+      && host.conectado === true
+      && allocatorSnapshot
+      && Array.isArray(allocatorSnapshot.leases)
+    );
+    const leasesDestaxa = runtimeAcessivel
+      ? allocatorSnapshot.leases.filter((lease) =>
+        lease.runtimeKey === runtimeKey && lease.provedor === 'destaxa' && !lease.liberado)
+      : [];
+    const lease = leasesDestaxa[0] || null;
+    const snapshotTef28 = obterSnapshotTef28ReadOnly({
+      runtimeAcessivel,
+      agoraMs: Date.parse(capturadoEm)
+    });
+
+    res.json({
+      sucesso: true,
+      readOnly: true,
+      runtimeAcessivel,
+      capturadoEm,
+      nativeHost: {
+        status: host ? host.status : 'NOT_VERIFIABLE',
+        estado: host ? host.estado : null,
+        pid: host ? host.pid : null,
+        pronto: host ? host.pronto : false,
+        clienteInicializado: Boolean(cliente),
+        conectado: host ? host.conectado : null,
+        securityBootstrapState: host ? host.securityBootstrapState : null,
+        operacaoEmVoo: host ? host.operacaoEmVoo : false
+      },
+      lease: {
+        status: runtimeAcessivel ? (lease ? 'ACTIVE' : 'NOT_FOUND') : 'NOT_VERIFIABLE',
+        runtimeKey,
+        lease: lease ? {
+          leaseId: lease.leaseId,
+          terminalTefId: lease.terminalTefId,
+          adquiridoEm: lease.adquiridoEm,
+          expiraEm: lease.expiraEm,
+          expirado: lease.expirado,
+          resultadoFinanceiroInconclusivo: lease.resultadoFinanceiroInconclusivo
+        } : null
+      },
+      tef28Status: snapshotTef28.status,
+      ledgerStatus: snapshotTef28.ledgerStatus,
+      ledgerAtualizadoEm: snapshotTef28.ledgerAtualizadoEm,
+      sessao: snapshotTef28.sessao,
+      slotPix: snapshotTef28.slotPix,
+      gates: snapshotTef28.gates,
+      erro: runtimeAcessivel ? null : 'TEF_RUNTIME_NOT_ACCESSIBLE'
+    });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      readOnly: true,
+      runtimeAcessivel: false,
+      capturadoEm,
+      codigo: error.codigo || error.code || 'TEF_RUNTIME_SNAPSHOT_FAILED',
+      error: error.message,
+      nativeHost: { status: 'NOT_VERIFIABLE', estado: null, pid: null, pronto: false },
+      lease: { status: 'NOT_VERIFIABLE', lease: null },
+      tef28Status: 'NOT_VERIFIABLE',
+      ledgerStatus: 'NOT_VERIFIABLE',
+      ledgerAtualizadoEm: null,
+      sessao: { status: 'NOT_VERIFIABLE', ativa: null },
+      slotPix: { status: 'NOT_VERIFIABLE', slotId: 'TEF27-PIX', estado: null, vendaId: null },
+      gates: { status: 'NOT_VERIFIABLE', global: null, sessao: null },
+      erro: error.codigo || error.code || 'TEF_RUNTIME_SNAPSHOT_FAILED'
     });
   }
 });
@@ -572,6 +664,101 @@ router.post('/homologacao-tef28/liberar-pix-tef60', autorizarCancelamentoTef, as
       transactionAttempted: false,
       novoPermitEmitido: false,
       vendaCancelada: false
+    });
+  }
+});
+
+/**
+ * TEF-65 — reconcilia somente o ledger da aprovação já persistida TEF 18/venda 102.
+ * Evidências são lidas na conexão oficial dentro de transação; lease não é alterada.
+ */
+router.post('/homologacao-tef28/reconciliar-credito-tef65', autorizarCancelamentoTef, async (req, res) => {
+  let transacaoAberta = false;
+  const executar = (sql, params = []) => new Promise((resolve, reject) => {
+    db.run(sql, params, (error) => (error ? reject(error) : resolve()));
+  });
+  const obter = (sql, params = []) => new Promise((resolve, reject) => {
+    db.get(sql, params, (error, row) => (error ? reject(error) : resolve(row)));
+  });
+  const listar = (sql, params = []) => new Promise((resolve, reject) => {
+    db.all(sql, params, (error, rows) => (error ? reject(error) : resolve(rows)));
+  });
+
+  try {
+    const {
+      executarReconciliacaoAdministrativaTef65,
+      VENDA_ALVO,
+      TEF_ALVO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef65Reconciliacao');
+    await executar('BEGIN');
+    transacaoAberta = true;
+
+    const evidencias = {
+      tef: await obter(`
+        SELECT id, venda_id, tipo, valor, status, provedor, nsu, autorizacao,
+               comprovante_cliente, comprovante_estabelecimento
+        FROM tef_transacoes WHERE id = ?
+      `, [TEF_ALVO]),
+      venda: await obter(`
+        SELECT id, status, status_pagamento, cancelada, tef_transacao_id,
+               total, valor_fiscal
+        FROM vendas WHERE id = ?
+      `, [VENDA_ALVO]),
+      transacoesVenda: await listar(`
+        SELECT id, venda_id FROM tef_transacoes WHERE venda_id = ? ORDER BY id
+      `, [VENDA_ALVO]),
+      pagamentos: await listar(`
+        SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, tef_nsu,
+               tef_autorizacao, tef_comprovante_cliente,
+               tef_comprovante_estabelecimento
+        FROM venda_pagamentos WHERE venda_id = ?
+      `, [VENDA_ALVO]),
+      recebimentos: await listar(`
+        SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, nsu,
+               autorizacao, status
+        FROM venda_recebimentos WHERE venda_id = ?
+      `, [VENDA_ALVO]),
+      logs: await listar(`
+        SELECT id, tipo FROM tef_logs WHERE transacao_id = ? ORDER BY id
+      `, [TEF_ALVO])
+    };
+
+    const body = req.body || {};
+    const operador = {
+      usuarioId: req.usuario?.id || req.user?.id || req.user?.usuario_id || null,
+      usuarioNome: req.usuario?.nome
+        || req.usuario?.usuario
+        || req.user?.username
+        || req.user?.nome
+        || null
+    };
+    const out = executarReconciliacaoAdministrativaTef65({
+      venda_id: body.venda_id,
+      transacao_id: body.transacao_id,
+      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true,
+      confirmacao_reconciliacao: body.confirmacao_reconciliacao,
+      operador
+    }, { evidencias });
+
+    await executar('COMMIT');
+    transacaoAberta = false;
+    if (!out.ok) return res.status(400).json({ sucesso: false, ...out });
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    if (transacaoAberta) {
+      try {
+        await executar('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Falha ao reverter transação de leitura TEF-65:', rollbackError);
+      }
+    }
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF65_ERRO',
+      dll_chamada_financeira: false,
+      transactionAttempted: false,
+      est_executado: false
     });
   }
 });
@@ -875,8 +1062,19 @@ router.post('/homologacao-tef28/ativar', autorizarCancelamentoTef, (req, res) =>
   }
 });
 
-router.post('/homologacao-tef28/encerrar', autorizarCancelamentoTef, (req, res) => {
+router.post('/homologacao-tef28/encerrar', autorizarCancelamentoTef, async (req, res) => {
   try {
+    let recuperacaoSlots;
+    try {
+      const { obterDestaxaSlotRecoveryService } = require('../services/tef/destaxa/destaxaSlotRecoveryService');
+      recuperacaoSlots = await obterDestaxaSlotRecoveryService().reconciliarTodos();
+    } catch (error) {
+      recuperacaoSlots = {
+        status: 'ERROR',
+        codigo: error.codigo || error.code || 'TEF28_SLOT_RECOVERY_ERRO',
+        mensagem: error.message || 'Falha ao reconciliar slots antes do encerramento.'
+      };
+    }
     const {
       encerrarSessaoTef28
     } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
@@ -895,7 +1093,7 @@ router.post('/homologacao-tef28/encerrar', autorizarCancelamentoTef, (req, res) 
       detalhes: { ok: out.ok === true, motivo: req.body?.motivo || null },
       ip_requisicao: req.ip || null
     }).catch(() => {});
-    res.status(out.ok ? 200 : 400).json(out);
+    res.status(out.ok ? 200 : 400).json({ ...out, recuperacao_slots: recuperacaoSlots });
   } catch (error) {
     res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
   }
@@ -925,13 +1123,20 @@ router.post('/homologacao-tef28/consumir-permit', autorizarCancelamentoTef, (req
   }
 });
 
-router.post('/homologacao-tef28/registrar-resultado', autorizarCancelamentoTef, (req, res) => {
+router.post('/homologacao-tef28/registrar-resultado', autorizarCancelamentoTef, async (req, res) => {
   try {
-    const {
-      registrarResultadoFaseTef28
-    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
-    const out = registrarResultadoFaseTef28(req.body || {});
-    res.status(out.ok ? 200 : 400).json(out);
+    const { obterDestaxaSlotRecoveryService } = require('../services/tef/destaxa/destaxaSlotRecoveryService');
+    const body = req.body || {};
+    const out = await obterDestaxaSlotRecoveryService().reconciliarSlot(body.slot_id, {
+      vendaId: body.venda_id,
+      tefTransacaoId: body.tef_transacao_id
+    });
+    res.status(out.ok ? 200 : 400).json({
+      ...out,
+      resultado_informado_ignorado: true,
+      dll_chamada: false,
+      sefaz_acionada: false
+    });
   } catch (error) {
     res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
   }

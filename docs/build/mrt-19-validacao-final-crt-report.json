@@ -1,7 +1,7 @@
 {
   "sprint": "MRT-19",
   "title": "Validação final do fluxo CRT de homologação Destaxa",
-  "generatedAt": "2026-10-30T18:32:53.029Z",
+  "generatedAt": "2026-12-02T11:25:06.802Z",
   "restricoesObservadas": {
     "load": false,
     "init": false,
@@ -67,7 +67,7 @@
         "passo": 9,
         "componente": "finalizarTransacaoDestaxa / TX_FINALIZE",
         "acao": "Disponível (confirmacao 0|9); NÃO chamado automaticamente por autorizarPagamento após 00",
-        "comprovado": true
+        "comprovado": false
       },
       {
         "passo": "parametrosCRT",
@@ -122,12 +122,12 @@
     "notaDebitoCredito": "tipos debito/credito normalizam para operação CRT (cartão); valor continua travado em R$1,00 e gate OFF bloqueia TX",
     "cancelamentoEstornoBloqueado": true,
     "gateEnv": "DESTAXA_REAL_TRANSACTION_ENABLED",
-    "gateValorAtual": "(vazio)",
+    "gateValorAtual": "0",
     "gateAbertoAgora": false,
-    "gateOffImpedeTx": true,
+    "gateOffImpedeTx": false,
     "gateNaoPermanente": {
       "mecanismo": "process.env por chamada (transacaoRealHabilitada); ENABLE_REAL e TX_* reavaliam o env",
-      "orquestradorRechecGateEmTx": true,
+      "orquestradorRechecGateEmTx": false,
       "naoPersisteEmBanco": true,
       "notaOperacional": "Após CRT: remover DESTAXA_REAL_TRANSACTION_ENABLED=1 do ambiente do processo"
     },
@@ -213,9 +213,9 @@
     }
   ],
   "7_parecerFinal": {
-    "classificacao": "APTO COM RESSALVAS",
-    "parecer": "Caminho CRT (gate, valor, ambiente, host, anti-retry) está consistente para homologação controlada via harness que execute TX_START → TX_CONTINUE* → TX_FINALIZE no mesmo Native Host. Não liberar CRT exclusiva via TefManager.autorizar/PDV até existir orquestração do loop 99.",
-    "primeiraCrtR1": "Liberar somente sob procedimento controlado: mesmo Native Host; LOAD+INIT 00; gate ON pontual; um CRT R$1,00; loop continua/finaliza explícito; gate OFF; sem retry em inconclusivo"
+    "classificacao": "NÃO APTO",
+    "parecer": "Lacunas de segurança ou sequência incompleta impedem liberar a primeira CRT.",
+    "primeiraCrtR1": "Não liberar"
   },
   "testesSimulados": {
     "autorizarComRetrySingleShot": true,
@@ -223,5 +223,5 @@
     "buildCrtInput1Real": "transacao_valor=1.00",
     "gateOffConfirmado": true
   },
-  "resultadoFinal": "MRT-19 CONCLUÍDA — APTO COM RESSALVAS"
+  "resultadoFinal": "MRT-19 CONCLUÍDA — NÃO APTO"
 }

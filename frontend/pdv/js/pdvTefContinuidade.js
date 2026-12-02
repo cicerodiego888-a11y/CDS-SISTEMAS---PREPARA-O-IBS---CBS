@@ -19,16 +19,32 @@
     const opcoes = Array.isArray(acao.opcoes)
       ? acao.opcoes.map((o) => String(o).trim()).filter(Boolean)
       : [];
+    const tipoDado = acao.tipoDado || null;
+    const mensagem = String(acao.mensagem || '');
+    const tipoQr = String(tipoDado || '').toUpperCase();
+    const exibirQr = acao.exibir_qr_tela === true
+      || tipoQr === 'TXT'
+      || tipoQr === 'PNG'
+      || /^00020\d/.test(mensagem.trim())
+      || Boolean(acao.pix_copia_cola || acao.pix_qr_png_base64);
     return {
       tipo,
-      mensagem: String(acao.mensagem || ''),
+      mensagem,
       opcoes,
-      tipoDado: acao.tipoDado || null,
+      tipoDado,
       mascara: acao.mascara || null,
       chave: acao.chave || null,
       timeout: acao.timeout || null,
+      pix_copia_cola: acao.pix_copia_cola || (exibirQr && tipoQr !== 'PNG' ? mensagem : null),
+      pix_qr_png_base64: acao.pix_qr_png_base64 || (tipoQr === 'PNG' ? mensagem : null),
+      exibir_qr_tela: exibirQr,
       reconhecida: tipo === TIPOS.DISPLAY || tipo === TIPOS.COLETA || tipo === TIPOS.OPCAO
     };
+  }
+
+  function ehExibicaoQrPix(acao) {
+    const a = normalizarAcao(acao);
+    return a.exibir_qr_tela === true;
   }
 
   function ehContinuidade(resultado) {
@@ -57,6 +73,9 @@
       if (ehColetaPinPad(a)) {
         const texto = valor == null ? '' : String(valor);
         return { ok: true, resposta: { informacao: texto }, pinpadAck: true };
+      }
+      if (ehExibicaoQrPix(a)) {
+        return { ok: true, resposta: { displayAck: true }, pixQrAck: true };
       }
       const texto = valor == null ? '' : String(valor).trim();
       if (!texto) {
@@ -254,6 +273,39 @@
     while (ehContinuidade(atual) && passos < maxPassos) {
       passos += 1;
       const acao = normalizarAcao(atual.acao);
+      if (acao.tipo === TIPOS.COLETA && ehExibicaoQrPix(acao)) {
+        // PIX-TEF-01 — exibe QR no modal de processamento e ack (displayAck); não chama /pix/*.
+        const ModalTef = root.PdvTefProcessamentoModal;
+        if (ModalTef && typeof ModalTef.exibirQrPix === 'function') {
+          ModalTef.exibirQrPix({
+            pix_copia_cola: acao.pix_copia_cola || atual.pix_copia_cola,
+            pix_qr_png_base64: acao.pix_qr_png_base64 || atual.pix_qr_png_base64,
+            mensagem: acao.mensagem
+          });
+        }
+        try {
+          const { response, data } = await postFn(apiUrl, token, {
+            transacao_id: atual.transacao_id || atual.transacaoId,
+            idempotency_key: idempotencyKey,
+            venda_id: vendaId,
+            resposta_continuidade: { displayAck: true },
+            acao,
+            solicitadaEm: atual.solicitadaEm || atual.continuidade?.solicitadaEm
+          });
+          atual = { ...data, httpStatus: response.status, idempotency_key: idempotencyKey };
+          continue;
+        } catch (err) {
+          return {
+            ...atual,
+            sucesso: false,
+            codigo: 'TEF_NETWORK',
+            mensagem: err.message || 'Falha de rede na continuidade PIX QR',
+            requerContinuacao: true,
+            retryAllowed: false,
+            idempotency_key: idempotencyKey
+          };
+        }
+      }
       if (acao.tipo === TIPOS.DISPLAY || (acao.tipo === TIPOS.COLETA && ehColetaPinPad(acao))) {
         // DISPLAY ou COLETA PinPad: ack imediato (informacao vazia no PinPad) — 51.05
         const respostaContinuidade = acao.tipo === TIPOS.DISPLAY
@@ -396,6 +448,7 @@
     TIPOS,
     normalizarAcao,
     ehContinuidade,
+    ehExibicaoQrPix,
     validarResposta,
     ehColetaPinPad,
     solicitarRespostaOperador,

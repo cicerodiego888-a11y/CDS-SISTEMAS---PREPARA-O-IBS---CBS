@@ -1056,9 +1056,25 @@ class TefManager {
 
                     const persistencia = tefContrato.paraPersistencia(retorno);
                     const payloadPersistido = persistencia.payload_retorno;
-                    // MRT-14 — não descartar identidade do ciclo ao gravar desfecho
+                    // MRT-14 / TEF-52 — releitura pós-adapter: orquestrador já gravou
+                    // continuidade/persistencia no payload; não sobrescrever com objeto parcial.
                     const identidadeAuth = montarIdentidadeAdapterPersistencia(selecao, adapter);
-                      const payloadComIdentidade = mesclarPayloadPreservandoIdentidade(
+                    const db = require('../../database');
+                    const linhaAposAdapter = await new Promise((resolve, reject) => {
+                      db.get('SELECT * FROM tef_transacoes WHERE id = ?', [transacaoId], (err, row) => {
+                        if (err) reject(err);
+                        else resolve(row || null);
+                      });
+                    });
+                    const payloadAposAdapter = lerPayloadTransacao(linhaAposAdapter);
+                    const continuidadeBase = payloadAposAdapter.continuidade
+                      && typeof payloadAposAdapter.continuidade === 'object'
+                      ? payloadAposAdapter.continuidade
+                      : (payloadPersistido?.continuidade
+                        && typeof payloadPersistido.continuidade === 'object'
+                        ? payloadPersistido.continuidade
+                        : {});
+                    const payloadComIdentidade = mesclarPayloadPreservandoIdentidade(
                       {
                         ...(payloadPersistido && typeof payloadPersistido === 'object'
                           ? payloadPersistido
@@ -1068,28 +1084,37 @@ class TefManager {
                         vinculoVendaPdv: retornoBruto.vinculoVendaPdv || {
                           venda_id: dadosNormalizados.venda_id || null
                         },
-                        // MRT-42 — preservar ação 99/OPCAO no payload para o PDV/continuar
+                        persistencia: blocoPersistencia,
+                        // MRT-42 / TEF-52 — preservar bloco durável de continuidade (99s anteriores)
                         continuidade: {
-                          ...(payloadPersistido?.continuidade
-                            && typeof payloadPersistido.continuidade === 'object'
-                            ? payloadPersistido.continuidade
-                            : {}),
+                          ...continuidadeBase,
                           requerContinuacao: retornoBruto.requerContinuacao === true,
-                          acao: retornoBruto.acao || null,
+                          acao: retornoBruto.acao || continuidadeBase.acao || null,
                           solicitadaEm: retornoBruto.requerContinuacao === true
                             ? retornoBruto.solicitadaEm || null
-                            : payloadPersistido?.continuidade?.solicitadaEm || null
+                            : continuidadeBase.solicitadaEm || null,
+                          identidade: {
+                            ...(continuidadeBase.identidade && typeof continuidadeBase.identidade === 'object'
+                              ? continuidadeBase.identidade
+                              : {}),
+                            transactionId: String(transacaoId),
+                            operation_id: blocoPersistencia.operation_id,
+                            idempotency_key: blocoPersistencia.idempotency_key,
+                            fingerprint: blocoPersistencia.fingerprint
+                          }
                         },
                         reconciliacaoObrigatoria: retornoBruto.reconciliacaoObrigatoria === true
                       },
                       {
-                        execucao: {
+                        ...payloadAposAdapter,
+                        execucao: payloadAposAdapter.execucao || {
                           instancia: this._instanciaId,
                           pid: process.pid,
                           iniciadoEm: new Date().toISOString()
                         },
-                        identidadeAdapter: identidadeAuth,
-                        roteamento: dadosNormalizados._routeDecision ? {
+                        identidadeAdapter: payloadAposAdapter.identidadeAdapter || identidadeAuth,
+                        persistencia: payloadAposAdapter.persistencia || blocoPersistencia,
+                        roteamento: payloadAposAdapter.roteamento || (dadosNormalizados._routeDecision ? {
                           terminalTefId: dadosNormalizados._routeDecision.terminalTefId || null,
                           dispositivoId: dadosNormalizados._routeDecision.dispositivoId || null,
                           pdvId: dadosNormalizados._routeDecision.pdvId || null,
@@ -1099,14 +1124,20 @@ class TefManager {
                             || null,
                           topologia: dadosNormalizados._routeDecision.executionContext?.topologia || null,
                           modo: dadosNormalizados._routeDecision.modo || null
-                        } : null
+                        } : null)
                       },
                       identidadeAuth
                     );
 
+                    // TEF-52 — não reescrever codigo_transacao com o id numérico da linha
+                    // (paraPersistencia usa retorno.transacaoId = CDS id e apaga o op_*).
+                    const {
+                      codigo_transacao: _codigoTransacaoIgnorado,
+                      ...persistenciaSemCodigoTx
+                    } = persistencia;
                     repository.atualizarTransacao(transacaoId, {
                       venda_id: dados.venda_id || null,
-                      ...persistencia,
+                      ...persistenciaSemCodigoTx,
                       payload_retorno: payloadComIdentidade
                     }, async (updateErr) => {
                       if (updateErr) {
@@ -2666,10 +2697,15 @@ class TefManager {
         identidadeAuth
       );
 
+      // TEF-52 — preservar codigo_transacao/operation_id canônico (não trocar por id numérico).
+      const {
+        codigo_transacao: _codigoTxContinuarIgnorado,
+        ...persistenciaContinuarSemCodigoTx
+      } = persistencia;
       await new Promise((resolve, reject) => {
         repository.atualizarTransacao(transacaoId, {
           venda_id: transacao.venda_id || dados.venda_id || null,
-          ...persistencia,
+          ...persistenciaContinuarSemCodigoTx,
           payload_retorno: payloadComIdentidade
         }, (err) => (err ? reject(err) : resolve()));
       });

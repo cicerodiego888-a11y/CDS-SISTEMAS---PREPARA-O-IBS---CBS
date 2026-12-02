@@ -1,20 +1,20 @@
 {
   "schema": "cds-electron-build-manifest/v1",
   "versao": "1.0.3",
-  "data": "2026-11-25T18:26:57.789Z",
-  "build": "2026-11-25T18:24:58.225Z",
-  "commit": "d04b7c9",
-  "branch": "fix/p0-lentidao-cancelamento-nfce",
+  "data": "2026-12-02T10:47:07.148Z",
+  "build": "2026-12-02T10:45:14.061Z",
+  "commit": "dedb2f0",
+  "branch": "main",
   "modulo": "erp",
-  "hashAppAsar": "d88fd44aeb87c36350689af9046a6fe78371a29d4801567643ff3165c98aaff3",
-  "hashFrontend": "1da61a99d8405c31c5459bdd0e0779c0177263b90b3cea11cd42a054c8c40154",
-  "hashBackend": "de25050e01de9530172afd0ee63ba3da0490acea8c5a6bc05f75942c69cecf06",
-  "hashElectron": "94732e9a35b26d551d60f902aa5b25e69a24777245d21a202358e78cf47fccfd",
-  "hashGlobal": "93232986e4c441666d16bc01b3c208f5a530f2893bb188042f24b1298a89142b",
-  "quantidadeArquivosEmpacotados": 1966,
+  "hashAppAsar": "461b00358a2224aef96d9c915b7b6adf5dd14f2b93cffbd8d04fc5cd96376a06",
+  "hashFrontend": "57fb32cbe86ef4647b95d5ecfe44eb7678959f254164a8154a156def56406311",
+  "hashBackend": "78be9cdaf45f2a4689e3c5928f040c44c4c2fe5c96efba57c64df6a2386cbaa0",
+  "hashElectron": "c79a319c014f208e259c882c98ca4a21ec3439aa81769db283d742cb604a816f",
+  "hashGlobal": "cbaa648ac26ab636f028ea955a2626ada0d1a282893989777f5494886fe0bde0",
+  "quantidadeArquivosEmpacotados": 1999,
   "modulosPrincipais": {
-    "frontend": 274,
-    "backend": 1662,
+    "frontend": 278,
+    "backend": 1691,
     "electron": 15,
     "recursos": 15
   },
@@ -35,7 +35,7 @@
       "nfe",
       "muc"
     ],
-    "timestamp": "2026-11-25T18:26:57.789Z"
+    "timestamp": "2026-12-02T10:47:07.148Z"
   },
   "asarPath": "dist/erp/win-unpacked/resources/app.asar"
 }

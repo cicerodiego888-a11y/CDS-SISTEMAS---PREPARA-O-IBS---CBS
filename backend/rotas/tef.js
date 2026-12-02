@@ -77,7 +77,10 @@ router.post('/pagar', async (req, res) => {
       empresa_id,
       empresaId,
       loja_id,
-      lojaId
+      lojaId,
+      confirmacao_manual_operador,
+      slot_id,
+      tef28_slot_id
     } = req.body;
 
     if (!tipo) {
@@ -114,7 +117,11 @@ router.post('/pagar', async (req, res) => {
         // MRT-02: identidade PDV = terminais.id (nunca hostname/MAC)
         pdv_id: pdv_id ?? pdvId ?? terminal_id ?? terminalId ?? req.terminalId ?? null,
         empresa_id: empresa_id ?? empresaId ?? null,
-        loja_id: loja_id ?? lojaId ?? null
+        loja_id: loja_id ?? lojaId ?? null,
+        // TEF-28 — liberação restrita (gate global OFF): confirmação + slot tipado
+        confirmacao_manual_operador: confirmacao_manual_operador === true,
+        slot_id: slot_id || tef28_slot_id || null,
+        tef28_slot_id: tef28_slot_id || slot_id || null
       })
     });
     if (!autorizacaoFiscal.ok) {
@@ -438,6 +445,252 @@ router.get('/homologacao-tef28/driver-est/diagnostico', verificarToken, async (r
 });
 
 /**
+ * TEF-58 — encerra sessão ATIVA (se houver) e reativa TEF-28 com permits novos.
+ * Não chama DLL / CRT / EST / SEFAZ. Não cria venda. Gate OFF.
+ */
+router.post('/homologacao-tef28/reativar-sessao-tef58', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      reativarSessaoHomologacaoTef58
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef58Reativacao');
+    const {
+      FRASE_CONFIRMACAO_ATIVACAO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    const out = reativarSessaoHomologacaoTef58({
+      ...body,
+      confirmacao_operador: body.confirmacao_operador === true,
+      frase_confirmacao: body.frase_confirmacao || body.frase,
+      usuarioId: req.usuario?.id || req.user?.id || body.usuarioId || null,
+      usuarioNome: body.usuarioNome
+        || body.operador
+        || req.usuario?.nome
+        || req.user?.username
+        || 'homologacao-tef58'
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_CONFIRMACAO_ATIVACAO
+      });
+    }
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF58_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false,
+      vendaCriada: false
+    });
+  }
+});
+
+/**
+ * TEF-60 — libera slot PIX após falha pré-TX (TEF-19 / venda 105).
+ * Não cancela a venda. Não chama DLL / CRT / EST / SEFAZ / FINALIZE.
+ * Não emite novo permit. Gate OFF.
+ */
+router.post('/homologacao-tef28/liberar-pix-tef60', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const path = require('path');
+    const {
+      executarLiberacaoPixPreTxTef60,
+      FRASE_LIBERACAO,
+      VENDA_ALVO,
+      TEF_ALVO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef60LiberacaoPix');
+
+    const body = req.body || {};
+    const dbPath = process.env.CDS_DB_PATH
+      || path.join('C:/ProgramData/MercantilFiscal/dados', 'mercadao.db');
+    let linhaTef19 = null;
+    let venda105 = null;
+    let pagamentos = [];
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        linhaTef19 = db.prepare(`
+          SELECT id, venda_id, tipo, valor, status, nsu, autorizacao, codigo_resposta,
+                 mensagem_resposta, provedor, idempotency_key, codigo_transacao
+          FROM tef_transacoes WHERE id = ?
+        `).get(TEF_ALVO);
+        venda105 = db.prepare(`
+          SELECT id, status, status_pagamento, cancelada, tef_transacao_id, total
+          FROM vendas WHERE id = ?
+        `).get(VENDA_ALVO);
+        pagamentos = db.prepare(`
+          SELECT id, venda_id, valor, forma_pagamento
+          FROM venda_pagamentos WHERE venda_id = ?
+        `).all(VENDA_ALVO);
+      } finally {
+        db.close();
+      }
+    } catch (_) {
+      // snapshot DB opcional — ledger ainda pode liberar se evidências explícitas ok
+    }
+
+    const out = executarLiberacaoPixPreTxTef60({
+      ...body,
+      operador: body.operador
+        || req.usuario?.nome
+        || req.usuario?.usuario
+        || req.user?.username
+        || 'operador',
+      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true
+        || body.confirmacao_explicita === true,
+      evidencia_sem_tx_start: body.evidencia_sem_tx_start === true,
+      evidencia_sem_nsu_txid: body.evidencia_sem_nsu_txid === true,
+      evidencia_sem_pagamento_venda: body.evidencia_sem_pagamento_venda === true,
+      evidencia_com_tx_start: body.evidencia_com_tx_start === true,
+      evidencia_com_nsu_txid: body.evidencia_com_nsu_txid === true,
+      evidencia_com_pagamento: body.evidencia_com_pagamento === true,
+      estado_realmente_inconclusivo: body.estado_realmente_inconclusivo === true
+    }, {
+      linhaTef19,
+      venda105,
+      pagamentos
+    });
+
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_LIBERACAO
+      });
+    }
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF60_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false,
+      novoPermitEmitido: false,
+      vendaCancelada: false
+    });
+  }
+});
+
+/**
+ * TEF-57 — cancela venda 99 (aguardando, sem TEF) e libera slot crédito sem TX.
+ * Não chama DLL / CRT / EST / SEFAZ. Não emite novo permit. Gate OFF.
+ */
+router.post('/homologacao-tef28/liberar-credito-tef57', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const {
+      executarEncerramentoTef57,
+      FRASE_LIBERACAO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef57Encerramento');
+    const body = req.body || {};
+    const out = await executarEncerramentoTef57({
+      ...body,
+      operador: body.operador
+        || req.usuario?.nome
+        || req.usuario?.usuario
+        || req.user?.username
+        || 'operador',
+      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true
+        || body.confirmacao_explicita === true,
+      evidencia_sem_tx_financeira: body.evidencia_sem_tx_financeira === true
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_LIBERACAO
+      });
+    }
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF57_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false,
+      novoPermitEmitido: false
+    });
+  }
+});
+
+/**
+ * TEF-54 — encerramento administrativo TEF-17 crédito inconclusivo (INEXISTENT).
+ * Não chama DLL / CRT / EST / SEFAZ. Não liga gate global.
+ */
+router.post('/homologacao-tef28/encerrar-credito-tef54', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const path = require('path');
+    const {
+      executarEncerramentoAdministrativoTef54,
+      FRASE_ENCERRAMENTO,
+      OPERACAO_AUTORIZADA_TEF54
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef54Encerramento');
+    const {
+      persistirTef54SqliteSync
+    } = require('../services/tef/tefReconciliacaoAdministrativaTef54');
+
+    const body = req.body || {};
+    const dbPath = process.env.CDS_DB_PATH
+      || path.join('C:/ProgramData/MercantilFiscal/dados', 'mercadao.db');
+    const db = new DatabaseSync(dbPath);
+    try {
+      const linha = db.prepare(`
+        SELECT id, venda_id, tipo, valor, status, nsu, autorizacao, provedor,
+               idempotency_key, codigo_transacao, mensagem_resposta,
+               criado_em, atualizado_em
+        FROM tef_transacoes WHERE id = ?
+      `).get(OPERACAO_AUTORIZADA_TEF54.id);
+      const venda97 = db.prepare(`
+        SELECT id, status, status_pagamento, tef_transacao_id, total
+        FROM vendas WHERE id = ?
+      `).get(OPERACAO_AUTORIZADA_TEF54.vendaId);
+
+      const out = executarEncerramentoAdministrativoTef54({
+        ...body,
+        operador: body.operador
+          || req.usuario?.nome
+          || req.usuario?.usuario
+          || req.user?.username
+          || 'operador',
+        confirmacao_explicita_operador: body.confirmacao_explicita_operador === true
+          || body.confirmacao_explicita === true,
+        evidencia_destaxa_78: body.evidencia_destaxa_78 === true,
+        evidencia_sem_autorizacao_financeira: body.evidencia_sem_autorizacao_financeira === true
+      }, {
+        linhaTef17: linha,
+        venda97,
+        persistirTef: (args) => persistirTef54SqliteSync(db, args)
+      });
+
+      if (!out.ok) {
+        return res.status(400).json({
+          sucesso: false,
+          ...out,
+          fraseEsperada: FRASE_ENCERRAMENTO
+        });
+      }
+      return res.json({ sucesso: true, ...out });
+    } finally {
+      try { db.close(); } catch (_) { /* ignore */ }
+    }
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF54_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false
+    });
+  }
+});
+
+/**
  * TEF-34 — reconciliação administrativa EST RECUSADO sem TX financeira.
  * Não chama DLL / CRT / EST.
  */
@@ -525,6 +778,66 @@ router.get('/homologacao-tef28/status', verificarToken, (req, res) => {
     res.json({ sucesso: true, ...inspecionarSessaoTef28() });
   } catch (error) {
     res.status(500).json({ sucesso: false, error: error.message, dll_chamada: false });
+  }
+});
+
+/**
+ * TEF-53 — decisão Sim/Não de liberação restrita (gate global permanece OFF).
+ * Não executa TX_START/DLL. Não desbloqueia slot inconclusivo.
+ */
+router.post('/homologacao-tef28/decidir-liberacao-gate', verificarToken, async (req, res) => {
+  try {
+    const {
+      avaliarDecisaoLiberacaoGateHomologacaoTef53
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef53Decisao');
+    const body = req.body || {};
+    let pendenciasInconclusivas = Array.isArray(body.pendenciasInconclusivas)
+      ? body.pendenciasInconclusivas
+      : null;
+    if (!pendenciasInconclusivas) {
+      try {
+        const tefPendenciasService = require('../services/tef/tefPendenciasService');
+        if (typeof tefPendenciasService.listarPendenciasOperacionais === 'function') {
+          const lista = await tefPendenciasService.listarPendenciasOperacionais();
+          pendenciasInconclusivas = Array.isArray(lista?.pendencias)
+            ? lista.pendencias
+            : (Array.isArray(lista) ? lista : []);
+        }
+      } catch (_) {
+        pendenciasInconclusivas = [];
+      }
+    }
+    const out = avaliarDecisaoLiberacaoGateHomologacaoTef53({
+      ...body,
+      pendenciasInconclusivas
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef53_decidir_liberacao_gate',
+      referencia_tipo: 'tef28_slot',
+      referencia_id: null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        liberar: body.liberar_gate_homologacao === true,
+        modalidade: body.modalidade || body.tipo || null,
+        slot_id: body.slot_id || null,
+        venda_id: body.venda_id || null,
+        dll_chamada: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json({ sucesso: out.ok === true, ...out });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      ok: false,
+      error: error.message,
+      dll_chamada: false,
+      transactionAttempted: false
+    });
   }
 });
 

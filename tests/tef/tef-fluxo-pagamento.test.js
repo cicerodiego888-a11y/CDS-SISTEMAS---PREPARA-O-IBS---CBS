@@ -122,10 +122,10 @@ test('Backend: pagamentos já processados no PDV sempre pulam re-autorização',
   assert.strictEqual(pular, true);
 });
 
-test('formaPagamentoUsaTEF reconhece cartão e PIX', () => {
+test('formaPagamentoUsaTEF: cartão e pix_tef; pix genérico não é TEF Destaxa', () => {
   assert.strictEqual(fluxo.formaPagamentoUsaTEF('cartao_credito'), true);
   assert.strictEqual(fluxo.formaPagamentoUsaTEF('cartao'), true);
-  assert.strictEqual(fluxo.formaPagamentoUsaTEF('pix'), true);
+  assert.strictEqual(fluxo.formaPagamentoUsaTEF('pix'), false);
   assert.strictEqual(fluxo.formaPagamentoUsaTEF('pix_tef'), true);
   assert.strictEqual(fluxo.formaPagamentoUsaTEF('dinheiro'), false);
 });
@@ -142,7 +142,7 @@ test('formaPagamentoGravacaoFiscal grava pix_tef como pix na NFC-e', () => {
   assert.strictEqual(fluxo.formaPagamentoGravacaoFiscal('cartao_credito'), 'cartao_credito');
 });
 
-test('TEF habilitado + modo MANUAL + PIX → TEF automático (PIX TEF)', () => {
+test('TEF habilitado + PIX genérico → não usa Destaxa/CRT (Pix automático)', () => {
   const r = fluxo.resolverFluxoPagamentoFiscal({
     modoConfirmacaoFiscal: 'MANUAL',
     tefHabilitado: true,
@@ -151,12 +151,25 @@ test('TEF habilitado + modo MANUAL + PIX → TEF automático (PIX TEF)', () => {
     pagamentosMistos: [],
     totalFiscal: 25
   });
-  assert.strictEqual(r.pagamentoExigeTef, true);
-  assert.strictEqual(r.deveUsarTefAutomatico, true);
-  assert.strictEqual(r.usarConfirmacaoManual, false);
+  assert.strictEqual(r.pagamentoExigeTef, false);
+  assert.strictEqual(r.deveUsarTefAutomatico, false);
+  assert.strictEqual(r.usarConfirmacaoManual, true);
 });
 
-test('Pagamento misto dinheiro + PIX exige TEF quando habilitado', () => {
+test('TEF habilitado + pix_tef → TEF automático (integração terminal)', () => {
+  const r = fluxo.resolverFluxoPagamentoFiscal({
+    modoConfirmacaoFiscal: 'MANUAL',
+    tefHabilitado: true,
+    formaPagamento: 'pix_tef',
+    ehPagamentoMisto: false,
+    pagamentosMistos: [],
+    totalFiscal: 25
+  });
+  assert.strictEqual(r.pagamentoExigeTef, true);
+  assert.strictEqual(r.deveUsarTefAutomatico, true);
+});
+
+test('Pagamento misto dinheiro + PIX genérico não exige TEF Destaxa', () => {
   const r = fluxo.resolverFluxoPagamentoFiscal({
     modoConfirmacaoFiscal: 'MANUAL',
     tefHabilitado: true,
@@ -168,8 +181,8 @@ test('Pagamento misto dinheiro + PIX exige TEF quando habilitado', () => {
     ],
     totalFiscal: 25
   });
-  assert.strictEqual(r.pagamentoExigeTef, true);
-  assert.strictEqual(r.deveUsarTefAutomatico, true);
+  assert.strictEqual(r.pagamentoExigeTef, false);
+  assert.strictEqual(r.deveUsarTefAutomatico, false);
 });
 
 test('Pagamento misto com total fiscal zero não inicia TEF', () => {
@@ -184,7 +197,8 @@ test('Pagamento misto com total fiscal zero não inicia TEF', () => {
     ],
     totalFiscal: 0
   });
-  assert.strictEqual(r.pagamentoExigeTef, true);
+  // pix genérico não exige TEF; total fiscal 0 também impede TEF automático
+  assert.strictEqual(r.pagamentoExigeTef, false);
   assert.strictEqual(r.deveUsarTefAutomatico, false);
 });
 

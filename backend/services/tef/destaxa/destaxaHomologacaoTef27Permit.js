@@ -31,8 +31,9 @@ const SPRINT = 'TEF-27';
 const LIBERACAO_OPERACIONAL_ATIVA = false;
 
 const IDS_PROIBIDOS = Object.freeze({
-  tefTransacaoIds: Object.freeze([14]),
-  vendaIds: Object.freeze([86])
+  // TEF-14/86 + 87/15 + 17/97 (TEF-54) + 99 (TEF-57) + 105 (TEF-60 PIX pré-TX)
+  tefTransacaoIds: Object.freeze([14, 15, 17, 19]),
+  vendaIds: Object.freeze([86, 87, 97, 99, 105])
 });
 
 const SLOTS = Object.freeze([

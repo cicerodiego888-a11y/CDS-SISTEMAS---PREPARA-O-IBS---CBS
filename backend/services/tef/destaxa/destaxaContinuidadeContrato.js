@@ -11,6 +11,7 @@
 
 const { TIPOS_ACAO } = require('./destaxaConstantes');
 const { CICLO_ERROS } = require('./destaxaCrtCicloOrquestracao');
+const { extrairQrPixDaAcao, ehExibicaoQrPix } = require('./destaxaProtocolo');
 
 const TIPOS_CONTINUIDADE = Object.freeze({
   DISPLAY: TIPOS_ACAO.DISPLAY,
@@ -58,6 +59,7 @@ function normalizarAcaoContinuidade(acao) {
   const opcoes = Array.isArray(acao.opcoes)
     ? acao.opcoes.map((o) => String(o).trim()).filter(Boolean)
     : [];
+  const qrPix = extrairQrPixDaAcao(acao);
   return {
     tipo,
     mensagem: String(acao.mensagem || ''),
@@ -66,6 +68,9 @@ function normalizarAcaoContinuidade(acao) {
     mascara: acao.mascara || null,
     chave: acao.chave || null,
     timeout: acao.timeout || null,
+    pix_copia_cola: qrPix.pixCopiaCola || acao.pix_copia_cola || null,
+    pix_qr_png_base64: qrPix.pixQrPngBase64 || acao.pix_qr_png_base64 || null,
+    exibir_qr_tela: qrPix.exibirQrTela === true || acao.exibir_qr_tela === true,
     reconhecida: tipo === TIPOS_CONTINUIDADE.DISPLAY
       || tipo === TIPOS_CONTINUIDADE.COLETA
       || tipo === TIPOS_CONTINUIDADE.OPCAO
@@ -106,6 +111,16 @@ function validarRespostaOperador(acao, respostaBruta) {
         valorPin = String(respostaBruta.informacao);
       }
       return { ok: true, resposta: { informacao: valorPin }, tipo, pinpadAck: true };
+    }
+    // PIX-TEF-01 — QR em tela: ack vazio (displayAck), sem digitar o payload.
+    if (acaoN.exibir_qr_tela === true || ehExibicaoQrPix(acaoN)) {
+      if (respostaBruta && typeof respostaBruta === 'object'
+        && (respostaBruta.displayAck === true || respostaBruta.entradaVazia === true
+          || (Object.prototype.hasOwnProperty.call(respostaBruta, 'informacao')
+            && String(respostaBruta.informacao) === ''))) {
+        return { ok: true, resposta: { displayAck: true }, tipo, pixQrAck: true };
+      }
+      return { ok: true, resposta: { displayAck: true }, tipo, pixQrAck: true };
     }
     let valor = null;
     if (respostaBruta == null) {

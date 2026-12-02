@@ -248,12 +248,24 @@ function paraRespostaApi(retorno, transacaoId = null) {
       || retorno.pix_copia_cola
       || retorno.payloadRetorno?.pix_copia_cola
       || retorno.payload_retorno?.pix_copia_cola
+      || retorno.acao?.pix_copia_cola
+      || null,
+    pix_qr_png_base64: retorno.pix_qr_png_base64
+      || retorno.payloadRetorno?.pix_qr_png_base64
+      || retorno.payload_retorno?.pix_qr_png_base64
+      || retorno.acao?.pix_qr_png_base64
+      || null,
+    txid: retorno.txid
+      || retorno.payloadRetorno?.txid
       || null,
     exibir_qr_tela: retorno.exibirQrTela
       || retorno.exibir_qr_tela
       || retorno.payloadRetorno?.exibir_qr_tela
       || retorno.payload_retorno?.exibir_qr_tela
-      || false
+      || retorno.acao?.exibir_qr_tela
+      || false,
+    acao: retorno.acao || null,
+    requerContinuacao: retorno.requerContinuacao === true
   };
 }
 

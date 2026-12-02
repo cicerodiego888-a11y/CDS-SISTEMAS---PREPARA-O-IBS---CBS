@@ -176,7 +176,8 @@ describe('TEF-PPC930-11 CRT preparação sem transação financeira', () => {
       { bridge, sdkDetector: criarDetectorOk(), configService: criarConfigServiceOk() }
     );
 
-    const prep = await adapter.prepararAutorizacao({ tipo: 'credito', valor: 1 });
+    // Homologação reservada (MRT-50.67): débito R$1 — crédito exige permit TEF-28 tipado.
+    const prep = await adapter.prepararAutorizacao({ tipo: 'debito', valor: 1 });
     assert.strictEqual(prep.pronto, false);
     assert.strictEqual(prep.readiness, 'READY_FOR_REAL_TRANSACTION');
     assert.strictEqual(prep.resposta.codigo, ERROS.DESTAXA_REAL_TRANSACTION_DISABLED);
@@ -185,7 +186,8 @@ describe('TEF-PPC930-11 CRT preparação sem transação financeira', () => {
     assert.strictEqual(prep.contexto.operacao, OPERACOES.CRT);
     assert.strictEqual(prep.contexto.valorCentavos, 100);
     assert.strictEqual(prep.contexto.checks.operation, OPERACOES.CRT);
-    assert.strictEqual(prep.contexto.checks.crt.input, 'transacao_valor=1.00');
+    assert.match(prep.contexto.checks.crt.input, /transacao_valor=1\.00/);
+    assert.ok(!/PIX/i.test(prep.contexto.checks.crt.input));
     assert.strictEqual(prep.contexto.checks.realTransactionGate.enabled, false);
     assert.ok(!chamadas.includes('iniciarClient'));
     assert.ok(!chamadas.includes('iniciarTransacaoDestaxa'));

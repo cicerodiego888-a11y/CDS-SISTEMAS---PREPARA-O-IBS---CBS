@@ -77,12 +77,13 @@ describe('TEF-PPC930-10 PIX HTTP 422 Destaxa', () => {
     );
   });
 
-  it('normaliza forma PDV "pix" para tipo TEF "pix_tef" (não CRT)', () => {
+  it('pix_tef é TEF; pix genérico não entra no fluxo Destaxa/CRT', () => {
     assert.strictEqual(normalizarTipoTef('pix'), 'pix_tef');
     assert.strictEqual(normalizarTipoTef('PIX'), 'pix_tef');
     assert.notStrictEqual(normalizarTipoTef('pix'), 'credito');
     assert.notStrictEqual(normalizarTipoTef('pix'), 'debito');
-    assert.ok(formaPagamentoUsaTEF('pix'));
+    assert.strictEqual(formaPagamentoUsaTEF('pix'), false);
+    assert.strictEqual(formaPagamentoUsaTEF('pix_tef'), true);
   });
 
   it('config genérica pix=true não autoriza operação PIX no adapter Destaxa', async () => {
@@ -151,7 +152,7 @@ describe('TEF-PPC930-10 PIX HTTP 422 Destaxa', () => {
     assert.ok(pdv.includes('if (!response.ok)'));
 
     const rota = fs.readFileSync(path.join(__dirname, '../../backend/rotas/tef.js'), 'utf8');
-    assert.ok(rota.includes('res.status(422).json(resultado)'));
+    assert.ok(/res\.status\(422\)\.json\((resultado|resposta)\)/.test(rota));
     assert.ok(rota.includes("router.post('/pagar'"));
   });
 });

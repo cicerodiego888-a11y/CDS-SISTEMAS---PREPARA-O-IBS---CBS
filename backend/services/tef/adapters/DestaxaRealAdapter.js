@@ -7,12 +7,14 @@ const DestaxaHostBridge = require('../destaxa/DestaxaHostBridge');
 const { normalizarTipoTef } = require('../tefFluxoPagamento');
 const {
   buildCrtInput,
+  buildPixInput,
   mapearTipoCartaoCrt,
   mapearFormaPagamentoCrt,
   valorReaisParaCentavos,
   parseParametrosDestaxa,
   extrairEvidenciasRetorno00,
-  extrairCnpjCredenciadoraDeParametros
+  extrairCnpjCredenciadoraDeParametros,
+  extrairQrPixDaAcao
 } = require('../destaxa/destaxaProtocolo');
 const {
   PROVIDER,
@@ -20,6 +22,7 @@ const {
   ERROS,
   OPERACOES,
   OPERACOES_REAIS_PERMITIDAS,
+  OPERACOES_REAIS_SUPORTADAS,
   VALOR_HOMOLOGACAO_CENTAVOS,
   AMBIENTE_TRANSACAO_REAL,
   REAL_TRANSACTION_ENV,
@@ -59,8 +62,10 @@ const STATUS_POR_CLASSIFICACAO = Object.freeze({
 
 /**
  * Adapter real Destaxa — adapta o contrato TEF do CDS ao DestaxaNativeBridge.
- * Não contém FFI/DLL. Operação real: somente CRT, somente homologação,
- * somente R$1,00 e somente com DESTAXA_REAL_TRANSACTION_ENABLED=1.
+ * Não contém FFI/DLL.
+ * CRT: gate global DESTAXA_REAL_TRANSACTION_ENABLED=1 ou permit excepcional/TEF-28.
+ * PIX: operação oficial DLL `PIX` (nunca convertida para CRT); exige permit TEF-28
+ * tipado PIX ISSUED — nunca reutiliza permit CRT. Homologação R$1,00.
  */
 class DestaxaRealAdapter extends BaseAdapter {
   constructor(config = {}, opcoes = {}) {
@@ -385,32 +390,60 @@ class DestaxaRealAdapter extends BaseAdapter {
         modalidade: dados.tipo,
         valorCentavos,
         vendaId: dados.venda_id != null ? Number(dados.venda_id) : null,
-        slotId: dados.slot_id || dados.tef28_slot_id || null
+        slotId: dados.slot_id || dados.tef28_slot_id || null,
+        operacaoEsperada: operacao === OPERACOES.PIX || operacao === OPERACOES.CRT
+          ? operacao
+          : null
       });
       if (achado.ok) tef28Meta = achado.permitMeta;
       checks.tef28 = {
         encontrada: achado.ok === true,
         slotId: achado.permitMeta?.slotId || null,
-        codigo: achado.ok ? null : (achado.codigo || null)
+        codigo: achado.ok ? null : (achado.codigo || null),
+        sessaoAtiva: achado.sessaoAtiva === true,
+        operacaoPermit: achado.permitMeta?.operacao || null
       };
     } catch (_) {
-      checks.tef28 = { encontrada: false, slotId: null, codigo: null };
+      checks.tef28 = { encontrada: false, slotId: null, codigo: null, sessaoAtiva: false };
     }
 
-    if (!OPERACOES_REAIS_PERMITIDAS.includes(operacao)) {
-      const pixTef28 = operacao === OPERACOES.PIX
-        && tef28Meta
-        && String(tef28Meta.operacao || '').toUpperCase() === OPERACOES.PIX;
-      if (!pixTef28) {
+    // PIX-TEF-01 / liberação restrita — tipagem estrita por modalidade.
+    // Permit CRT nunca autoriza PIX; permit PIX nunca autoriza CRT.
+    if (operacao === OPERACOES.PIX) {
+      checks.operacaoSuportada = OPERACOES_REAIS_SUPORTADAS.includes(OPERACOES.PIX);
+      const permitPixOk = Boolean(
+        tef28Meta
+        && String(tef28Meta.operacao || '').toUpperCase() === OPERACOES.PIX
+      );
+      checks.pixTef28 = {
+        exigido: true,
+        permitOk: permitPixOk,
+        slotId: tef28Meta?.slotId || null,
+        operacaoPermit: tef28Meta?.operacao || null
+      };
+      if (!permitPixOk) {
         return bloquear(
           ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
-          `Operação ${operacao} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
+          `Operação PIX não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
+            + ' (PIX exige permit TEF-28 tipado PIX ISSUED; permit CRT não é reutilizável)'
         );
       }
+    } else if (!OPERACOES_REAIS_PERMITIDAS.includes(operacao)) {
+      return bloquear(
+        ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+        `Operação ${operacao} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
+      );
+    } else if (tef28Meta && String(tef28Meta.operacao || '').toUpperCase() !== OPERACOES.CRT) {
+      return bloquear(
+        ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+        `Permit TEF-28 ${tef28Meta.operacao || '?'} não pode autorizar operação CRT`
+      );
     }
 
-    // MRT-50.67 — homologação reservada: somente débito (exceto slot TEF-28 tipado).
-    if (!tef28Meta) {
+    // MRT-50.67 — homologação reservada: somente débito, salvo TEF-28 tipado
+    // (crédito/PIX) ou sessão TEF-28 ativa (aí o permit tipado é a única liberação).
+    const sessaoTef28JaDetectada = checks.tef28?.sessaoAtiva === true;
+    if (!tef28Meta && !sessaoTef28JaDetectada) {
       const homologDebito = validarContextoHomologacaoDebito({
         ambiente,
         tipoPdv: dados.tipo,
@@ -428,9 +461,10 @@ class DestaxaRealAdapter extends BaseAdapter {
     } else {
       checks.homologacaoDebito = {
         ok: true,
-        tipo: normalizarTipoTef(dados.tipo) || tef28Meta.modalidade,
+        tipo: normalizarTipoTef(dados.tipo) || tef28Meta?.modalidade || null,
         codigo: null,
-        viaTef28: true
+        viaTef28: Boolean(tef28Meta),
+        sessaoTef28Ativa: sessaoTef28JaDetectada
       };
     }
 
@@ -587,29 +621,37 @@ class DestaxaRealAdapter extends BaseAdapter {
       );
     }
 
-    // Modalidade escolhida no PDV (débito/crédito) preservada até a entrada DLL.
-    // Destaxa não reclassifica o pagamento do CDS; campos oficiais docs/06.
+    // Modalidade escolhida no PDV preservada até a entrada DLL.
+    // PIX: somente transacao_valor (docs/06 + RTF §3). CRT: campos cartão docs/06.
     const tipoPdv = dados.tipo || null;
     const parcelas = dados.parcelas != null ? Number(dados.parcelas) : null;
-    const tipoCartaoDestaxa = mapearTipoCartaoCrt(tipoPdv);
-    const formaPagamentoDestaxa = mapearFormaPagamentoCrt(tipoPdv, parcelas);
-    const entradaCrt = buildCrtInput({
-      valorCentavos,
-      tipoPdv,
-      parcelas
-    });
+    const tipoCartaoDestaxa = operacao === OPERACOES.PIX ? null : mapearTipoCartaoCrt(tipoPdv);
+    const formaPagamentoDestaxa = operacao === OPERACOES.PIX
+      ? null
+      : mapearFormaPagamentoCrt(tipoPdv, parcelas);
+    const entradaOperacao = operacao === OPERACOES.PIX
+      ? buildPixInput({ valorCentavos })
+      : buildCrtInput({
+        valorCentavos,
+        tipoPdv,
+        parcelas
+      });
     const gateAberto = transacaoRealHabilitada();
-    const operacaoEfetiva = tef28Meta?.operacao
-      ? String(tef28Meta.operacao).toUpperCase()
-      : OPERACOES.CRT;
+    // PIX: operação vem do resolver (nunca CRT). CRT: TEF-28 tipado ou CRT default.
+    const operacaoEfetiva = operacao === OPERACOES.PIX
+      ? OPERACOES.PIX
+      : (tef28Meta?.operacao
+        ? String(tef28Meta.operacao).toUpperCase()
+        : OPERACOES.CRT);
     checks.crt = {
       operation: operacaoEfetiva,
       valueCents: valorCentavos,
-      input: entradaCrt.texto,
+      input: entradaOperacao.texto,
       tipoPdv: tipoPdv || null,
       tipoCartaoDestaxa,
       formaPagamentoDestaxa,
-      chavesEntrada: entradaCrt.chaves
+      chavesEntrada: entradaOperacao.chaves,
+      pix: operacaoEfetiva === OPERACOES.PIX
     };
     checks.realTransactionGate = { env: REAL_TRANSACTION_ENV, enabled: gateAberto };
 
@@ -627,7 +669,9 @@ class DestaxaRealAdapter extends BaseAdapter {
       canal: 'pdv_oficial'
     };
     let autorizacaoExcepcionalId = null;
-    if (!gateAberto && !tef28Meta) {
+    const sessaoTef28Ativa = checks.tef28?.sessaoAtiva === true;
+    // Com sessão TEF-28 ativa, só permit tipado TEF-28 libera pagamento (não misturar com excepcional legado).
+    if (!gateAberto && !tef28Meta && !sessaoTef28Ativa && operacao === OPERACOES.CRT) {
       const {
         encontrarAutorizacaoIssuidaCompativel
       } = require('../destaxa/destaxaAutorizacaoExcepcional');
@@ -655,14 +699,15 @@ class DestaxaRealAdapter extends BaseAdapter {
         status: null,
         codigo: null,
         vinculo: vinculoOperacional,
-        viaTef28: Boolean(tef28Meta)
+        viaTef28: Boolean(tef28Meta),
+        sessaoTef28Ativa
       };
     }
 
     const contexto = {
       operacao: operacaoEfetiva,
       valorCentavos,
-      camposEntrada: entradaCrt.campos,
+      camposEntrada: entradaOperacao.campos,
       tipoPdv,
       tipoCartaoDestaxa,
       formaPagamentoDestaxa,
@@ -673,14 +718,36 @@ class DestaxaRealAdapter extends BaseAdapter {
       checks
     };
 
-    if (!gateAberto && !autorizacaoExcepcionalId && !tef28Meta) {
+    if (tef28Meta && dados.confirmacao_manual_operador !== true) {
       return {
         pronto: false,
         readiness: READINESS_REAL,
         contexto,
         resposta: this._respostaBloqueio(
-          ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
-          `Caminho CRT real pronto; transação bloqueada pelo gate financeiro (${REAL_TRANSACTION_ENV} != 1)`,
+          'TEF28_CONFIRMACAO_MANUAL_OBRIGATORIA',
+          'Confirmação manual do operador é obrigatória antes de consumir o permit TEF-28 e iniciar TX_START.',
+          checks,
+          { tipoErro: 'pre_condicao', readiness: READINESS_REAL }
+        )
+      };
+    }
+
+    if (!gateAberto && !autorizacaoExcepcionalId && !tef28Meta) {
+      const codigoTef28 = checks.tef28?.codigo || null;
+      const orientacaoTef28 = sessaoTef28Ativa
+        ? ` Sessão TEF-28 ativa, mas sem permit ISSUED compatível (${codigoTef28 || 'TEF28_PERMIT_AUSENTE'}).`
+          + ' Vincule venda nova R$1,00 ao slot da modalidade e confirme o operador.'
+        : ' Gate global permanece OFF. Ative a sessão TEF-28, vincule venda nova ao slot e confirme o operador.';
+      return {
+        pronto: false,
+        readiness: READINESS_REAL,
+        contexto,
+        resposta: this._respostaBloqueio(
+          sessaoTef28Ativa
+            ? (codigoTef28 || ERROS.DESTAXA_REAL_TRANSACTION_DISABLED)
+            : ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
+          `Caminho ${operacaoEfetiva} real pronto; transação bloqueada pelo gate financeiro (${REAL_TRANSACTION_ENV} != 1).`
+            + orientacaoTef28,
           checks,
           { tipoErro: 'gate_financeiro', readiness: READINESS_REAL }
         )
@@ -705,13 +772,25 @@ class DestaxaRealAdapter extends BaseAdapter {
     const parametros = {
       ...(evidencias.parametros || parseParametrosDestaxa(resultado.saida) || {})
     };
+    const operacaoCtx = String(
+      contexto?.operacao
+      || contexto?.checks?.crt?.operation
+      || resultado?.operacao
+      || OPERACOES.CRT
+    ).toUpperCase();
+    const qrPix = extrairQrPixDaAcao(resultado.acao || null);
     const acao = resultado.acao
       ? {
         tipo: resultado.acao.tipo || null,
         mensagem: resultado.acao.mensagem || '',
         opcoes: resultado.acao.opcoes || null,
         tipoDado: resultado.acao.tipoDado || null,
-        mascara: resultado.acao.mascara || null
+        mascara: resultado.acao.mascara || null,
+        chave: resultado.acao.chave || null,
+        timeout: resultado.acao.timeout || null,
+        pix_copia_cola: qrPix.pixCopiaCola,
+        pix_qr_png_base64: qrPix.pixQrPngBase64,
+        exibir_qr_tela: qrPix.exibirQrTela === true
       }
       : null;
 
@@ -728,12 +807,20 @@ class DestaxaRealAdapter extends BaseAdapter {
         ? String(parametros.transacao_administradora).trim()
         : null);
 
+    // PIX: docs/06 — transacao_autorizacao = txid do PSP recebedor.
+    const autorizacaoOuTxid = evidencias.autorizacao
+      || parametros.transacao_autorizacao
+      || null;
+    const pixCopiaCola = qrPix.pixCopiaCola
+      || contexto?.pixCopiaCola
+      || null;
+
     return {
       ...tefContrato.criarRespostaAutorizacao({
         sucesso: resultado.sucesso === true,
         status,
         nsu: evidencias.nsu || parametros.transacao_nsu || null,
-        autorizacao: evidencias.autorizacao || parametros.transacao_autorizacao || null,
+        autorizacao: autorizacaoOuTxid,
         cnpj_credenciadora: cnpjCredenciadora,
         adquirente,
         bandeira,
@@ -751,12 +838,16 @@ class DestaxaRealAdapter extends BaseAdapter {
           || resultado.descricao
           || '',
         payloadRetorno: {
-          operacao: OPERACOES.CRT,
+          operacao: operacaoCtx,
           codigoDestaxa: resultado.codigoDestaxa || null,
           estado: resultado.estado || null,
           acao,
           parametros,
           cnpj_credenciadora: cnpjCredenciadora,
+          pix_copia_cola: pixCopiaCola,
+          pix_qr_png_base64: qrPix.pixQrPngBase64,
+          exibir_qr_tela: qrPix.exibirQrTela === true || Boolean(pixCopiaCola),
+          txid: operacaoCtx === OPERACOES.PIX ? autorizacaoOuTxid : null,
           evidenciasDestaxa00: {
             transacao_nsu: evidencias.transacao_nsu,
             transacao_autorizacao: evidencias.transacao_autorizacao,
@@ -772,6 +863,10 @@ class DestaxaRealAdapter extends BaseAdapter {
         retryAllowed: false,
         retryReason: resultado.retryReason || null
       }),
+      pix_copia_cola: pixCopiaCola,
+      pix_qr_png_base64: qrPix.pixQrPngBase64,
+      exibir_qr_tela: qrPix.exibirQrTela === true || Boolean(pixCopiaCola),
+      txid: operacaoCtx === OPERACOES.PIX ? autorizacaoOuTxid : null,
       transactionAttempted: true,
       requerContinuacao: resultado.requerContinuacao === true,
       requerFinalizacao: classificacao === CLASSIFICACAO_CODIGO.SUCCESS,

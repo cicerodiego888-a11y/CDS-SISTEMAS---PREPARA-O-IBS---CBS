@@ -770,6 +770,147 @@ async function liberarFormaPagamentoTef(req, res) {
 }
 
 /**
+ * Cancela venda em aguardando_pagamento sem alterar TEF existente.
+ * Usado por HTTP cancelar-aguardando-tef e por TEF-57 (sem TX financeira).
+ *
+ * @param {object} opcoes
+ * @param {number} opcoes.vendaId
+ * @param {boolean} [opcoes.exigirSemTefNemPagamento=false] — TEF-57: bloqueia se houver TEF/pagamento
+ * @param {string} [opcoes.motivo]
+ * @param {string} [opcoes.operador]
+ */
+async function cancelarVendaAguardandoTefInterno(opcoes = {}) {
+  const vendaId = Number(opcoes.vendaId);
+  if (!Number.isInteger(vendaId) || vendaId <= 0) {
+    const err = new Error('venda_id inválido.');
+    err.code = 'VENDA_ID_INVALIDO';
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const venda = await getAsync(
+    `SELECT id, status, status_pagamento, status_venda, cancelada, tef_transacao_id, total, forma_pagamento
+     FROM vendas WHERE id = ?`,
+    [vendaId]
+  );
+  if (!venda) {
+    const err = new Error('Venda não encontrada.');
+    err.code = 'VENDA_INEXISTENTE';
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const jaCancelada = Number(venda.cancelada) === 1
+    || String(venda.status || '').toLowerCase() === 'cancelada'
+    || String(venda.status_pagamento || '').toLowerCase() === 'cancelada';
+  if (jaCancelada) {
+    return {
+      ok: true,
+      idempotente: true,
+      alterado: false,
+      venda_id: vendaId,
+      status: 'cancelada',
+      status_pagamento: 'cancelada',
+      message: 'Venda já estava cancelada.'
+    };
+  }
+
+  if (String(venda.status) !== STATUS_AGUARDANDO
+    && String(venda.status_pagamento) !== STATUS_AGUARDANDO) {
+    const err = new Error('Somente venda aguardando TEF pode ser cancelada por este fluxo.');
+    err.code = 'VENDA_NAO_AGUARDA_TEF';
+    err.statusCode = 409;
+    err.detalhes = { status: venda.status, status_pagamento: venda.status_pagamento };
+    throw err;
+  }
+
+  if (opcoes.exigirSemTefNemPagamento === true) {
+    if (venda.tef_transacao_id != null && Number(venda.tef_transacao_id) > 0) {
+      const err = new Error('Venda possui tef_transacao_id — cancelamento TEF-57 bloqueado.');
+      err.code = 'TEF57_VENDA_COM_TEF';
+      err.statusCode = 409;
+      throw err;
+    }
+    const tefs = await getAsync(
+      `SELECT COUNT(*) AS c FROM tef_transacoes WHERE venda_id = ?`,
+      [vendaId]
+    );
+    if (Number(tefs && tefs.c) > 0) {
+      const err = new Error('Existem transações TEF para a venda — cancelamento TEF-57 bloqueado.');
+      err.code = 'TEF57_VENDA_COM_TEF';
+      err.statusCode = 409;
+      throw err;
+    }
+    let qtdPag = 0;
+    try {
+      const pag = await getAsync(
+        `SELECT COUNT(*) AS c FROM venda_pagamentos WHERE venda_id = ?`,
+        [vendaId]
+      );
+      qtdPag = Number(pag && pag.c) || 0;
+    } catch (_) {
+      qtdPag = 0;
+    }
+    if (qtdPag > 0) {
+      const err = new Error('Venda possui pagamento registrado — cancelamento TEF-57 bloqueado.');
+      err.code = 'TEF57_VENDA_COM_PAGAMENTO';
+      err.statusCode = 409;
+      throw err;
+    }
+  }
+
+  const upd = opcoes.exigirSemTefNemPagamento === true
+    ? await runAsync(
+      `UPDATE vendas
+       SET status = 'cancelada',
+           status_pagamento = 'cancelada',
+           cancelada = 1,
+           data_cancelamento = CURRENT_TIMESTAMP
+       WHERE id = ?
+         AND cancelada = 0
+         AND (status = ? OR status_pagamento = ?)
+         AND (tef_transacao_id IS NULL OR tef_transacao_id = 0)`,
+      [vendaId, STATUS_AGUARDANDO, STATUS_AGUARDANDO]
+    )
+    : await runAsync(
+      `UPDATE vendas
+       SET status = 'cancelada',
+           status_pagamento = 'cancelada',
+           cancelada = 1,
+           data_cancelamento = CURRENT_TIMESTAMP
+       WHERE id = ?
+         AND cancelada = 0
+         AND (status = ? OR status_pagamento = ?)`,
+      [vendaId, STATUS_AGUARDANDO, STATUS_AGUARDANDO]
+    );
+
+  if (!upd || Number(upd.changes) !== 1) {
+    const err = new Error('Cancelamento não afetou exatamente 1 linha (concorrência ou precondição).');
+    err.code = opcoes.exigirSemTefNemPagamento === true
+      ? 'TEF57_CANCELAMENTO_CONFLITO'
+      : 'VENDA_CANCELAMENTO_CONFLITO';
+    err.statusCode = 409;
+    err.detalhes = { changes: upd ? upd.changes : null };
+    throw err;
+  }
+
+  return {
+    ok: true,
+    idempotente: false,
+    alterado: true,
+    venda_id: vendaId,
+    status: 'cancelada',
+    status_pagamento: 'cancelada',
+    cancelada: 1,
+    motivo: opcoes.motivo || null,
+    operador: opcoes.operador || null,
+    dll_chamada: false,
+    sefaz_acionada: false,
+    message: 'Venda pendente cancelada. Sem evento fiscal/SEFAZ. Evidências TEF preservadas se existirem.'
+  };
+}
+
+/**
  * Recusa financeira confirmada: cancela só a venda pendente. Não apaga TEF.
  */
 async function cancelarAguardandoPorRecusa(req, res) {
@@ -778,37 +919,24 @@ async function cancelarAguardandoPorRecusa(req, res) {
     return res.status(400).json({ sucesso: false, error: 'venda_id inválido.' });
   }
   try {
-    const venda = await getAsync(
-      `SELECT id, status, status_pagamento, tef_transacao_id FROM vendas WHERE id = ?`,
-      [vendaId]
-    );
-    if (!venda) {
-      return res.status(404).json({ sucesso: false, error: 'Venda não encontrada.' });
-    }
-    if (String(venda.status) !== STATUS_AGUARDANDO
-      && String(venda.status_pagamento) !== STATUS_AGUARDANDO) {
-      return res.status(409).json({
-        sucesso: false,
-        codigo: 'VENDA_NAO_AGUARDA_TEF',
-        error: 'Somente venda aguardando TEF pode ser cancelada por recusa.',
-        status: venda.status
-      });
-    }
-    await runAsync(
-      `UPDATE vendas
-       SET status = 'cancelada',
-           status_pagamento = 'cancelada'
-       WHERE id = ? AND (status = ? OR status_pagamento = ?)`,
-      [vendaId, STATUS_AGUARDANDO, STATUS_AGUARDANDO]
-    );
+    const out = await cancelarVendaAguardandoTefInterno({
+      vendaId,
+      exigirSemTefNemPagamento: false,
+      motivo: req.body?.motivo || 'cancelar-aguardando-tef',
+      operador: req.user?.username || req.user?.nome || null
+    });
     return res.status(200).json({
       sucesso: true,
-      venda_id: vendaId,
-      status: 'cancelada',
-      message: 'Venda pendente cancelada após recusa TEF. Evidências financeiras preservadas.'
+      ...out
     });
   } catch (error) {
-    return res.status(500).json({ sucesso: false, error: error.message });
+    const status = error.statusCode || 500;
+    return res.status(status).json({
+      sucesso: false,
+      codigo: error.code || null,
+      error: error.message,
+      detalhes: error.detalhes || null
+    });
   }
 }
 
@@ -822,6 +950,7 @@ module.exports = {
   persistirAguardandoTef,
   confirmarPagamentoTef,
   cancelarAguardandoPorRecusa,
+  cancelarVendaAguardandoTefInterno,
   liberarFormaPagamentoTef,
   montarRespostaPendente
 };

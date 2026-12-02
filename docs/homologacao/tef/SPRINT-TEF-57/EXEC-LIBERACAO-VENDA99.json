@@ -1,0 +1,229 @@
+{
+  "geradoEm": "2026-12-02T13:02:15.655Z",
+  "sprint": "TEF-57",
+  "gate": "0",
+  "resultado": {
+    "sprint": "TEF-57",
+    "dll_chamada": false,
+    "dll_chamada_financeira": false,
+    "crt_chamada": false,
+    "est_executado": false,
+    "sefaz_acionada": false,
+    "transactionAttempted": false,
+    "novoPermitEmitido": false,
+    "gateGlobalLigado": false,
+    "ok": true,
+    "codigo": null,
+    "mensagem": "TEF-57 concluído: venda 99 cancelada; permit crédito revogado (não reutilizável); vínculo encerrado; sessão permanece ativa; novo permit NÃO emitido — reative/reemita antes do próximo crédito.",
+    "venda": {
+      "ok": true,
+      "idempotente": false,
+      "alterado": true,
+      "venda_id": 99,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1,
+      "motivo": "TEF-57: abandonar venda 99 sem TX; revogar permit ISSUED; liberar slot crédito",
+      "operador": "Operador Homologação CDS — TEF-57",
+      "dll_chamada": false,
+      "sefaz_acionada": false,
+      "message": "Venda pendente cancelada. Sem evento fiscal/SEFAZ. Evidências TEF preservadas se existirem."
+    },
+    "ledger": {
+      "ok": true,
+      "sprint": "TEF-57",
+      "slotId": "TEF27-CREDITO",
+      "vendaId": 99,
+      "estadoAnterior": "PRONTO_PAGAMENTO",
+      "estado": "AGUARDANDO_VINCULO",
+      "permitAnterior": {
+        "permitId": "permit_f5bb9a3e8d0f10382968e608",
+        "status": "ISSUED",
+        "consumidoEm": null,
+        "resultado": null
+      },
+      "permitsRevogados": [
+        {
+          "fase": "PAGAMENTO",
+          "permitId": "permit_f5bb9a3e8d0f10382968e608"
+        },
+        {
+          "fase": "EST",
+          "permitId": "permit_aa7213a8b6f0f27f9b11721e"
+        }
+      ],
+      "permitNovo": null,
+      "novoPermitEmitido": false,
+      "exigeReativacaoOuReemissaoPermit": true,
+      "sessaoPermaneceAtiva": true,
+      "debitoPreservado": {
+        "estado": "PAGAMENTO_EM_CURSO",
+        "vendaId": 96,
+        "permitPag": "permit_18e947e0f197097d9332a8ce",
+        "permitStatus": "CONSUMED"
+      },
+      "pixPreservado": {
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "permitPag": "permit_1dd932f3cb40d13404476ebd",
+        "permitStatus": "ISSUED"
+      },
+      "slot": {
+        "slotId": "TEF27-CREDITO",
+        "modalidade": "cartao_credito",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "proibeChamarEstDestaxa": true,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_f5bb9a3e8d0f10382968e608",
+            "slotId": "TEF27-CREDITO",
+            "fase": "PAGAMENTO",
+            "modalidade": "cartao_credito",
+            "operacao": "CRT",
+            "valorCentavos": 100,
+            "status": "BLOQUEADO",
+            "emitidoEm": "2026-12-02T12:42:13.401Z",
+            "consumidoEm": null,
+            "resultado": "REVOGADO_SEM_TX",
+            "bloqueadoMotivo": "TEF57_VENDA_CANCELADA_SEM_TX",
+            "resultadoEm": "2026-12-02T13:02:15.637Z",
+            "resultadoMensagem": "TEF-57: abandonar venda 99 sem TX; revogar permit ISSUED; liberar slot crédito"
+          },
+          "EST": {
+            "permitId": "permit_aa7213a8b6f0f27f9b11721e",
+            "slotId": "TEF27-CREDITO",
+            "fase": "EST",
+            "modalidade": "cartao_credito",
+            "operacao": "EST",
+            "valorCentavos": 100,
+            "status": "BLOQUEADO",
+            "emitidoEm": "2026-12-02T12:42:13.401Z",
+            "consumidoEm": null,
+            "resultado": "REVOGADO_SEM_TX",
+            "bloqueadoMotivo": "TEF57_VENDA_CANCELADA_SEM_TX",
+            "resultadoEm": "2026-12-02T13:02:15.637Z",
+            "resultadoMensagem": "TEF-57: abandonar venda 99 sem TX; revogar permit ISSUED; liberar slot crédito"
+          }
+        },
+        "encerramentoAnteriorTef54": {
+          "vendaId": 97,
+          "tefTransacaoId": 17,
+          "permitConsumido": "permit_da0a25d269db72351e9b8f98",
+          "resultado": "NAO_REALIZADA",
+          "encerradoEm": "2026-12-02T12:42:13.396Z"
+        },
+        "vinculoEncerradoTef57": {
+          "vendaId": 99,
+          "permitRevogado": "permit_f5bb9a3e8d0f10382968e608",
+          "encerradoEm": "2026-12-02T13:02:15.638Z",
+          "reutilizavel": false,
+          "novoPermitEmitido": false
+        }
+      },
+      "dll_chamada": false,
+      "dll_chamada_financeira": false,
+      "crt_chamada": false,
+      "est_executado": false,
+      "sefaz_acionada": false,
+      "transactionAttempted": false
+    },
+    "idsProibidos": {
+      "tefTransacaoIds": [
+        14,
+        15,
+        17
+      ],
+      "vendaIds": [
+        86,
+        87,
+        97,
+        99
+      ]
+    },
+    "exigeReativacaoOuReemissaoPermit": true,
+    "sessaoPermaneceAtiva": true
+  },
+  "pos": {
+    "venda99": {
+      "id": 99,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1,
+      "tef_transacao_id": null,
+      "data_cancelamento": "2026-12-02 13:02:15"
+    },
+    "tefs99": [],
+    "sessao": {
+      "id": "sessao_aeadb3fe73162ea8c46609dd",
+      "status": "ATIVA"
+    },
+    "credito": {
+      "slotId": "TEF27-CREDITO",
+      "modalidade": "cartao_credito",
+      "valorCentavos": 100,
+      "produtoReferencia": "lixa d’água nº 120",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "proibeChamarEstDestaxa": true,
+      "fases": {
+        "PAGAMENTO": {
+          "permitId": "permit_f5bb9a3e8d0f10382968e608",
+          "slotId": "TEF27-CREDITO",
+          "fase": "PAGAMENTO",
+          "modalidade": "cartao_credito",
+          "operacao": "CRT",
+          "valorCentavos": 100,
+          "status": "BLOQUEADO",
+          "emitidoEm": "2026-12-02T12:42:13.401Z",
+          "consumidoEm": null,
+          "resultado": "REVOGADO_SEM_TX",
+          "bloqueadoMotivo": "TEF57_VENDA_CANCELADA_SEM_TX",
+          "resultadoEm": "2026-12-02T13:02:15.637Z",
+          "resultadoMensagem": "TEF-57: abandonar venda 99 sem TX; revogar permit ISSUED; liberar slot crédito"
+        },
+        "EST": {
+          "permitId": "permit_aa7213a8b6f0f27f9b11721e",
+          "slotId": "TEF27-CREDITO",
+          "fase": "EST",
+          "modalidade": "cartao_credito",
+          "operacao": "EST",
+          "valorCentavos": 100,
+          "status": "BLOQUEADO",
+          "emitidoEm": "2026-12-02T12:42:13.401Z",
+          "consumidoEm": null,
+          "resultado": "REVOGADO_SEM_TX",
+          "bloqueadoMotivo": "TEF57_VENDA_CANCELADA_SEM_TX",
+          "resultadoEm": "2026-12-02T13:02:15.637Z",
+          "resultadoMensagem": "TEF-57: abandonar venda 99 sem TX; revogar permit ISSUED; liberar slot crédito"
+        }
+      },
+      "encerramentoAnteriorTef54": {
+        "vendaId": 97,
+        "tefTransacaoId": 17,
+        "permitConsumido": "permit_da0a25d269db72351e9b8f98",
+        "resultado": "NAO_REALIZADA",
+        "encerradoEm": "2026-12-02T12:42:13.396Z"
+      },
+      "vinculoEncerradoTef57": {
+        "vendaId": 99,
+        "permitRevogado": "permit_f5bb9a3e8d0f10382968e608",
+        "encerradoEm": "2026-12-02T13:02:15.638Z",
+        "reutilizavel": false,
+        "novoPermitEmitido": false
+      }
+    },
+    "debito": {
+      "estado": "PAGAMENTO_EM_CURSO",
+      "vendaId": 96
+    },
+    "pix": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null
+    }
+  }
+}

@@ -109,8 +109,26 @@ function inspecionarGateFinanceiro(ambiente = process.env) {
   };
 }
 
-/** Única operação real permitida até nova sprint. */
+/**
+ * Allowlist do gate financeiro global (DESTAXA_REAL_TRANSACTION_ENABLED=1).
+ * PIX Destaxa NÃO entra aqui — usa permit TEF-28 tipado PIX (ISSUED).
+ */
 const OPERACOES_REAIS_PERMITIDAS = Object.freeze(['CRT']);
+
+/**
+ * Operações reais suportadas pelo adapter com controle explícito.
+ * PIX: somente via permit TEF-28 tipado (nunca reutiliza permit CRT).
+ */
+const OPERACOES_REAIS_SUPORTADAS = Object.freeze(['CRT', 'PIX']);
+
+/**
+ * Tipos de coleta do RTF §3 (Digital Pagar - PIX) além do Anexo I básico.
+ * A automação extrai a string/imagem do QrCode em `mensagem` e exibe em tela.
+ */
+const TIPOS_DADO_COLETA_PIX_QR = Object.freeze({
+  TXT: 'TXT',
+  PNG: 'PNG'
+});
 
 /** Homologação real: valor único R$1,00. */
 const VALOR_HOMOLOGACAO_CENTAVOS = 100;
@@ -339,6 +357,8 @@ module.exports = {
   transacaoRealHabilitada,
   inspecionarGateFinanceiro,
   OPERACOES_REAIS_PERMITIDAS,
+  OPERACOES_REAIS_SUPORTADAS,
+  TIPOS_DADO_COLETA_PIX_QR,
   VALOR_HOMOLOGACAO_CENTAVOS,
   AMBIENTE_TRANSACAO_REAL,
   FORMATO_VALOR_DESTAXA,

@@ -173,12 +173,45 @@ async function buscarTransacao(transacaoId, conexao = db) {
 }
 
 function identidadeTransacao(tx) {
-  const persistencia = tx?.payload_retorno?.persistencia || {};
+  const payload = tx?.payload_retorno && typeof tx.payload_retorno === 'object'
+    ? tx.payload_retorno
+    : {};
+  const persistencia = payload.persistencia && typeof payload.persistencia === 'object'
+    ? payload.persistencia
+    : {};
+  const cont = payload.continuidade && typeof payload.continuidade === 'object'
+    ? payload.continuidade
+    : {};
+  const identidadeContinuidade = (cont.identidade && typeof cont.identidade === 'object'
+    ? cont.identidade
+    : null)
+    || (cont.solicitacao99?.identidade && typeof cont.solicitacao99.identidade === 'object'
+      ? cont.solicitacao99.identidade
+      : null)
+    || {};
+  // Preferir operation_id canônico (op_…) — codigo_transacao pode ter sido
+  // reescrito com o id numérico da linha após paraPersistencia (TEF-52).
+  const operationIdPersistido = persistencia.operation_id || identidadeContinuidade.operation_id || null;
+  const codigoTx = tx?.codigo_transacao != null ? String(tx.codigo_transacao) : '';
+  const codigoPareceOperationId = codigoTx.startsWith('op_') || codigoTx.startsWith('mrt');
   return {
     transactionId: String(tx?.id ?? ''),
-    operation_id: String(persistencia.operation_id || tx?.codigo_transacao || ''),
-    idempotency_key: String(tx?.idempotency_key || persistencia.idempotency_key || ''),
-    fingerprint: String(persistencia.fingerprint || '')
+    operation_id: String(
+      operationIdPersistido
+      || (codigoPareceOperationId ? codigoTx : '')
+      || ''
+    ),
+    idempotency_key: String(
+      tx?.idempotency_key
+      || persistencia.idempotency_key
+      || identidadeContinuidade.idempotency_key
+      || ''
+    ),
+    fingerprint: String(
+      persistencia.fingerprint
+      || identidadeContinuidade.fingerprint
+      || ''
+    )
   };
 }
 
@@ -366,6 +399,8 @@ async function registrarSolicitacao99(transacaoId, {
     mensagem: acaoN.mensagem || null,
     identidade
   };
+  // TEF-52 — âncora estável da identidade financeira em todas as continuações 99
+  cont.identidade = { ...identidade };
   // TX_START já ocorreu antes do 99 no fluxo real; em teste marcamos 1 se ainda 0
   if (!cont.txStartCount) cont.txStartCount = 1;
   const relida = await gravarContinuidade(transacaoId, 'pendente', cont);

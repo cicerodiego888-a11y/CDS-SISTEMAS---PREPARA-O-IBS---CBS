@@ -126,6 +126,14 @@ function mesclarPayloadPreservandoIdentidade(payloadNovo, payloadAnterior = null
     || null;
   const roteamento = novo.roteamento != null ? novo.roteamento : (anterior.roteamento || null);
   const execucao = novo.execucao != null ? novo.execucao : (anterior.execucao || null);
+  // TEF-52 — bloco MRT-27 (operation_id/fingerprint/idempotency) não pode sumir em rewrite.
+  const persistencia = (novo.persistencia && typeof novo.persistencia === 'object')
+    || (anterior.persistencia && typeof anterior.persistencia === 'object')
+    ? {
+      ...(anterior.persistencia && typeof anterior.persistencia === 'object' ? anterior.persistencia : {}),
+      ...(novo.persistencia && typeof novo.persistencia === 'object' ? novo.persistencia : {})
+    }
+    : null;
 
   const mesclado = {
     ...anterior,
@@ -138,6 +146,9 @@ function mesclarPayloadPreservandoIdentidade(payloadNovo, payloadAnterior = null
   }
   if (roteamento) mesclado.roteamento = roteamento;
   if (execucao) mesclado.execucao = execucao;
+  if (persistencia && Object.keys(persistencia).length > 0) {
+    mesclado.persistencia = persistencia;
+  }
 
   return mesclado;
 }

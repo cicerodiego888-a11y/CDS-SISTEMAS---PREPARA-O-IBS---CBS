@@ -1953,6 +1953,35 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
         if (Idem && typeof Idem.marcarEnviado === 'function') {
             Idem.marcarEnviado(idempotencyKey);
         }
+
+        // Liberação restrita TEF-28 (PIX/débito/crédito): confirmação + vínculo de venda.
+        // Gate global permanece OFF; sem /pix/* automático.
+        let flagsTef28 = {};
+        const Hom28 = window.PdvTef28Homologacao;
+        if (Hom28 && typeof Hom28.prepararPagamentoHomologacaoTef28 === 'function'
+            && Hom28.slotIdParaTipo(tipoTef)) {
+            const prep28 = await Hom28.prepararPagamentoHomologacaoTef28({
+                tipo: tipoTef,
+                valor: valorTef,
+                vendaId
+            });
+            if (!prep28.ok) {
+                notificarAutorizacaoTefNaoIniciada(ModalTef, { codigo: prep28.codigo });
+                showNotification(prep28.mensagem || 'Homologação TEF-28 não liberada.', 'warning');
+                return respostaTefBloqueioPreAuth({
+                    codigo: prep28.codigo || 'TEF28_BLOQUEADO',
+                    error: prep28.mensagem
+                }, idempotencyKey);
+            }
+            if (prep28.usarTef28) {
+                flagsTef28 = {
+                    confirmacao_manual_operador: true,
+                    slot_id: prep28.slot_id,
+                    tef28_slot_id: prep28.slot_id
+                };
+            }
+        }
+
         envioIniciado = true;
 
         let response;
@@ -1968,7 +1997,8 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
                     valor: valorTef,
                     parcelas: parcelasTef,
                     venda_id: vendaId,
-                    idempotency_key: idempotencyKey
+                    idempotency_key: idempotencyKey,
+                    ...flagsTef28
                 })
             });
         } catch (networkError) {
@@ -3160,22 +3190,57 @@ function iniciarFluxoPosVendaComNaoFiscal(vendaId, opcoes = {}) {
 }
 
 
+async function renderizarQrPixTefNoElemento(el, { copiaCola, pngBase64 } = {}) {
+    if (!el) return;
+    if (pngBase64) {
+        const src = String(pngBase64).startsWith('data:')
+            ? pngBase64
+            : `data:image/png;base64,${pngBase64}`;
+        el.innerHTML = `<img src="${src}" alt="QR PIX TEF" style="width:280px;height:280px;max-width:100%;">`;
+        return;
+    }
+    const texto = String(copiaCola || '').trim();
+    if (!texto) {
+        el.innerHTML = `
+            <div class="text-center text-muted py-4">
+                <div style="font-size:2.5rem;line-height:1;">&#9641;</div>
+                <small class="d-block mt-2">Aguardando QR Code PIX TEF da Destaxa</small>
+            </div>`;
+        return;
+    }
+    try {
+        const req = (typeof window !== 'undefined' && typeof window.require === 'function')
+            ? window.require
+            : (typeof require === 'function' ? require : null);
+        const QRCode = req ? req('qrcode') : null;
+        if (QRCode && typeof QRCode.toDataURL === 'function') {
+            const url = await QRCode.toDataURL(texto, { width: 280, margin: 1, errorCorrectionLevel: 'M' });
+            el.innerHTML = `<img src="${url}" alt="QR PIX TEF" style="width:280px;height:280px;max-width:100%;">`;
+            return;
+        }
+    } catch (err) {
+        console.warn('QR PIX TEF: falha ao renderizar com qrcode', err);
+    }
+    el.innerHTML = `<div class="small text-break p-2 border rounded bg-light">${texto}</div>`;
+}
+
 async function mostrarModalPixTefPDV(data, valor) {
     const copiaCola = data.pix_copia_cola
         || data.payloadRetorno?.pix_copia_cola
         || data.payload_retorno?.pix_copia_cola
+        || data.acao?.pix_copia_cola
+        || '';
+    const pngBase64 = data.pix_qr_png_base64
+        || data.payloadRetorno?.pix_qr_png_base64
+        || data.payload_retorno?.pix_qr_png_base64
+        || data.acao?.pix_qr_png_base64
+        || '';
+    const txid = data.txid
+        || data.autorizacao
+        || data.payloadRetorno?.txid
         || '';
 
     return new Promise((resolve) => {
-        const qrPlaceholder = `
-            <div class="border rounded p-3 mb-2" style="min-height:180px;display:flex;align-items:center;justify-content:center;background:#f8fafc;">
-                <div class="text-center">
-                    <div style="font-size:3rem;line-height:1;">&#9641;</div>
-                    <small class="text-muted d-block mt-2">QR Code PIX TEF (tela do PC)</small>
-                    <small class="text-muted">Na homologação: QR gerado pelo CliSiTef/PayGo</small>
-                </div>
-            </div>`;
-
         $('#modal-container').html(`
             <div class="modal fade" id="modalPixTefPDV" tabindex="-1" data-bs-backdrop="static">
                 <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
@@ -3183,16 +3248,17 @@ async function mostrarModalPixTefPDV(data, valor) {
                         <div class="modal-header text-white py-2 px-3" style="background:#0f766e;">
                             <div>
                                 <h6 class="modal-title mb-0 fw-bold">PIX TEF</h6>
-                                <small class="opacity-75" style="font-size:0.75rem;">Pagamento aprovado via middleware</small>
+                                <small class="opacity-75" style="font-size:0.75rem;">Destaxa / V$Pague — QR na tela do PDV</small>
                             </div>
                         </div>
                         <div class="modal-body p-3 text-center">
                             <div class="mb-2" style="color:#0f766e;font-weight:700;font-size:1.4rem;">
                                 R$ ${Number(valor).toFixed(2).replace('.', ',')}
                             </div>
-                            ${qrPlaceholder}
+                            <div id="pixTefQrCanvasPDV" class="border rounded p-2 mb-2 d-flex align-items-center justify-content-center" style="min-height:180px;background:#f8fafc;"></div>
+                            ${txid ? `<div class="small text-muted mb-2">txid: <code>${txid}</code></div>` : ''}
                             <label class="form-label small text-start w-100 mb-1">Pix Copia e Cola</label>
-                            <textarea id="pixTefCopiaColaPDV" class="form-control form-control-sm" rows="3" readonly style="font-size:0.7rem;">${copiaCola || 'Aguardando retorno do middleware na homologação.'}</textarea>
+                            <textarea id="pixTefCopiaColaPDV" class="form-control form-control-sm" rows="3" readonly style="font-size:0.7rem;">${copiaCola || ''}</textarea>
                             <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="btnCopiarPixTefPDV">Copiar código PIX</button>
                         </div>
                         <div class="modal-footer py-2">
@@ -3205,6 +3271,10 @@ async function mostrarModalPixTefPDV(data, valor) {
 
         const modalEl = document.getElementById('modalPixTefPDV');
         const modal = new bootstrap.Modal(modalEl);
+        renderizarQrPixTefNoElemento(document.getElementById('pixTefQrCanvasPDV'), {
+            copiaCola,
+            pngBase64
+        });
 
         $('#btnCopiarPixTefPDV').on('click', function() {
             const texto = $('#pixTefCopiaColaPDV').val();
@@ -7242,6 +7312,7 @@ function mostrarModalDecisaoFiscal() {
 
 window.prosseguirFinalizacaoConformeModoFiscal = prosseguirFinalizacaoConformeModoFiscal;
 window.mostrarModalDecisaoFiscal = mostrarModalDecisaoFiscal;
+window.renderizarQrPixTefNoElemento = renderizarQrPixTefNoElemento;
 
 function limparCpfCnpj(valor) {
     return String(valor || '').replace(/\D/g, '');
@@ -7530,12 +7601,6 @@ function abrirPagamentoMisto() {
 
         if (tipoMisto === 'dinheiro_pix' && valorPix > 0) {
             setTimeout(async () => {
-                const tefOn = await obterTefHabilitadoConfig();
-                if (tefOn) {
-                    mostrarModalDecisaoFiscal();
-                    return;
-                }
-
                 const ativo = await pixAutomaticoHabilitado();
                 if (ativo) {
                     iniciarPixAutomaticoPDV(valorPix, {
@@ -7544,9 +7609,10 @@ function abrirPagamentoMisto() {
                             setTimeout(() => mostrarModalDecisaoFiscal(), 300);
                         }
                     });
-                } else {
-                    mostrarModalDecisaoFiscal();
+                    return;
                 }
+                // Sem Pix automático configurado: segue decisão fiscal sem forçar Destaxa PIX.
+                mostrarModalDecisaoFiscal();
             }, 300);
             return;
         }
@@ -9197,18 +9263,19 @@ function selecionarPagamentoPDV(forma) {
         mostrarModalTroco();
     } else if (forma === 'pix') {
         setTimeout(async () => {
-            const tefOn = await obterTefHabilitadoConfig();
-            if (tefOn) {
-                mostrarModalDecisaoFiscal();
-                return;
-            }
-
+            // 1) Pix automático (/pix/* Mercado Pago/Stone) quando configurado.
+            // 2) Senão, com TEF Destaxa: PIX TEF (operação DLL PIX + permit TEF-28) — nunca /pix/*.
+            // 3) Senão, decisão fiscal manual.
             const ativo = await pixAutomaticoHabilitado();
             if (ativo) {
                 iniciarPixAutomaticoPDV();
-            } else {
-                mostrarModalDecisaoFiscal();
+                return;
             }
+            const tefOn = await obterTefHabilitadoConfig();
+            if (tefOn) {
+                formaPagamentoSelecionadaPDV = 'pix_tef';
+            }
+            mostrarModalDecisaoFiscal();
         }, 300);
     } else if (forma === 'prazo') {
         mostrarModalClientePrazo();

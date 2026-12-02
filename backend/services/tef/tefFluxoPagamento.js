@@ -13,14 +13,17 @@ function normalizarFormaPagamentoTEF(forma) {
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-/** Formas TEF no fluxo NFC-e / PDV (regra atual — inclui PIX genérico). */
+/**
+ * Formas TEF no fluxo NFC-e / PDV.
+ * PIX genérico (`pix`) = Pix automático / chave — NÃO Destaxa/CRT.
+ * PIX integrado terminal = `pix_tef` (só com permit TEF-28 / homologação).
+ */
 const FORMAS_TEF = new Set([
   'cartao',
   'cartao_credito',
   'cartao_debito',
   'credito',
   'debito',
-  'pix',
   'pix_tef',
   'tef'
 ]);

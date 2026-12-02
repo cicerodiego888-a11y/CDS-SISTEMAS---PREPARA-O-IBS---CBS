@@ -346,6 +346,36 @@ function resolverRespostaContinuidade(acao, filaRespostas) {
     });
     return { ok: true, resposta: { informacao: '' }, origem: 'pinpad_ack_vazio' };
   }
+  // PIX-TEF-01 — QR (RTF §3 tipo TXT/PNG): exige PDV exibir; ack = displayAck/entrada vazia.
+  try {
+    const { ehExibicaoQrPix } = require('./destaxaProtocolo');
+    if (tipo === TIPOS_ACAO.COLETA && ehExibicaoQrPix(acao)) {
+      if (Array.isArray(filaRespostas) && filaRespostas.length > 0) {
+        const proxima = filaRespostas.shift();
+        if (proxima && (proxima.displayAck === true || proxima.entradaVazia === true
+          || (proxima.informacao != null && String(proxima.informacao) === ''))) {
+          return { ok: true, resposta: { displayAck: true }, origem: 'pix_qr_ack' };
+        }
+        if (proxima != null) {
+          return {
+            ok: true,
+            resposta: typeof proxima === 'object' ? proxima : { informacao: String(proxima) },
+            origem: 'fila'
+          };
+        }
+      }
+      registrarEventoContinuidade('pix_qr_aguardando_pdv', {
+        estado: ESTADOS_CONTINUIDADE.AGUARDANDO_RESPOSTA_OPERADOR,
+        tipoAcao: tipo,
+        codigo: CICLO_ERROS.CONTINUIDADE_SEM_RESPOSTA
+      });
+      return {
+        ok: false,
+        codigo: CICLO_ERROS.CONTINUIDADE_SEM_RESPOSTA,
+        mensagem: 'Ação COLETA PIX QR exige exibição no PDV e ack (displayAck) — 99 não é aprovação'
+      };
+    }
+  } catch (_) { /* best-effort */ }
   if (tipo === TIPOS_ACAO.COLETA || tipo === TIPOS_ACAO.OPCAO) {
     if (!Array.isArray(filaRespostas) || filaRespostas.length === 0) {
       registrarEventoContinuidade('sem_resposta_fila', {

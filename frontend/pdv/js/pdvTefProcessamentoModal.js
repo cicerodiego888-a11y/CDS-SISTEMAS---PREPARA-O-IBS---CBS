@@ -52,6 +52,11 @@
             </div>
             <div class="mb-3"><strong>Terminal</strong><div class="tef-proc-terminal text-muted"></div></div>
             <div class="tef-proc-mensagem fw-semibold mb-3" role="status" aria-live="polite"></div>
+            <div class="tef-proc-qr d-none mb-3 text-center">
+              <div class="tef-proc-qr-canvas border rounded p-2 d-inline-flex align-items-center justify-content-center bg-light" style="min-width:200px;min-height:200px;"></div>
+              <div class="small text-muted mt-2">Escaneie o QR PIX no aplicativo do banco</div>
+              <textarea class="form-control form-control-sm mt-2 tef-proc-qr-copia" rows="2" readonly style="font-size:0.65rem;"></textarea>
+            </div>
             <div class="progress mb-3 tef-proc-barra" style="height: 8px;">
               <div class="progress-bar progress-bar-striped progress-bar-animated w-100" role="progressbar"></div>
             </div>
@@ -304,6 +309,51 @@
     return snap;
   }
 
+  /**
+   * PIX-TEF-01 — QR oficial Destaxa (mensagem/tipo TXT|PNG) no modal enquanto a DLL aguarda.
+   * Não chama /pix/* (Mercado Pago/Stone).
+   */
+  async function exibirQrPix(dados = {}) {
+    const el = garantirModal();
+    const bloco = el.querySelector('.tef-proc-qr');
+    const canvas = el.querySelector('.tef-proc-qr-canvas');
+    const copia = el.querySelector('.tef-proc-qr-copia');
+    if (!bloco || !canvas) return;
+    bloco.classList.remove('d-none');
+    const copiaCola = dados.pix_copia_cola || '';
+    const pngBase64 = dados.pix_qr_png_base64 || '';
+    if (copia) copia.value = copiaCola || '';
+    if (typeof root.renderizarQrPixTefNoElemento === 'function') {
+      await root.renderizarQrPixTefNoElemento(canvas, { copiaCola, pngBase64 });
+    } else if (pngBase64) {
+      const src = String(pngBase64).startsWith('data:')
+        ? pngBase64
+        : `data:image/png;base64,${pngBase64}`;
+      canvas.innerHTML = `<img src="${src}" alt="QR PIX TEF" style="width:240px;height:240px;">`;
+    } else if (copiaCola) {
+      try {
+        const req = typeof root.require === 'function' ? root.require : null;
+        const QRCode = req ? req('qrcode') : null;
+        if (QRCode && typeof QRCode.toDataURL === 'function') {
+          const url = await QRCode.toDataURL(copiaCola, { width: 240, margin: 1 });
+          canvas.innerHTML = `<img src="${url}" alt="QR PIX TEF" style="width:240px;height:240px;">`;
+        } else {
+          canvas.innerHTML = `<div class="small text-break p-2">${copiaCola}</div>`;
+        }
+      } catch (_) {
+        canvas.innerHTML = `<div class="small text-break p-2">${copiaCola}</div>`;
+      }
+    }
+    if (dados.mensagem) {
+      el.querySelector('.tef-proc-mensagem').textContent = 'Aguardando pagamento PIX no aplicativo bancário…';
+    }
+    notificar({
+      tipo: 'PROCESSANDO',
+      fonte: 'local',
+      mensagem: 'QR PIX TEF exibido — aguardando confirmação Destaxa'
+    });
+  }
+
   function snapshotAtual() {
     return sessao ? Visual.snapshot(sessao) : null;
   }
@@ -338,6 +388,7 @@
   root.PdvTefProcessamentoModal = {
     iniciar,
     notificar,
+    exibirQrPix,
     snapshot: snapshotAtual,
     fechar,
     encerrar,

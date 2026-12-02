@@ -197,6 +197,80 @@ function buildCrtInput({
 }
 
 /**
+ * Entrada PIX (docs/06 + RTF §3 Digital Pagar).
+ * Campo documentado na entrada de exemplo: somente `transacao_valor`.
+ * `operacao=PIX` é parâmetro separado da DLL — não entra em `entrada`.
+ * Não inventa campos de cartão/pagamento para PIX.
+ */
+function buildPixInput({ valorCentavos } = {}) {
+  return buildTransactionInput({
+    transacao_valor: formatarValorDestaxa(valorCentavos)
+  });
+}
+
+/**
+ * Extrai QR/string PIX da saída 99 (RTF §3: tipo TXT/PNG; mensagem = payload).
+ * Campos oficiais usados: `mensagem`, `tipo` (via acao.tipoDado ou parametros.tipo).
+ * Não inventa nomes além dos documentados.
+ * @returns {{ pixCopiaCola: string|null, pixQrPngBase64: string|null, exibirQrTela: boolean, tipoQr: string|null }}
+ */
+function extrairQrPixDaAcao(acaoOuSaida = null) {
+  const vazio = {
+    pixCopiaCola: null,
+    pixQrPngBase64: null,
+    exibirQrTela: false,
+    tipoQr: null
+  };
+  if (acaoOuSaida == null) return vazio;
+
+  let acao = acaoOuSaida;
+  if (typeof acaoOuSaida === 'string') {
+    acao = parseAcaoSolicitada(acaoOuSaida);
+  }
+  if (!acao || typeof acao !== 'object') return vazio;
+
+  const tipoBruto = String(
+    acao.tipoDado
+    || acao.parametros?.tipo
+    || ''
+  ).trim().toUpperCase();
+  const mensagem = String(acao.mensagem || '').trim();
+  if (!mensagem) return vazio;
+
+  const { TIPOS_DADO_COLETA_PIX_QR } = require('./destaxaConstantes');
+  const ehTxt = tipoBruto === TIPOS_DADO_COLETA_PIX_QR.TXT
+    || tipoBruto.split('|').includes(TIPOS_DADO_COLETA_PIX_QR.TXT);
+  const ehPng = tipoBruto === TIPOS_DADO_COLETA_PIX_QR.PNG
+    || tipoBruto.split('|').includes(TIPOS_DADO_COLETA_PIX_QR.PNG);
+  const pareceEmvPix = /^00020\d/.test(mensagem);
+
+  if (ehPng) {
+    const b64 = mensagem.replace(/^data:image\/png;base64,/i, '');
+    return {
+      pixCopiaCola: null,
+      pixQrPngBase64: b64 || null,
+      exibirQrTela: Boolean(b64),
+      tipoQr: TIPOS_DADO_COLETA_PIX_QR.PNG
+    };
+  }
+  if (ehTxt || pareceEmvPix) {
+    return {
+      pixCopiaCola: mensagem,
+      pixQrPngBase64: null,
+      exibirQrTela: true,
+      tipoQr: ehTxt ? TIPOS_DADO_COLETA_PIX_QR.TXT : 'EMV'
+    };
+  }
+  return vazio;
+}
+
+/** True quando a ação 99 deve exibir QR PIX no PDV (ack vazio após exibir). */
+function ehExibicaoQrPix(acao = null) {
+  const qr = extrairQrPixDaAcao(acao);
+  return qr.exibirQrTela === true;
+}
+
+/**
  * Aborto Destaxa por timeout/rede do Client (ex.: resposta 078 / mensagem de tempo).
  * Não é aprovação, nem cancelamento explícito do operador/cliente humano.
  * Código DLL 09 sozinho NÃO basta — exige evidência em saida/parametros.
@@ -527,6 +601,7 @@ module.exports = {
   buildTransactionInput,
   buildContinuaInput,
   buildCrtInput,
+  buildPixInput,
   mapearTipoCartaoCrt,
   mapearFormaPagamentoCrt,
   TIPOS_CARTAO_CRT_DOCUMENTADOS,
@@ -537,6 +612,8 @@ module.exports = {
   classificarCodigoTransacao,
   parseAcaoSolicitada,
   estadoPorAcao,
+  extrairQrPixDaAcao,
+  ehExibicaoQrPix,
   extrairEvidenciasRetorno00,
   classificarRetornoA1,
   normalizarCnpjCredenciadoraDestaxa,

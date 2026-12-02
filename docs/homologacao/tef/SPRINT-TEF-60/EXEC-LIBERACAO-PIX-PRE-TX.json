@@ -1,0 +1,293 @@
+{
+  "geradoEm": "2026-12-02T14:00:14.847Z",
+  "sprint": "TEF-60",
+  "gate": "0",
+  "operacaoFinanceiraRealExecutada": false,
+  "txStart": false,
+  "dllFinanceira": false,
+  "finalize": false,
+  "estorno": false,
+  "vendaCancelada": false,
+  "resultado": {
+    "sprint": "TEF-60",
+    "dll_chamada": false,
+    "dll_chamada_financeira": false,
+    "crt_chamada": false,
+    "est_executado": false,
+    "sefaz_acionada": false,
+    "transactionAttempted": false,
+    "novoPermitEmitido": false,
+    "vendaCancelada": false,
+    "gateGlobalLigado": false,
+    "ok": true,
+    "codigo": null,
+    "mensagem": "TEF-60 concluído: permit PIX revogado (não reutilizável); slot AGUARDANDO_VINCULO; venda 105 permanece pendente (não cancelada); novo permit NÃO emitido; gate OFF.",
+    "ledger": {
+      "ok": true,
+      "sprint": "TEF-60",
+      "slotId": "TEF27-PIX",
+      "vendaId": 105,
+      "tefTransacaoId": 19,
+      "estadoAnterior": "PAGAMENTO_EM_CURSO",
+      "estado": "AGUARDANDO_VINCULO",
+      "permitAnterior": {
+        "permitId": "permit_03a2b39a817b67304e242a9a",
+        "status": "CONSUMED",
+        "consumidoEm": "2026-12-02T13:39:28.940Z",
+        "resultado": null
+      },
+      "permitNovo": null,
+      "novoPermitEmitido": false,
+      "vendaCancelada": false,
+      "exigeReativacaoOuReemissaoPermit": true,
+      "sessaoPermaneceAtiva": true,
+      "debitoPreservado": {
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "permitPag": "permit_f0a6450a1d225b37c8844b44",
+        "permitStatus": "ISSUED"
+      },
+      "creditoPreservado": {
+        "estado": "PAGAMENTO_EM_CURSO",
+        "vendaId": 102,
+        "permitPag": "permit_4f226fd1949479bb4d05c486",
+        "permitStatus": "CONSUMED"
+      },
+      "slot": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "proibeChamarEstDestaxa": true,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_03a2b39a817b67304e242a9a",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "modalidade": "pix",
+            "operacao": "PIX",
+            "valorCentavos": 100,
+            "status": "BLOQUEADO",
+            "emitidoEm": "2026-12-02T13:07:17.051Z",
+            "consumidoEm": "2026-12-02T13:39:28.940Z",
+            "resultado": "REVOGADO_PRE_TX",
+            "bloqueadoMotivo": "TEF60_FALHA_PRE_TX",
+            "resultadoEm": "2026-12-02T14:00:14.831Z",
+            "resultadoMensagem": "TEF-60: liberar PIX TEF-19/venda 105 após falha pré-TX (sem TX_START/NSU/TXID); venda permanece pendente"
+          },
+          "DEVOLUCAO_PIX": {
+            "permitId": "permit_b013e225a9fdea0f3bd2b1c6",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX",
+            "modalidade": "pix",
+            "operacao": "DEVOLUCAO_PIX",
+            "valorCentavos": 100,
+            "status": "BLOQUEADO",
+            "emitidoEm": "2026-12-02T13:07:17.051Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": "TEF60_PIX_PAGAMENTO_NAO_REALIZADO"
+          }
+        },
+        "vinculoEncerradoTef60": {
+          "vendaId": 105,
+          "tefTransacaoId": 19,
+          "permitRevogado": "permit_03a2b39a817b67304e242a9a",
+          "encerradoEm": "2026-12-02T14:00:14.831Z",
+          "reutilizavel": false,
+          "novoPermitEmitido": false,
+          "vendaCanceladaNestaSprint": false
+        }
+      },
+      "dll_chamada": false,
+      "dll_chamada_financeira": false,
+      "crt_chamada": false,
+      "est_executado": false,
+      "sefaz_acionada": false,
+      "transactionAttempted": false
+    },
+    "lease": {
+      "tentado": true,
+      "ignorado": false,
+      "ok": false,
+      "codigo": "LEASE_NAO_ENCONTRADO",
+      "mensagem": "Lease lease_48c74c10d67df74f não encontrado"
+    },
+    "venda105": {
+      "permanecePendente": true,
+      "canceladaNestaSprint": false,
+      "vendaId": 105
+    },
+    "idsProibidos": {
+      "tefTransacaoIds": [
+        14,
+        15,
+        17,
+        19
+      ],
+      "vendaIds": [
+        86,
+        87,
+        97,
+        99,
+        105
+      ]
+    },
+    "exigeReativacaoOuReemissaoPermit": true,
+    "sessaoPermaneceAtiva": true
+  },
+  "antes": {
+    "gate": "0",
+    "db": {
+      "venda": {
+        "id": 105,
+        "status": "aguardando_pagamento",
+        "status_pagamento": "aguardando_pagamento",
+        "cancelada": 0,
+        "tef_transacao_id": null,
+        "total": 1
+      },
+      "tef": {
+        "id": 19,
+        "venda_id": 105,
+        "tipo": "pix_tef",
+        "valor": 1,
+        "status": "erro",
+        "nsu": null,
+        "autorizacao": null,
+        "codigo_resposta": null,
+        "mensagem_resposta": null,
+        "codigo_transacao": "op_2d743698f191_4d9617f63babcad1"
+      },
+      "pagamentos": []
+    },
+    "sessao": {
+      "id": "sessao_86236a12719949cd68de97b9",
+      "status": "ATIVA"
+    },
+    "pix": {
+      "estado": "PAGAMENTO_EM_CURSO",
+      "vendaId": 105,
+      "tefTransacaoId": null,
+      "permitId": "permit_03a2b39a817b67304e242a9a",
+      "permitStatus": "CONSUMED",
+      "permitResultado": null,
+      "vinculoEncerradoTef60": null
+    },
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_f0a6450a1d225b37c8844b44",
+      "permitStatus": "ISSUED",
+      "permitResultado": null,
+      "vinculoEncerradoTef60": null
+    },
+    "credito": {
+      "estado": "PAGAMENTO_EM_CURSO",
+      "vendaId": 102,
+      "tefTransacaoId": null,
+      "permitId": "permit_4f226fd1949479bb4d05c486",
+      "permitStatus": "CONSUMED",
+      "permitResultado": null,
+      "vinculoEncerradoTef60": null
+    },
+    "idsProibidos": {
+      "tefTransacaoIds": [
+        14,
+        15,
+        17,
+        19
+      ],
+      "vendaIds": [
+        86,
+        87,
+        97,
+        99,
+        105
+      ]
+    }
+  },
+  "depois": {
+    "db": {
+      "venda": {
+        "id": 105,
+        "status": "aguardando_pagamento",
+        "status_pagamento": "aguardando_pagamento",
+        "cancelada": 0,
+        "tef_transacao_id": null,
+        "total": 1
+      },
+      "tef": {
+        "id": 19,
+        "venda_id": 105,
+        "tipo": "pix_tef",
+        "valor": 1,
+        "status": "erro",
+        "nsu": null,
+        "autorizacao": null,
+        "codigo_resposta": null,
+        "mensagem_resposta": null,
+        "codigo_transacao": "op_2d743698f191_4d9617f63babcad1"
+      },
+      "pagamentos": []
+    },
+    "sessao": {
+      "id": "sessao_86236a12719949cd68de97b9",
+      "status": "ATIVA"
+    },
+    "pix": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_03a2b39a817b67304e242a9a",
+      "permitStatus": "BLOQUEADO",
+      "permitResultado": "REVOGADO_PRE_TX",
+      "vinculoEncerradoTef60": {
+        "vendaId": 105,
+        "tefTransacaoId": 19,
+        "permitRevogado": "permit_03a2b39a817b67304e242a9a",
+        "encerradoEm": "2026-12-02T14:00:14.831Z",
+        "reutilizavel": false,
+        "novoPermitEmitido": false,
+        "vendaCanceladaNestaSprint": false
+      }
+    },
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_f0a6450a1d225b37c8844b44",
+      "permitStatus": "ISSUED",
+      "permitResultado": null,
+      "vinculoEncerradoTef60": null
+    },
+    "credito": {
+      "estado": "PAGAMENTO_EM_CURSO",
+      "vendaId": 102,
+      "tefTransacaoId": null,
+      "permitId": "permit_4f226fd1949479bb4d05c486",
+      "permitStatus": "CONSUMED",
+      "permitResultado": null,
+      "vinculoEncerradoTef60": null
+    },
+    "idsProibidos": {
+      "tefTransacaoIds": [
+        14,
+        15,
+        17,
+        19
+      ],
+      "vendaIds": [
+        86,
+        87,
+        97,
+        99,
+        105
+      ]
+    }
+  }
+}

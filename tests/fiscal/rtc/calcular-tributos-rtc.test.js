@@ -1,13 +1,14 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const modulo = require('../../../backend/services/fiscal/rtc/calcularTributosRtc');
 
-const { calcularTributosRtc, ErroContratoRtc } = modulo;
+const { calcularTributosRtc, ErroContratoRtc, ErroValidacaoRtc } = modulo;
 
 function entrada(parcial = {}, isParcial) {
   const is = isParcial === undefined
@@ -233,11 +234,14 @@ describe('RTC-01 — calcularTributosRtc', () => {
   it('não importa XML, banco nem builder fiscal', () => {
     const arquivo = path.join(__dirname, '../../../backend/services/fiscal/rtc/calcularTributosRtc.js');
     const fonte = fs.readFileSync(arquivo, 'utf8');
-    assert.equal((fonte.match(/require\s*\(/g) || []).length, 0);
-    assert.doesNotMatch(fonte, /require\s*\(\s*['"][^'"]*(xmlBuilder|database|modeloTotais|nfeEmissor|emissor)/);
+    assert.equal((fonte.match(/require\s*\(/g) || []).length, 1);
+    assert.match(fonte, /require\(['"]\.\/validarCstCClassTrib['"]\)/);
+    assert.doesNotMatch(fonte, /require\s*\(\s*['"][^'"]*(xmlBuilder|database|modeloTotais|nfeEmissor|emissor|produtos)/);
+    assert.doesNotMatch(fonte, /classificarProduto|atribuirCClassTrib|inferirCst/i);
     const carregado = require.resolve('../../../backend/services/fiscal/rtc/calcularTributosRtc');
     const filhos = require.cache[carregado].children.map((item) => item.id);
-    assert.deepEqual(filhos, []);
+    assert.equal(filhos.length, 1);
+    assert.match(filhos[0].replace(/\\/g, '/'), /validarCstCClassTrib\.js$/);
   });
 
   it('base próxima do limite máximo com alíquota de 100% não perde precisão', () => {
@@ -345,5 +349,64 @@ describe('RTC-01 — calcularTributosRtc', () => {
       baseCalculo: 10000000000
     })));
     assert.equal(rejeitaAcima.codigo, 'PARAMETRO_INVALIDO');
+  });
+});
+
+describe('RTC-04 — integração do validador ao cálculo RTC', () => {
+  it('par oficial válido continua calculando', () => {
+    const saida = calcularTributosRtc(entrada({
+      cstIbsCbs: '000',
+      cClassTrib: '000001',
+      baseCalculo: 100,
+      aliquotaIbsUf: 0.1,
+      aliquotaIbsMun: 0.05,
+      aliquotaCbs: 0.9
+    }));
+    assert.equal(saida.cstIbsCbs, '000');
+    assert.equal(saida.cClassTrib, '000001');
+    assert.equal(saida.ibsTotal, 0.15);
+    assert.equal(saida.cbs, 0.9);
+    assert.equal(saida.totalRtc, 1.05);
+  });
+
+  it('CST inexistente bloqueia o cálculo', () => {
+    const erro = mensagem(() =>
+      calcularTributosRtc(entrada({ cstIbsCbs: '999', cClassTrib: '000001' }))
+    );
+    assert.ok(erro instanceof ErroValidacaoRtc);
+    assert.equal(erro.codigo, 'CST_INEXISTENTE');
+  });
+
+  it('cClassTrib inexistente bloqueia o cálculo', () => {
+    const erro = mensagem(() =>
+      calcularTributosRtc(entrada({ cstIbsCbs: '000', cClassTrib: '000999' }))
+    );
+    assert.ok(erro instanceof ErroValidacaoRtc);
+    assert.equal(erro.codigo, 'CCLASSTRIB_INEXISTENTE');
+  });
+
+  it('par incompatível bloqueia o cálculo', () => {
+    const erro = mensagem(() =>
+      calcularTributosRtc(entrada({ cstIbsCbs: '000', cClassTrib: '200001' }))
+    );
+    assert.ok(erro instanceof ErroValidacaoRtc);
+    assert.equal(erro.codigo, 'PAR_INCOMPATIVEL');
+  });
+
+  it('erro de catálogo é propagado sem substituição', () => {
+    const ausente = path.join(os.tmpdir(), `rtc-04-catalogo-ausente-${process.pid}-${Date.now()}.json`);
+    const erro = mensagem(() =>
+      calcularTributosRtc(entrada(), { caminhoCatalogo: ausente })
+    );
+    assert.ok(erro instanceof ErroValidacaoRtc);
+    assert.equal(erro.codigo, 'CATALOGO_AUSENTE');
+    assert.equal(erro instanceof ErroContratoRtc, false);
+  });
+
+  it('não classifica produto automaticamente', () => {
+    const arquivo = path.join(__dirname, '../../../backend/services/fiscal/rtc/calcularTributosRtc.js');
+    const fonte = fs.readFileSync(arquivo, 'utf8');
+    assert.doesNotMatch(fonte, /classificarProduto|atribuirCClassTrib|inferirCst|gravarProduto/i);
+    assert.match(fonte, /validarCstCClassTrib\(\s*\{\s*cstIbsCbs,\s*cClassTrib\s*\}/);
   });
 });

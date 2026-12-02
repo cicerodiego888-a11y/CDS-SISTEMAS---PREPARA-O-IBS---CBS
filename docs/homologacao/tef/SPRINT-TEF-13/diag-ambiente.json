@@ -1,0 +1,173 @@
+{
+  "sprint": "TEF-13",
+  "geradoEm": "2026-12-01T13:50:11.040Z",
+  "checks": {
+    "relogio": {
+      "agoraLocal": "Tue Dec 01 2026 10:50:11 GMT-0300 (Horário Padrão de Brasília)",
+      "agoraIso": "2026-12-01T13:50:11.041Z",
+      "timezoneOffsetMin": 180,
+      "timezoneName": "America/Sao_Paulo",
+      "tzEnv": null
+    },
+    "w32tm": {
+      "erro": "Command failed: w32tm /query /status",
+      "stderr": ""
+    },
+    "vspague": {
+      "jar": {
+        "existe": true,
+        "path": "C:\\VBI\\V$Pague\\Client\\V$PagueClient.jar",
+        "size": 8878884,
+        "mtime": "2026-03-18T14:22:38.000Z",
+        "sha256": "E3CD0E67E3D10A1DBD2F2AD606037A3054A9A4A8FEC37CED898BFD5D18BD603A"
+      },
+      "bat": {
+        "existe": true,
+        "path": "C:\\VBI\\V$Pague\\Client\\V$PagueClient.bat",
+        "size": 2056,
+        "mtime": "2026-03-18T14:22:38.000Z",
+        "sha256": "539E4987A910D2C8EAF9D6E6F03DB3CB1BF01D00A69F12FE23D136B8A19A134D"
+      },
+      "conf": {
+        "existe": true,
+        "path": "C:\\VBI\\V$Pague\\Client\\V$PagueClient_Destaxa_LojaACB_TACB0120.conf",
+        "size": 89311,
+        "mtime": "2026-12-01T13:28:47.468Z",
+        "sha256": "FDFDD22ABE917D0468CE348EB8A1F6C692A3194A901D42042FE5788B26E937BF"
+      },
+      "batConteudo": "@echo off\r\n\r\nset VBI_HOME=C:\\VBI\r\nset VBI_SYSTEM=V$Pague\r\nset VBI_SYSTEM_HOME=%VBI_HOME%\\%VBI_SYSTEM%\r\nset VBI_APPLICATION=%VBI_SYSTEM%Client\r\nset VBI_APPLICATION_HOME=%VBI_SYSTEM_HOME%\\Client\r\n\r\nset VBI_APPLICATION_JAR=%VBI_APPLICATION_HOME%\\%VBI_APPLICATION%.jar\r\nset VBI_APPLICATION_OLD=%VBI_APPLICATION_HOME%\\%VBI_APPLICATION%.OLD\r\nset VBI_APPLICATION_NEW=%VBI_APPLICATION_HOME%\\%VBI_APPLICATION%.NEW\r\n\r\nset JAVA=%VBI_APPLICATION%.exe\r\nset JAVA_BIN=%VBI_HOME%\\Java\\bin\r\nset JAVA_XMS=64m\r\nset JAVA_XMX=512m\r\n\r\nif not exist %JAVA_BIN%\\javaw.exe goto :java_error\r\ncopy %JAVA_BIN%\\javaw.exe %JAVA_BIN%\\%JAVA%\r\ngoto :rename\r\n:java_error\r\necho Java utilizado pelo %VBI_SYSTEM% nao instalado.\r\ngoto :exit2\r\n\r\n:rename\r\n\r\nset OLD_PATH=%PATH%\r\nset PATH=%JAVA_BIN%;%PATH%\r\n\r\ncd %VBI_APPLICATION_HOME%\r\nif not %errorlevel% == 0 goto :exit2\r\n\r\nif not exist %VBI_APPLICATION_NEW% goto :rename_OLD\r\nif not exist %VBI_APPLICATION_JAR% goto :rename_NEW\r\nif not exist %VBI_APPLICATION_OLD% goto :rename_JAR\r\n\r\ndel %VBI_APPLICATION_OLD%\r\nif not %errorlevel% == 0 goto :exit2\r\n\r\n:rename_JAR\r\nren %VBI_APPLICATION_JAR% %VBI_APPLICATION%.OLD\r\nif not %errorlevel% == 0 goto :exit2\r\n\r\n:rename_NEW\r\nren %VBI_APPLICATION_NEW% %VBI_APPLICATION%.jar\r\nif not %errorlevel% == 0 goto :exit2\r\ngoto :execute\r\n\r\n:rename_OLD\r\nif exist %VBI_APPLICATION_JAR% goto :execute\r\ncopy %VBI_APPLICATION_OLD% %VBI_APPLICATION_JAR%\r\nif not %errorlevel% == 0 goto :exit2\r\n\r\n:execute\r\nif not %1. == . goto :host_ok\t\t\t\t\t\t\t\t\r\necho Informar no primeiro argumento o IP:PORT do computador onde o V$PagueServer esta executando e aguardando a conexao do V$PagueClient.\r\ngoto :pause\t\t\t\t\t\t\t\t\t\t\r\n:host_ok\t\t\t\t\t\t\t\t\t\t\t\r\nstart VSPagueClient -Xms%JAVA_XMS% -Xmx%JAVA_XMX% -Dfile.encoding=ISO8859-1 -Duser.timezone=America/Recife -jar %VBI_APPLICATION_JAR% %* -tls\r\n\r\n:exit\r\nif %errorlevel% == 0 goto :exit9\r\n:exit2\r\necho ###########################################\r\necho Execution error (errorlevel=%errorlevel%)\r\necho ###########################################\r\npause\r\n:exit9\r\n\r\nset PATH=%OLD_PATH%\r\nset OLD_PATH=",
+      "manifest": "Manifest-Version: 1.0\r\nStart-Class: vespague.client.graphic.VSPagueClient\r\nSpring-Boot-Classes: BOOT-INF/classes/\r\nSpring-Boot-Lib: BOOT-INF/lib/\r\nBuild-Jdk-Spec: 1.8\r\nSpring-Boot-Version: 2.2.6.RELEASE\r\nCreated-By: Maven JAR Plugin 3.4.1\r\nMain-Class: org.springframework.boot.loader.JarLauncher",
+      "confLinhasRelevantes": [
+        "��\u0000\u0005sr\u0000+vespague.structure.VeSPagueConfiguracaoData��2�j%{�\u0002\u0000\u0014Z\u0000\u0012baixarConfiguracaoI\u0000\u0006layout[\u0000\raidsEspeciaist\u0000\u0013[Ljava/lang/String;L\u0000\u0012ib_rede_menor_taxat\u0000\u0013Ljava/lang/Boolean;[\u0000\rin_bits_indext\u0000\u0003[[I[\u0000\u0013in_parametros_indexq\u0000~\u0000\u0003[\u0000\u001dio_cfg_applicat",
+        "[\u0000\u0014is_inactive_acquirerq\u0000~\u0000\u0001L\u0000\u000eparameterTablet\u0000-Lvespague/structure/parameter/ParameterTable;L\u0000\tvalorTaxat\u0000\u0016Ljava/math/BigDecimal;L\u0000\u0012versaoCargaTabelast\u0000\u0016Llib/type/VBIDatetime;L\u0000'vsPagueConfiguracaoChavesCriptograficast\u0000<Lvespague/structure",
+        "Mastercardt\u0000\u0013Banpará Mastercardt\u0000\u0007Débitosq\u0000~\u0000\u001b\u0000\u0000t\u0000\u000eA0000006631010t\u0000\u0007Maxxvant\u0000\u0010Maxxvan Créditot\u0000\bCréditosq\u0000~\u0000\u001b\u0000\u0000t\u0000\u000eA0000006632020t\u0000\u0007Maxxvant\u0000\u000fMaxxvan Débitot\u0000\u0007Débitosq\u0000~\u0000\u001b\u0000\u0000t\u0000\u000eA0000006633000t\u0000\u0007Maxxvant\u0000\u000fMaxxvan Vouchert\u0000\u0007Débitosq\u0000~\u0000\u001b\u0000\u0000t\u0000\u000eA00",
+        "L\u0000\u0012is_estabelecimentoq\u0000~\u0000",
+        "L\u0000\u0007is_lojaq\u0000~\u0000",
+        "xr\u0000\u0014java.math.BigInteger���\u001f�;�\u001d\u0003\u0000\u0006I\u0000\bbitCountI\u0000\tbitLengthI\u0000\u0013firstNonzeroByteNumI\u0000\flowestSetBitI\u0000\u0006signum[\u0000\tmagnitudet\u0000\u0002[Bxr\u0000\u0010java.lang.Number���\u001d\u000b���\u0002\u0000\u0000xp����������������\u0000\u0000\u0000\u0001ur\u0000\u0002[B��\u0017�\u0006\bT�\u0002\u0000\u0000xp\u0000\u0000\u0000\u0002\u0016fx\u0001ppt\u0000\tSAO PAULOt\u0000\u001218.760.540/0001-39t\u0000\u0001.",
+        "io_conexaot\u0000?[Lvespague/structure/VeSPagueValorLojaRedeConfiguracao$Conexao;L\u0000\u000fio_configuracaot\u0000CLvespague/structure/VeSPagueValorLojaRedeConfiguracao$Configuracao;[\u0000\u0019io_estabelecimento_issuert\u0000M[Lvespague/structure/VeSPagueValorLojaRedeCon",
+        "io_produtot\u0000>Lvespague/structure/VeSPagueValorLojaRedeConfiguracao$Produto;[\u0000\fio_publickeyt\u0000A[Lvespague/structure/VeSPagueValorLojaRedeConfiguracao$PublicKey;[\u0000\u0014io_publickey_revokedt\u0000H[Lvespague/structure/VeSPagueValorLojaRedeConfiguracao$P",
+        "L\u0000\u0007is_lojaq\u0000~\u0000",
+        "xppppur\u0000<[Lvespague.structure.VeSPagueValorLojaRedeConfiguracao$Chip;��\u0004{�\u001d�o\u0002\u0000\u0000xp\u0000\u0000\u0000\u0000ur\u0000?[Lvespague.structure.VeSPagueValorLojaRedeConfiguracao$Conexao;^(�d�$�\u0000\u0002\u0000\u0000xp\u0000\u0000\u0000\u0000sr\u0000Avespague.structure.VeSPagueValorLojaRedeConfiguracao$Configuracao�",
+        "ib_creditoq\u0000~\u0000\u0002L\u0000\u0013ib_credito_parcelarq\u0000~\u0000\u0002L\u0000\u0019ib_credito_parcelar_jurosq\u0000~\u0000\u0002L\u0000\u0013ib_cvv2_obrigatorioq\u0000~\u0000\u0002L\u0000\tib_debitoq\u0000~\u0000\u0002L\u0000\u0012ib_debito_especialq\u0000~\u0000\u0002L\u0000\u0012ib_debito_parcelarq\u0000~\u0000\u0002L\u0000\u0013ib_debito_predatadoq\u0000~\u0000\u0002L\u0000\u001eib_desfaz_apos_sonda_habilitarq\u0000~\u0000\u0002L\u0000\u0010i",
+        "ib_voucherq\u0000~\u0000\u0002L\u0000\u001aid_data_expiracao_promocaoq\u0000~\u0000\rL\u0000\u0019id_data_fim_horario_veraoq\u0000~\u0000\rL\u0000\u0015id_data_hora_correnteq\u0000~\u0000\rL\u0000\u001cid_data_inicio_horario_veraoq\u0000~\u0000\rL\u0000\u0010id_tabela_versaoq\u0000~\u0000\r[\u0000\fih_segurancaq\u0000~\u0002yL\u0000\u0017in_contactless_type_eloq\u0000~\u0002uL\u0000%in_criptografia",
+        "in_timeoutq\u0000~\u0002uL\u0000\u001fio_baixa_tecnica_periodo_enviart\u0000\u0014Llib/type/VBIPeriod;L\u0000\rio_gmt_ajusteq\u0000~\u0002�L\u0000\u0013io_gmt_ajuste_veraoq\u0000~\u0002�L\u0000$io_transacao_pendente_periodo_enviarq\u0000~\u0002�L\u0000\u000fisHabilitaSplitq\u0000~\u0000\u0002L\u0000%isHabilitarContinuarInicializacaoErroq\u0000~\u0000\u0002L\u0000\u001aisPag",
+        "L\u0000\u001eis_comprovante_estabelecimentoq\u0000~\u0000",
+        "L\u0000\u0017is_estabelecimento_cnpjq\u0000~\u0000",
+        "L\u0000\u0017is_estabelecimento_nomeq\u0000~\u0000",
+        "L\u0000\u0017is_estabelecimento_tipoq\u0000~\u0000",
+        "L\u0000\u0015is_identificacao_lojaq\u0000~\u0000",
+        "L\u0000\u0019is_identificacao_terminalq\u0000~\u0000",
+        "L\u0000\u0015is_tabela_rede_versaoq\u0000~\u0000",
+        "L\u0000\u0010is_tabela_versaoq\u0000~\u0000",
+        "L\u0000\u0016tagOpcionalContactlessq\u0000~\u0000\u0002L\u0000\u0006this$0q\u0000~\u0002�xppppsq\u0000~\u0000\u0014\u0001ppppppppppppppppppppppppppppq\u0000~\u0002�ppppq\u0000~\u0002�pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppq\u0000~\u0002�ur\u0000M[Lvespague.structure",
+        "L\u0000\u001eis_bearer_verification_supportq\u0000~\u0000",
+        "L\u0000+is_contactless_terminal_action_code_defaultq\u0000~\u0000",
+        "L\u0000*is_contactless_terminal_action_code_denialq\u0000~\u0000",
+        "L\u0000*is_contactless_terminal_action_code_onlineq\u0000~\u0000",
+        "L\u0000$is_contactless_terminal_capabilitiesq\u0000~\u0000",
+        "L\u0000\u001cis_supports_contactless_cardq\u0000~\u0000",
+        "L\u0000\u001fis_terminal_action_code_defaultq\u0000~\u0000",
+        "L\u0000\u001eis_terminal_action_code_denialq\u0000~\u0000",
+        "L\u0000\u001eis_terminal_action_code_onlineq\u0000~\u0000",
+        "L\u0000\u0018is_terminal_capabilitiesq\u0000~\u0000",
+        "x\u0001ppsq\u0000~\u0002w����������������\u0000\u0000\u0000\u0001uq\u0000~\u0002|\u0000\u0000\u0000\u0001\u0002x\u0001ppppppppppppppppppppppppppppppppt\u0000\u000210t\u0000\u000eA00000038800B0pppppppppppppppppppppppppppppt\u0000\u0007Débitoppppq\u0000~\u0002�sq\u0000~\u0002�pppppppppq\u0000~\u0003\bppppppppppsq\u0000~\u0002w����������������\u0000\u0000\u0000\u0001uq\u0000~\u0002|\u0000\u0000\u0000\u0001\u000bx\u0001ppsq\u0000~\u0002w����������������\u0000\u0000\u0000",
+        "ib_tecladoq\u0000~\u0000\u0002L\u0000\u0012ib_teclado_clienteq\u0000~\u0000\u0002L\u0000\u001bib_teclado_cliente_quebradoq\u0000~\u0000\u0002L\u0000\u0013ib_teclado_quebradoq\u0000~\u0000\u0002L\u0000\u0014ib_toolbar_habilitarq\u0000~\u0000\u0002L\u0000\bib_visorq\u0000~\u0000\u0002L\u0000\u0011ib_visor_quebradoq\u0000~\u0000\u0002L\u0000\rin_3des_indexq\u0000~\u0002uL\u0000\u0013in_computador_portaq\u0000~\u0002uL\u0000\fin_des_indexq\u0000~\u0002u",
+        "in_timeoutq\u0000~\u0005WL\u0000\u0011in_timer_aprovadaq\u0000~\u0002uL\u0000\u000fin_timer_negadaq\u0000~\u0002uL\u0000\u000ein_touch_fonteq\u0000~\u0002uL\u0000\u0010in_visor_colunasq\u0000~\u0005WL\u0000\u000fin_visor_linhasq\u0000~\u0005WL\u0000\u000bio_enderecot\u0000:Lvespague/structure/VeSPagueConfiguracaoTerminal$Endereco;L\u0000\u001aio_hm_ultima_baixa_tecnicat\u0000\u0013L",
+        "L\u0000\u0012is_estabelecimentoq\u0000~\u0000",
+        "L\u0000\u0007is_lojaq\u0000~\u0000",
+        "L\u0000\u000bis_terminalq\u0000~\u0000",
+        "L\u0000\u001eis_terminal_rede_identificacaoq\u0000~\u0000",
+        "L\u0000\ftefPdvOcultoq\u0000~\u0000\u0002L\u0000\u000etimerExceptionq\u0000~\u0002uxq\u0000~\u0002�psq\u0000~\u0000\u0014\u0001sq\u0000~\u0000\u0014\u0000q\u0000~\u0005^q\u0000~\u0005_q\u0000~\u0005_pq\u0000~\u0005_q\u0000~\u0005^q\u0000~\u0005_q\u0000~\u0005_q\u0000~\u0005_q\u0000~\u0005_q\u0000~\u0005^q\u0000~\u0005_q\u0000~\u0005_q\u0000~\u0005_pq\u0000~\u0005^q\u0000~\u0005_q\u0000~\u0005_q\u0000~\u0005_q\u0000~\u0005^q\u0000~\u0005^q\u0000~\u0005_pppppppsr\u0000\u0011java.lang.Integer\u0012⠤���8\u0002\u0000\u0001I\u0000\u0005valuexq\u0000~\u0002z\u0000\u0000\u0000<sq\u0000~\u0002w��������������",
+        "xq\u0000~\u0002�ppppppppppppppppppq\u0000~\u0005_pq\u0000~\u0005]ppppt\u0001�desktop-4b8amm3(00:15:5D:53:C5:2C;00:15:5D:BC:1A:D0;C0:A8:10:DB:EE:A2;F2:FF:62:39:B0:F2;C0:A8:10:DB:EE:9E;C0:A8:10:DB:EE:9F;C2:A8:10:DB:EE:9E)/V$PagueClient[5.0.0](desktop-4b8amm3)/(desktop-4b8amm3(",
+        "loadFactorI\u0000\tthresholdxp?@\u0000\u0000\u0000\u0000\u0000`w\b\u0000\u0000\u0000�\u0000\u0000\u0000Gt\u0000,configuracao.rede.ib_boleto_vencido_permitirt\u0000\u0001St\u00007configuracao.rede.ib_submerchant_identificacao_capturarq\u0000~\u0005�t\u0000%configuracao.rede.ib_cvv2_obrigatorioq\u0000~\u0005�t\u0000\u001frede.cartao-entrada-contactlessq\u0000~\u0005�"
+      ],
+      "confTotalLinhas": 182,
+      "processos": [
+        {
+          "ProcessId": 12852,
+          "Name": "VSPagueClient.exe",
+          "CommandLine": "VSPagueClient  -Xms64m -Xmx512m -Dfile.encoding=ISO8859-1 -Duser.timezone=America/Recife -jar C:\\VBI\\V$Pague\\Client\\V$PagueClient.jar -h app-partner.destaxa.cloud -p 60410 -atv server -tls"
+        },
+        {
+          "ProcessId": 11136,
+          "Name": "cmd.exe",
+          "CommandLine": "C:\\WINDOWS\\system32\\cmd.exe /d /s /c \"powershell -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'java|VSPague|V\\$Pague' -or $_.CommandLine -match 'V\\$PagueClient|destaxa.cloud' } | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress\"\""
+        },
+        {
+          "ProcessId": 12340,
+          "Name": "powershell.exe",
+          "CommandLine": "powershell  -NoProfile -Command \"Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'java|VSPague|V\\$Pague' -or $_.CommandLine -match 'V\\$PagueClient|destaxa.cloud' } | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress\""
+        }
+      ]
+    },
+    "dll": [
+      {
+        "existe": true,
+        "path": "C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\resources\\tef\\destaxa\\win-x64\\libdll-integracao-tef.dll",
+        "size": 136782,
+        "mtime": "2026-08-31T17:03:22.000Z",
+        "sha256": "65972ACA50ED6CA90ECA4B88A73489E57D9BA08A73D4077A4CCC3EBDC4D69279",
+        "versionInfo": {
+          "FileVersion": "1.83 64bit",
+          "ProductVersion": "1.83 64bit",
+          "FileDescription": "Biblioteca de integracao com o client Destaxa",
+          "CompanyName": "Destaxa"
+        }
+      },
+      {
+        "existe": true,
+        "path": "C:\\CDS-SISTEMAS-MULT-CAIXAS C-INTLIGENTE\\resources\\tef\\destaxa\\win-x64\\libdll-integracao-tef.dll",
+        "size": 136782,
+        "mtime": "2026-08-31T17:03:22.000Z",
+        "sha256": "65972ACA50ED6CA90ECA4B88A73489E57D9BA08A73D4077A4CCC3EBDC4D69279",
+        "versionInfo": {
+          "FileVersion": "1.83 64bit",
+          "ProductVersion": "1.83 64bit",
+          "FileDescription": "Biblioteca de integracao com o client Destaxa",
+          "CompanyName": "Destaxa"
+        }
+      },
+      {
+        "existe": false,
+        "path": "C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\backend\\services\\tef\\destaxa\\native\\libdll-integracao-tef.dll"
+      }
+    ],
+    "tefConfigErro": "no such column: pinpadModelo",
+    "rede": {
+      "host": "app-partner.destaxa.cloud",
+      "port": 60410,
+      "dns": [
+        {
+          "address": "129.148.36.0",
+          "family": 4
+        }
+      ],
+      "tcp": {
+        "ok": true,
+        "fase": "TCP_CONNECTED",
+        "duracaoMs": 73
+      },
+      "tls": {
+        "ok": true,
+        "fase": "TLS_OK",
+        "protocolo": "TLSv1.2",
+        "authorized": true,
+        "authorizationError": null,
+        "peerCN": "*.destaxa.cloud",
+        "peerIssuer": "GoDaddy TLS Intermediate CA DV - R1v1",
+        "validTo": "May 14 02:35:07 2027 GMT",
+        "duracaoMs": 189
+      }
+    },
+    "proxyEnv": {
+      "HTTP_PROXY": null,
+      "HTTPS_PROXY": null,
+      "NO_PROXY": null
+    },
+    "proxyWindows": {
+      "ProxyEnable": 0,
+      "ProxyServer": null,
+      "ProxyOverride": null
+    }
+  }
+}

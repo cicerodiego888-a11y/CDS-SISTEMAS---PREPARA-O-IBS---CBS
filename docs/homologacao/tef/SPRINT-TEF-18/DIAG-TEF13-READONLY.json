@@ -1,0 +1,201 @@
+{
+  "geradoEm": "2026-12-01T15:10:59.701Z",
+  "sprint": "TEF-18",
+  "modo": "READ_ONLY",
+  "restricoesObservadas": [
+    "Sem CRT/TX_START/TX_CONTINUE/TX_FINALIZE",
+    "Sem PinPad/NativeHost pagamento",
+    "Sem alteração TEF-13/venda83",
+    "Sem liberar venda para nova cobrança",
+    "Sem fiscal/SEFAZ/commit"
+  ],
+  "tef13": {
+    "id": 13,
+    "venda_id": 83,
+    "tipo": "cartao_debito",
+    "valor": 1,
+    "status": "pendente",
+    "provedor": "destaxa",
+    "codigo_transacao": "13",
+    "idempotency_key_presente": true,
+    "idempotency_key_tamanho": 43,
+    "idempotency_key_prefixo": "pdv-op-58182…",
+    "nsu": null,
+    "autorizacao": null,
+    "criado_em": "2026-12-01 14:58:05",
+    "atualizado_em": "2026-12-01 14:58:20",
+    "payload_retorno": {
+      "tipo": "ciphertext",
+      "valor": {
+        "formato": "iv:ciphertext_hex",
+        "ivPrefix": "2e1e1504…",
+        "tamanho": 3425
+      }
+    },
+    "payload_envio": {
+      "tipo": "ausente",
+      "valor": null
+    },
+    "continuidade_visivel": null
+  },
+  "venda83": {
+    "id": 83,
+    "status": "aguardando_pagamento",
+    "total": 1,
+    "forma_pagamento": "cartao_debito",
+    "created_at": "2026-12-01 11:58:02",
+    "cliente_id": null,
+    "origem": "PDV"
+  },
+  "tefsDaVenda83": [
+    {
+      "id": 13,
+      "status": "pendente",
+      "valor": 1,
+      "nsu": null,
+      "autorizacao": null,
+      "criado_em": "2026-12-01 14:58:05",
+      "atualizado_em": "2026-12-01 14:58:20"
+    }
+  ],
+  "tefLogs13": [
+    {
+      "id": 182,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "Transação TEF iniciada — persistida antes do Adapter/DLL"
+    },
+    {
+      "id": 183,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "Solicitação 99/OPCAO persistida"
+    },
+    {
+      "id": 184,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "Resposta OPCAO persistida"
+    },
+    {
+      "id": 185,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "Solicitação 99/OPCAO persistida"
+    },
+    {
+      "id": 186,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "Resposta OPCAO persistida"
+    },
+    {
+      "id": 187,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "criado_em": "Orquestração CRT Destaxa"
+    },
+    {
+      "id": 188,
+      "tipo": "RETORNO",
+      "mensagem": "TX_CONTINUE bloqueado: reserva durável, identidade e resposta não foram confirmadas",
+      "criado_em": "TX_CONTINUE bloqueado: reserva durável, identidade e resposta não foram confirmadas"
+    },
+    {
+      "id": 189,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_UNKNOWN_NO_RETRY",
+      "criado_em": "TEF_UNKNOWN_NO_RETRY"
+    },
+    {
+      "id": 190,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "criado_em": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)"
+    }
+  ],
+  "correlacao": {
+    "observabilidade": {
+      "arquivo": "C:\\Users\\cicer\\AppData\\Local\\CDS-SISTEMAS\\logs\\destaxa-nativehost-observability.jsonl",
+      "hits": 80,
+      "trechos": [
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:07:55.620Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:07:55.626Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:07:55.632Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:07:55.635Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"12\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:07:55.638Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"12\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:07:55.642Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:07:55.645Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"12\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:07:55.648Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:07:55.651Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"12\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:07:55.654Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:07:55.657Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"12\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-01T15:09:15.577Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-01T15:09:15.577Z\",\"pidPai\":7756,\"pidHost\":null,\"estado\":\"BUSY\",\"requestId\":\"86a5d61591b34f12\",\"operation\":\"TX_START\",\"resultCode\":null,\"errorCode\":null}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-01T15:09:23.483Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-01T15:09:23.483Z\",\"pidPai\":7756,\"pidHost\":null,\"estado\":\"BUSY\",\"requestId\":\"a2dcdc097d80731a\",\"operation\":\"TX_START\",\"resultCode\":null,\"errorCode\":null}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-01T15:09:31.563Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-01T15:09:31.563Z\",\"pidPai\":7756,\"pidHost\":null,\"estado\":\"BUSY\",\"requestId\":\"813a50d65226def1\",\"operation\":\"TX_START\",\"resultCode\":null,\"errorCode\":null}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-01T15:09:39.478Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-01T15:09:39.478Z\",\"pidPai\":7756,\"pidHost\":null,\"estado\":\"BUSY\",\"requestId\":\"66b80e7f10ebd376\",\"operation\":\"TX_START\",\"resultCode\":null,\"errorCode\":null}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-01T15:09:47.506Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-01T15:09:47.506Z\",\"pidPai\":7756,\"pidHost\":null,\"estado\":\"BUSY\",\"requestId\":\"76b58b2a4c13aeba\",\"operation\":\"TX_START\",\"resultCode\":null,\"errorCode\":null}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-01T15:09:55.481Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-01T15:09:55.481Z\",\"pidPai\":7756,\"pidHost\":null,\"estado\":\"BUSY\",\"requestId\":\"7cf32631b296f8be\",\"operation\":\"TX_START\",\"resultCode\":null,\"errorCode\":null}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.669Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-1\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.675Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-2\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.678Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-2\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.682Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-7\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.686Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-8\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.689Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-9\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.692Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-10\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.695Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-11\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.699Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-12\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.702Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-13\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.706Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-16\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.709Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-17\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.712Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-18\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.715Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5125-19\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"DISPLAY\",\"chave\":\"[REDACTED]\",\"origem\":\"display_ack\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:10:19.928Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.932Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5105-1\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.937Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5105-4\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"OPCAO\",\"chave\":\"[REDACTED]\",\"origem\":\"fila\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:10:19.943Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.tx_continue\",\"registradoEm\":\"2026-12-01T15:10:19.946Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":\"tx-5105-5\",\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.sem_resposta_fila\",\"registradoEm\":\"2026-12-01T15:10:19.949Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"AGUARDANDO_RESPOSTA_OPERADOR\",\"transactionId\":null,\"requestId\":null,\"codigo\":\"DESTAXA_CICLO_CONTINUIDADE_SEM_RESPOSTA\",\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":null,\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:10:19.954Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.pinpad_ack_vazio\",\"registradoEm\":\"2026-12-01T15:10:19.960Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"CONTINUANDO\",\"transactionId\":null,\"requestId\":null,\"codigo\":null,\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":\"pinpad_ack_vazio\",\"retryAllowed\":false}",
+        "{\"provider\":\"DESTAXA\",\"evento\":\"continuidade.sem_resposta_fila\",\"registradoEm\":\"2026-12-01T15:10:19.963Z\",\"sprint\":\"TEF-DESTAXA-51.05\",\"estado\":\"AGUARDANDO_RESPOSTA_OPERADOR\",\"transactionId\":null,\"requestId\":null,\"codigo\":\"DESTAXA_CICLO_CONTINUIDADE_SEM_RESPOSTA\",\"tipoAcao\":\"COLETA\",\"chave\":\"[REDACTED]\",\"origem\":null,\"retryAllowed\":false}"
+      ]
+    },
+    "vspague": {
+      "arquivo": "C:/VBI/V$Pague/Client/logs/vspague-client.log",
+      "hits": 113,
+      "retorno78": [
+        "2026-12-01 12:00:29,323 INFO vespague.automation.VeSPagueClientAutomationInteraction [Cart�o Vender-vspg-id-839aab6c] -> coletaMensagem:[Transa��o cancelada pela Aplica��o Comercial], coletaRetorno:9, coletaSequencial:4, coletaTransacaoResposta:78"
+      ],
+      "hintsAprovacaoOuNsu": [],
+      "trechosRelevantes": [
+        "2026-12-01 11:58:08,744 INFO vespague.client.interaction.VeSPagueClientToServer [Cart�o Vender-vspg-id-839aab6c] enviando servico [V&SCommService/Configura Transacao]",
+        "2026-12-01 11:58:10,401 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-839aab6c] servico recebido [V&SCommService/Configura Transacao]",
+        "2026-12-01 11:58:10,402 ERROR vespague.client.interaction.VeSPagueClientTransactionManager [Cart�o Vender-vspg-id-839aab6c] erro no processamento da transacao de estatistica",
+        "2026-12-01 11:58:18,106 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] <- {commandId:'NTM', statusCode='000', isSuccess='true', display:'SELECIONADO:    VISA ELECTRON   '}",
+        "2026-12-01 11:58:18,566 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] Getcard{ cartaoBIN:'496068', tipoCartao:'3', codigoPais:'76', statusLeituraChip:'0', tipoAplicacao:'2', indiceAdquirente:'2', indiceAID:'5', trilha1:'false', trilha2:'true', trilha3:'false', aplicacaoNome:'VISA ELECTRON' }",
+        "2026-12-01 11:58:18,566 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] -> {commandId:'DSP', display:'Processando ...                 '}",
+        "2026-12-01 11:58:18,877 INFO vespague.client.interaction.VeSPagueClientToServer [Cart�o Vender-vspg-id-839aab6c] enviando servico [V&SCommService/Configura Transacao]",
+        "2026-12-01 11:58:18,878 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@4a021bb1",
+        "2026-12-01 11:58:20,207 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-839aab6c] servico recebido [V&SCommService/Configura Transacao]",
+        "2026-12-01 12:00:20,764 ERROR vespague.exception.VSPagueClientWindowException [Cart�o Vender-vspg-id-839aab6c] erro durante o processamento",
+        "2026-12-01 12:00:20,775 INFO vespague.automation.VeSPagueClientAutomationInteraction [Cart�o Vender-vspg-id-839aab6c] -> coletaMensagem:[RETIRE O CARTAO], coletaRetorno:0, coletaSequencial:3, coletaTimeout:5",
+        "2026-12-01 12:00:25,780 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] -> {commandId:'RMC'}",
+        "2026-12-01 12:00:29,323 INFO vespague.automation.VeSPagueClientAutomationInteraction [Cart�o Vender-vspg-id-839aab6c] -> coletaMensagem:[Transa��o cancelada pela Aplica��o Comercial], coletaRetorno:9, coletaSequencial:4, coletaTransacaoResposta:78",
+        "2026-12-01 12:00:29,534 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] Processando o cart�o com CHIP",
+        "2026-12-01 12:01:06,942 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] <- {commandId:'GOC', statusCode='043', isSuccess='false', display='CARTAO REMOVIDO'}",
+        "2026-12-01 12:01:06,942 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-839aab6c] -> {commandId:'DSP', display:'CARTAO REMOVIDO                 '}",
+        "2026-12-01 12:01:07,154 INFO vespague.automation.VeSPagueClientAutomationInteraction [Cart�o Vender-vspg-id-839aab6c] -> coletaMensagem:[CARTAO REMOVIDO"
+      ]
+    }
+  },
+  "avaliacaoPreliminar": {
+    "nsuCds": null,
+    "autorizacaoCds": null,
+    "statusCds": "pendente",
+    "vendaStatus": "aguardando_pagamento",
+    "retorno78ObservadoNoClient": true,
+    "evidenciaAprovacaoNoClientVisivel": false,
+    "nota": "Retorno 78 no Client NÃO prova ausência de cobrança no adquirente/Destaxa. Reconciliação oficial pendente de autorização."
+  }
+}

@@ -3,12 +3,13 @@
 /**
  * RTC-01 — fundação técnica do cálculo ad valorem de IBS UF, IBS município, CBS e IS.
  *
- * Este módulo não consulta banco, produto, XML, SEFAZ nem tabela legal.
- * Não escolhe alíquota, não interpreta CST/cClassTrib e não declara conformidade fiscal.
- * A mesma entrada produz a mesma saída. Alíquota omitida não vira zero.
+ * Este módulo não consulta banco, produto, XML nem SEFAZ.
+ * Não escolhe alíquota e não declara conformidade fiscal.
+ * RTC-04: confere CST IBS/CBS e cClassTrib no catálogo oficial (via RTC-03B) antes de calcular.
+ * Não classifica produto nem inventa códigos. A mesma entrada válida produz a mesma saída.
  *
  * Arredondamento em centavos, metade para cima, em inteiros.
- * Nenhuma dependência nova. Alíquota e redução aceitam no máximo 4 casas decimais.
+ * Alíquota e redução aceitam no máximo 4 casas decimais.
  *
  * Fórmulas (somente ad valorem, parâmetros explícitos):
  *   baseUtilizada = baseInformada, se reducaoBasePercentual estiver ausente
@@ -17,6 +18,8 @@
  *   ibsTotal = ibsUf + ibsMunicipio
  *   totalRtc = ibsTotal + cbs + is, e o IS só entra quando aplicavel === true
  */
+
+const { validarCstCClassTrib, ErroValidacaoRtc } = require('./validarCstCClassTrib');
 
 const VERSAO_MODULO = 'RTC-01';
 const MODALIDADE_SUPORTADA = 'ad_valorem';
@@ -250,8 +253,11 @@ function resolverIs(bloco) {
   };
 }
 
-function calcularTributosRtc(entrada) {
+function calcularTributosRtc(entrada, opcoes = {}) {
   exigirObjeto(entrada, 'entrada');
+  if (opcoes == null || typeof opcoes !== 'object' || Array.isArray(opcoes)) {
+    falhar('ENTRADA_INVALIDA', 'opcoes deve ser um objeto explícito.');
+  }
   const desconhecidas = chavesDesconhecidas(entrada, CHAVES_RAIZ);
   if (desconhecidas.length) {
     falhar(
@@ -285,6 +291,15 @@ function calcularTributosRtc(entrada) {
     /^\d{6}$/,
     'Use 6 dígitos. O código não é derivado de NCM nem de CSOSN.'
   );
+
+  // RTC-04: validação de catálogo antes de qualquer cálculo de tributo.
+  // ErroValidacaoRtc propaga sem conversão nem classificação automática.
+  const opcoesCatalogo = Object.prototype.hasOwnProperty.call(opcoes, 'catalogo')
+    || Object.prototype.hasOwnProperty.call(opcoes, 'caminhoCatalogo')
+    ? opcoes
+    : {};
+  validarCstCClassTrib({ cstIbsCbs, cClassTrib }, opcoesCatalogo);
+
   const parametrosVersao = exigirTexto(
     entrada.parametrosVersao,
     'parametrosVersao',
@@ -352,5 +367,6 @@ module.exports = {
   MODALIDADE_SUPORTADA,
   LIMITACAO,
   ErroContratoRtc,
+  ErroValidacaoRtc,
   calcularTributosRtc
 };

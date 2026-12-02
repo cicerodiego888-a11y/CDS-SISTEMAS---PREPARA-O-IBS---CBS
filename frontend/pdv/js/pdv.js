@@ -1435,9 +1435,21 @@ function mostrarModalAutorizacaoSupervisor(onAuthorized, onCancel) {
 }
 
 function ehBloqueioPreAutorizacaoTef(data = {}, httpStatus = 0) {
+    if (data.autorizacaoIniciada === false) {
+        return true;
+    }
     const codigo = String(data.codigo || data.errorCode || '').toUpperCase();
     if (codigo === 'TEF_CONTEXTO_FISCAL_AUSENTE' || codigo.indexOf('TEF_CONTEXTO_') === 0) {
         return true;
+    }
+    // TEF-14 — ambiente Destaxa/tabela EMV (pré-CRT, sem tentativa financeira)
+    if (codigo.indexOf('DESTAXA_AMBIENTE_') === 0) {
+        return true;
+    }
+    if (data.tipo_erro === 'pre_crt_ambiente' || data.tipo_erro === 'pre_condicao') {
+        if (data.transactionAttempted === false) {
+            return true;
+        }
     }
     if (Number(httpStatus) === 403 && /venda persistida|valor válido|contexto fiscal/i.test(String(data.error || data.mensagem || ''))) {
         return true;
@@ -1452,6 +1464,15 @@ function notificarAutorizacaoTefNaoIniciada(ModalTef, data = {}) {
             codigo: data.codigo || 'TEF_CONTEXTO_FISCAL_AUSENTE',
             fonte: 'local'
         });
+    }
+    // Pré-CRT / gate: encerra SSE e fecha o modal — toast já explica o bloqueio.
+    if (ModalTef && typeof ModalTef._fecharStream === 'function') {
+        ModalTef._fecharStream();
+    }
+    if (ModalTef && typeof ModalTef.fechar === 'function') {
+        ModalTef.fechar(true);
+    } else if (ModalTef && typeof ModalTef.encerrar === 'function') {
+        ModalTef.encerrar();
     }
 }
 
@@ -1469,10 +1490,15 @@ function respostaTefBloqueioPreAuth(data = {}, idempotencyKey = null) {
 }
 
 async function persistirVendaAguardandoTefPdv(dadosVenda) {
+    // Preserva intenção fiscal (emitir_fiscal / fluxo_venda). Persistência aguardando
+    // TEF não emite NFC-e; a emissão ocorre só após confirmar-tef.
     const payload = anexarChaveIdempotenciaVenda({
         ...dadosVenda,
         aguardar_autorizacao_tef: true,
-        emitir_fiscal: false,
+        emitir_fiscal: dadosVenda && dadosVenda.emitir_fiscal === true,
+        fluxo_venda: dadosVenda && dadosVenda.emitir_fiscal === true
+            ? 'fiscal'
+            : (dadosVenda && dadosVenda.fluxo_venda) || 'nao_fiscal',
         origem: 'PDV'
     });
     const terminalPayload = typeof getTerminalRequestData === 'function'
@@ -1496,8 +1522,11 @@ async function persistirVendaAguardandoTefPdv(dadosVenda) {
     return data;
 }
 
-async function confirmarVendaComTefPdv(vendaId, retornoTef) {
+async function confirmarVendaComTefPdv(vendaId, retornoTef, opcoes = {}) {
     const tefObj = montarObjetoTEF(retornoTef || {});
+    const emitirFiscal = opcoes.emitir_fiscal === true
+        || opcoes.emitirFiscal === true
+        || String(opcoes.fluxo_venda || '').toLowerCase() === 'fiscal';
     let body = {
         origem: 'PDV',
         tef_transacao_id: tefObj.transacao_id,
@@ -1505,7 +1534,9 @@ async function confirmarVendaComTefPdv(vendaId, retornoTef) {
         autorizacao: tefObj.autorizacao,
         bandeira: tefObj.bandeira,
         adquirente: tefObj.adquirente,
-        tef: tefObj
+        tef: tefObj,
+        emitir_fiscal: emitirFiscal,
+        fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal'
     };
     if (typeof getTerminalRequestData === 'function') {
         body = getTerminalRequestData(body);
@@ -7976,8 +8007,8 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
             const tefMisto = dados.pagamentos.find((p) => p && p.tef_transacao_id);
             const bloqueioMisto = dados.pagamentos.find((p) => p && p.autorizacaoIniciada === false);
             if (bloqueioMisto) {
+                // Toast já exibido em processarPagamentoTEF (pré-CRT).
                 vendaEmProcessamento = false;
-                showNotification(bloqueioMisto.mensagem || 'Autorização não iniciada.', 'warning');
                 return;
             }
             if (!tefMisto) {
@@ -7995,7 +8026,10 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
             if (ModalTefMisto && typeof ModalTefMisto.notificar === 'function') {
                 ModalTefMisto.notificar({ tipo: 'PERSISTINDO_VENDA', fonte: 'local' });
             }
-            const confMisto = await confirmarVendaComTefPdv(vendaAguardandoTefId, pagamentoFiscalAtual);
+            const confMisto = await confirmarVendaComTefPdv(vendaAguardandoTefId, pagamentoFiscalAtual, {
+                emitir_fiscal: Boolean(dados.emitir_fiscal),
+                fluxo_venda: dados.fluxo_venda
+            });
             vendaConfirmadaViaTef = true;
             if (ModalTefMisto && typeof ModalTefMisto.notificar === 'function') {
                 ModalTefMisto.notificar({
@@ -8014,6 +8048,12 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
             vendaEmProcessamento = false;
             pagamentoFiscalAtual = null;
             limparChaveIdempotenciaVenda();
+            if (dados.emitir_fiscal) {
+                processarFiscalPosPagamentoPosVenda(
+                    confMisto.venda_id || vendaAguardandoTefId,
+                    confMisto
+                );
+            }
             if (typeof finalizarPosVenda === 'function') {
                 finalizarPosVenda();
             }
@@ -8029,11 +8069,8 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                     venda_id: vendaAguardandoTefId
                 });
                 if (retornoTef && retornoTef.autorizacaoIniciada === false) {
+                    // Toast já exibido em processarPagamentoTEF (pré-CRT / TEF-14).
                     vendaEmProcessamento = false;
-                    showNotification(
-                        retornoTef.mensagem || 'Autorização não iniciada.',
-                        'warning'
-                    );
                     return;
                 }
                 const aprovadoTef = Boolean(
@@ -8083,7 +8120,10 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                     ModalTef.notificar({ tipo: 'PERSISTINDO_VENDA', fonte: 'local' });
                 }
                 try {
-                    const conf = await confirmarVendaComTefPdv(vendaAguardandoTefId, retornoTef);
+                    const conf = await confirmarVendaComTefPdv(vendaAguardandoTefId, retornoTef, {
+                        emitir_fiscal: Boolean(dados.emitir_fiscal),
+                        fluxo_venda: dados.fluxo_venda
+                    });
                     vendaConfirmadaViaTef = true;
                     if (ModalTef && typeof ModalTef.notificar === 'function') {
                         ModalTef.notificar({
@@ -8103,10 +8143,17 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                     vendaEmProcessamento = false;
                     pagamentoFiscalAtual = null;
                     limparChaveIdempotenciaVenda();
-                    imprimirCupomNaoFiscal(conf.venda_id || vendaAguardandoTefId, {
-                        ...dados,
-                        itens: dados.itens
-                    }, total, desconto, { automatico: true });
+                    if (dados.emitir_fiscal) {
+                        processarFiscalPosPagamentoPosVenda(
+                            conf.venda_id || vendaAguardandoTefId,
+                            conf
+                        );
+                    } else {
+                        imprimirCupomNaoFiscal(conf.venda_id || vendaAguardandoTefId, {
+                            ...dados,
+                            itens: dados.itens
+                        }, total, desconto, { automatico: true });
+                    }
                     if (typeof finalizarPosVenda === 'function') {
                         finalizarPosVenda();
                     }
@@ -8471,6 +8518,17 @@ async function cancelarVendaAtual() {
                       || 'TEF não confirmou o cancelamento. A transação permanece rastreável e a venda foi mantida.',
                     'warning'
                 );
+                // TEF-25: oferecer EST mock/bloqueado sem cancelar a venda em andamento.
+                if (typeof abrirEstornoTefPdv === 'function' && pagamentoFiscalAtual?.transacao_id) {
+                    const abrir = window.confirm(
+                        'Estorno real Destaxa está bloqueado para homologação.\nAbrir fluxo EST mockado (não cancela a venda)?'
+                    );
+                    if (abrir) {
+                        (typeof abrirEstornoTefPdvSeguro === 'function'
+                          ? abrirEstornoTefPdvSeguro
+                          : abrirEstornoTefPdv)(null, { tefTransacaoId: pagamentoFiscalAtual.transacao_id });
+                    }
+                }
                 return;
             }
         } catch (cancelError) {

@@ -20,6 +20,12 @@ const {
   calcularVNFSefaz,
   validarIdentidadeICMSTot
 } = require('./modeloTotais');
+const {
+  resolverRtcXmlNfceHabilitado,
+  montarXmlImpostoRtcItem,
+  montarXmlTotaisRtcNfce,
+  resultadoRtcItemValido
+} = require('./rtc/rtcXmlNfce');
 
 function normalizarCsosn(valor, padrao = '102') {
   const digits = String(valor ?? '').replace(/\D/g, '');
@@ -645,7 +651,12 @@ function ratearDescontoNosItens(itens, descontoTotal) {
   return itensComDesconto;
 }
 
-function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa }) {
+/**
+ * @param {object} args
+ * @param {object} [args.rtc] — RTC-05C: { habilitado?: boolean, itens?: Array<resultado calcularTributosRtc> }
+ *   Padrão desligado. Não recalcula; só serializa resultados já calculados.
+ */
+function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa, rtc = undefined }) {
   const dhEmi = nowDhEmi();
   const aamm = dhEmi.slice(2, 4) + dhEmi.slice(5, 7);
   const cNF = /^\d{8}$/.test(String(cNFTentativa || '')) ? String(cNFTentativa) : gerarCodigoNumerico();
@@ -763,6 +774,11 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa }) {
   let vDesc = 0;
   let vNF = totalFiscal;
 
+  const rtcOpcoes = rtc != null ? rtc : {};
+  const rtcXmlHabilitado = resolverRtcXmlNfceHabilitado(rtcOpcoes);
+  const rtcItensEntrada = Array.isArray(rtcOpcoes.itens) ? rtcOpcoes.itens : [];
+  const resultadosRtcEmitidos = [];
+
   const descricaoHomologacao = 'NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL';
 
   const errosItens = [];
@@ -798,6 +814,18 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa }) {
       ? descricaoHomologacao
       : item.produto_nome || 'PRODUTO';
 
+    let xmlRtcItem = '';
+    if (rtcXmlHabilitado) {
+      const resultadoRtc =
+        (item && item.tributosRtc) ||
+        rtcItensEntrada[idx] ||
+        null;
+      if (resultadoRtcItemValido(resultadoRtc)) {
+        xmlRtcItem = montarXmlImpostoRtcItem(resultadoRtc);
+        if (xmlRtcItem) resultadosRtcEmitidos.push(resultadoRtc);
+      }
+    }
+
     return `
       <det nItem="${idx + 1}">
         <prod>
@@ -831,7 +859,7 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa }) {
             <COFINSNT>
               <CST>07</CST>
             </COFINSNT>
-          </COFINS>
+          </COFINS>${xmlRtcItem}
         </imposto>
       </det>
     `;
@@ -882,6 +910,11 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa }) {
 
   const cMunFG = String(config.municipioCodigo || config.codigo_municipio || '2307304').replace(/\D/g, '');
   const tpImp = config.tpImp != null && config.tpImp !== '' ? config.tpImp : 4;
+
+  const xmlTotaisRtc =
+    rtcXmlHabilitado && resultadosRtcEmitidos.length
+      ? montarXmlTotaisRtcNfce(resultadosRtcEmitidos, vNF)
+      : '';
 
   const xmlSemAssinatura = `<?xml version="1.0" encoding="UTF-8"?>
 <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
@@ -953,7 +986,7 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa }) {
         <vCOFINS>0.00</vCOFINS>
         <vOutro>${formatNumber(totaisICMS.vOutro, 2)}</vOutro>
         <vNF>${formatNumber(vNF, 2)}</vNF>
-      </ICMSTot>
+      </ICMSTot>${xmlTotaisRtc}
     </total>
     <transp>
       <modFrete>9</modFrete>

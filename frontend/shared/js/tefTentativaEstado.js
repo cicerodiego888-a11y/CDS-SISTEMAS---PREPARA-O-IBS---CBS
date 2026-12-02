@@ -64,13 +64,35 @@
       };
     }
 
-    // Cancelamento pelo client/provedor pode chegar com status "negado" — priorizar a mensagem.
+    // Timeout/aborto do Client (09+078) → UNKNOWN; não liberar nova cobrança.
+    if (
+      financialState === 'UNKNOWN'
+      || data.inconclusivo === true
+      || codigo === 'TIMEOUT'
+      || codigo === '08'
+      || codigo === 'TEF_TIMEOUT_NO_RETRY'
+      || codigo === 'DESTAXA_CICLO_INCONCLUSIVO'
+      || /tempo de resposta foi excedido|problema de conex[aã]o/.test(mensagem)
+    ) {
+      return {
+        estado: ESTADOS.UNKNOWN,
+        podeNovaCobranca: false,
+        preservarEvidencias: true,
+        mensagemChave: 'DESCONHECIDO'
+      };
+    }
+
+    // Cancelamento explícito do operador/cliente (03/04). "pelo Client" (09) não basta.
     if (
       financialState === 'CONFIRMED_CANCELLED'
       || financialState === 'CANCELLED'
       || status === 'cancelado'
+      || codigo === '03'
+      || codigo === '04'
       || codigo === 'TEF_CONFIRMED_CANCELLED'
-      || /cancelad/.test(mensagem)
+      || (/cancelad/.test(mensagem)
+        && !/pelo client/.test(mensagem)
+        && !/tempo de resposta|excedid|conex[aã]o/.test(mensagem))
     ) {
       return {
         estado: ESTADOS.CONFIRMED_CANCELLED,

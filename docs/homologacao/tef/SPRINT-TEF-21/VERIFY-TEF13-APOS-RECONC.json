@@ -1,0 +1,82 @@
+{
+  "geradoEm": "2026-12-01T16:16:19.999Z",
+  "tef": {
+    "id": 13,
+    "venda_id": 83,
+    "status": "nao_realizada",
+    "nsu": null,
+    "autorizacao": null,
+    "idem_len": 43
+  },
+  "pend": [],
+  "venda": {
+    "id": 83,
+    "status": "cancelada",
+    "status_pagamento": "cancelada",
+    "cancelada": 1
+  },
+  "logs": [
+    {
+      "id": 199,
+      "tipo": "TEF14_RECONCILIACAO_EXPLICITA",
+      "msg": "Operador confirmou reconciliação como INEXISTENT"
+    },
+    {
+      "id": 198,
+      "tipo": "TEF_RECONCILIACAO_COMMIT_CONFIRMADO",
+      "msg": "Evidência assinada de COMMIT confirmado"
+    },
+    {
+      "id": 197,
+      "tipo": "TEF_RECONCILIACAO_LIBERADA",
+      "msg": "Evidência assinada de RELEASE persistido; COMMIT pendente"
+    },
+    {
+      "id": 196,
+      "tipo": "RECONCILIACAO_RESULTADO_TARDIO",
+      "msg": "Reconciliado como INEXISTENT"
+    },
+    {
+      "id": 195,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "msg": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada"
+    },
+    {
+      "id": 194,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "msg": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada"
+    },
+    {
+      "id": 193,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "msg": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada"
+    },
+    {
+      "id": 192,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "msg": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada"
+    },
+    {
+      "id": 191,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "msg": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada"
+    },
+    {
+      "id": 190,
+      "tipo": "MRT06_LEASE",
+      "msg": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)"
+    },
+    {
+      "id": 189,
+      "tipo": "DECISAO_RETRY",
+      "msg": "TEF_UNKNOWN_NO_RETRY"
+    },
+    {
+      "id": 188,
+      "tipo": "RETORNO",
+      "msg": "TX_CONTINUE bloqueado: reserva durável, identidade e resposta não foram confirmadas"
+    }
+  ],
+  "bloqueio": false,
+  "veredito": "LIBERADO PARA NOVA CRT MANUAL"
+}

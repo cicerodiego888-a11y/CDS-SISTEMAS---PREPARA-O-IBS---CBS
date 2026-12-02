@@ -26,6 +26,12 @@ const {
 } = require('./modeloTotais');
 const { resolverNomeDestinatarioNfe } = require('./nfeRetornoAutorizacao');
 const { resolverMunicipioDestinatario } = require('./municipioIbge');
+const {
+  resolverRtcXmlNfeVendaHabilitado,
+  montarXmlImpostoRtcItem,
+  montarXmlTotaisRtcNfe,
+  resultadoRtcItemValido
+} = require('./rtc/rtcXmlNfeVenda');
 
 /**
  * Propaga IE do cadastro do cliente para <dest>.
@@ -311,8 +317,10 @@ function ratearDescontoNosItens(itens, descontoTotal) {
  * @param {Array} args.itens
  * @param {number} args.numero
  * @param {object} [args.dadosNfe]
+ * @param {object} [args.rtc] — RTC-05B: { habilitado?: boolean, itens?: Array<resultado calcularTributosRtc> }
+ *   Padrão desligado. Não recalcula; só serializa resultados já calculados.
  */
-function buildNfeXml({ config, venda, itens, numero, dadosNfe = {} }) {
+function buildNfeXml({ config, venda, itens, numero, dadosNfe = {}, rtc = undefined }) {
   // RC3.16.11 — TRACE
   try {
     const { traceNfe } = require('./nfeTrace');
@@ -393,6 +401,11 @@ function buildNfeXml({ config, venda, itens, numero, dadosNfe = {} }) {
     ? ratearDescontoNosItens(itensFiscais, modeloTotais.vDesc)
     : itensFiscais.map((item) => ({ ...item, desconto_rateado: 0 }));
 
+  const rtcOpcoes = rtc != null ? rtc : (dadosNfe && dadosNfe.rtc) || {};
+  const rtcXmlHabilitado = resolverRtcXmlNfeVendaHabilitado(rtcOpcoes);
+  const rtcItensEntrada = Array.isArray(rtcOpcoes.itens) ? rtcOpcoes.itens : [];
+  const resultadosRtcEmitidos = [];
+
   let vProd = 0;
   let vDesc = 0;
   const dets = itensVenda.map((item, idx) => {
@@ -412,6 +425,18 @@ function buildNfeXml({ config, venda, itens, numero, dadosNfe = {} }) {
     const xProd = xmlEscape(String(item.produto_nome || 'PRODUTO').substring(0, 120));
     const csosn = String(item.csosn || '102');
     const orig = String(item.origem != null ? item.origem : '0');
+
+    let xmlRtcItem = '';
+    if (rtcXmlHabilitado) {
+      const resultadoRtc =
+        (item && item.tributosRtc) ||
+        rtcItensEntrada[idx] ||
+        null;
+      if (resultadoRtcItemValido(resultadoRtc)) {
+        xmlRtcItem = montarXmlImpostoRtcItem(resultadoRtc);
+        if (xmlRtcItem) resultadosRtcEmitidos.push(resultadoRtc);
+      }
+    }
 
     return `
     <det nItem="${idx + 1}">
@@ -440,7 +465,7 @@ function buildNfeXml({ config, venda, itens, numero, dadosNfe = {} }) {
           </ICMSSN102>
         </ICMS>
         <PIS><PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr></PIS>
-        <COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>
+        <COFINS><COFINSOutr><CST>49</CST><vBC>0.00</vBC><pCOFINS>0.00</pCOFINS><vCOFINS>0.00</vCOFINS></COFINSOutr></COFINS>${xmlRtcItem}
       </imposto>
     </det>`;
   }).join('');
@@ -580,6 +605,11 @@ function buildNfeXml({ config, venda, itens, numero, dadosNfe = {} }) {
     throw Object.assign(new Error(MSG_DEST_SEM_DOCUMENTO), { code: 'DEST_SEM_DOCUMENTO' });
   }
 
+  const xmlTotaisRtc =
+    rtcXmlHabilitado && resultadosRtcEmitidos.length
+      ? montarXmlTotaisRtcNfe(resultadosRtcEmitidos, vNF)
+      : '';
+
   const total = `
     <total>
       <ICMSTot>
@@ -602,7 +632,7 @@ function buildNfeXml({ config, venda, itens, numero, dadosNfe = {} }) {
         <vCOFINS>0.00</vCOFINS>
         <vOutro>${formatNumber(vOutro, 2)}</vOutro>
         <vNF>${formatNumber(vNF, 2)}</vNF>
-      </ICMSTot>
+      </ICMSTot>${xmlTotaisRtc}
     </total>`;
 
   const xmlSemAssinatura = compactarXml(`<?xml version="1.0" encoding="UTF-8"?>

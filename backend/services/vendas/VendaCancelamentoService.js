@@ -49,23 +49,56 @@ function anexarPoliticaSnapshotAuditoria(venda, contexto) {
 }
 
 function cancelarRecebimentosVenda(vendaId, callback) {
-  db.run(`
-    UPDATE venda_recebimentos
-    SET status = 'cancelado'
-    WHERE venda_id = ?
-      AND LOWER(COALESCE(tipo_recebimento, '')) IN ('fiscal', 'a')
-      AND COALESCE(status, 'aprovado') != 'cancelado'
-  `, [vendaId], (errA) => {
-    if (errA) return callback(errA);
+  // TEF-23: não marcar recebimento TEF como cancelado como se comprovasse estorno na adquirente.
+  const {
+    classificarEstadoFinanceiroTef,
+    CODIGOS
+  } = require('./VendaTefIntegridadeCancelamento');
 
-    db.run(`
-      UPDATE venda_recebimentos
-      SET status = 'cancelado'
-      WHERE venda_id = ?
-        AND LOWER(COALESCE(tipo_recebimento, '')) IN ('nao_fiscal', 'b')
-        AND COALESCE(status, 'aprovado') != 'cancelado'
-    `, [vendaId], callback);
-  });
+  db.all(
+    `
+    SELECT t.id, t.venda_id, t.status, t.nsu, t.autorizacao, t.valor, t.tipo,
+           t.bandeira, t.adquirente, t.provedor, t.payload_retorno
+    FROM tef_transacoes t
+    WHERE t.venda_id = ?
+       OR t.id = (SELECT tef_transacao_id FROM vendas WHERE id = ?)
+    `,
+    [vendaId, vendaId],
+    (tefErr, tefs) => {
+      if (tefErr) return callback(tefErr);
+
+      for (const tef of tefs || []) {
+        const classif = classificarEstadoFinanceiroTef(tef);
+        if (classif.permiteCancelamentoComercialSimples === false) {
+          const error = new Error(
+            classif.bloqueio?.mensagem
+              || 'Recebimento vinculado a TEF aprovada não pode ser baixado sem estorno financeiro confirmado.'
+          );
+          error.code = classif.bloqueio?.codigo || CODIGOS.TEF_APROVADA_SEM_ESTORNO_CONFIRMADO;
+          error.tef_integridade = classif;
+          return callback(error);
+        }
+      }
+
+      db.run(`
+        UPDATE venda_recebimentos
+        SET status = 'cancelado'
+        WHERE venda_id = ?
+          AND LOWER(COALESCE(tipo_recebimento, '')) IN ('fiscal', 'a')
+          AND COALESCE(status, 'aprovado') != 'cancelado'
+      `, [vendaId], (errA) => {
+        if (errA) return callback(errA);
+
+        db.run(`
+          UPDATE venda_recebimentos
+          SET status = 'cancelado'
+          WHERE venda_id = ?
+            AND LOWER(COALESCE(tipo_recebimento, '')) IN ('nao_fiscal', 'b')
+            AND COALESCE(status, 'aprovado') != 'cancelado'
+        `, [vendaId], callback);
+      });
+    }
+  );
 }
 
 function cancelarVendaPut(id, motivo, req, res) {

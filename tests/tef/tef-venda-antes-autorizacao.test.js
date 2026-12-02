@@ -118,7 +118,7 @@ async function main() {
     const src = lerSrc('frontend/pdv/js/pdv.js');
     const iPersist = src.indexOf('persistirVendaAguardandoTefPdv(dados)');
     const iTef = src.indexOf('processarPagamentoTEF(tipoTef, fluxoAB.valorA, 1, {');
-    const iConf = src.indexOf('confirmarVendaComTefPdv(vendaAguardandoTefId, retornoTef)');
+    const iConf = src.indexOf('confirmarVendaComTefPdv(vendaAguardandoTefId, retornoTef,');
     assert.ok(iPersist > 0);
     assert.ok(iTef > iPersist, 'TEF deve vir depois da persistência');
     assert.ok(iConf > iTef, 'confirmação simples deve vir depois do TEF');

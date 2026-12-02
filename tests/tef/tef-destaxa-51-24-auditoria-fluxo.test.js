@@ -111,12 +111,12 @@ test('6) 00 é SUCCESS / CONFIRMED_SUCCESS', () => {
   assert.strictEqual(fin.financialState, FINANCIAL_STATES.CONFIRMED_SUCCESS);
 });
 
-test('7) DISPLAY 99 → display_ack (entrada vazia) para continuaTransacao', () => {
+test('7) DISPLAY 99 de cartão → pinpad_ack_vazio (mantém ciclo; entrada vazia)', () => {
   const acao = parseAcaoSolicitada('mensagem=Insira/passe/aproxime o cartao');
   assert.strictEqual(acao.tipo, TIPOS_ACAO.DISPLAY);
   const resolucao = resolverRespostaContinuidade(acao, []);
   assert.strictEqual(resolucao.ok, true);
-  assert.strictEqual(resolucao.origem, 'display_ack');
+  assert.strictEqual(resolucao.origem, 'pinpad_ack_vazio');
   const entrada = buildContinuaInput(resolucao.resposta);
   assert.strictEqual(entrada.texto, '');
 });

@@ -17,6 +17,56 @@ const DocumentoTransitionService = require('./DocumentoTransitionService');
 const { financeiroPayloadCompleto } = require('./centralComprasFinanceiroBridge');
 const { revalidarParseMiipPersistido } = require('../../miip/utils/MiipRevalidacaoResultadoPersistido');
 
+/**
+ * RTC-06D.1 — chave nItem do item (persistido ou XML).
+ * @param {Object|null|undefined} item
+ * @returns {number|null}
+ */
+function chaveNItemRtc(item) {
+  if (!item || typeof item !== 'object') return null;
+  const raw = item.nItem ?? item.nitem;
+  if (raw == null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * RTC-06D.1 — mapa XML por nItem; sem nItem no DTO, usa posição 1-based.
+ * @param {Object[]} itensXml
+ * @returns {Map<number, Object>}
+ */
+function mapaItensXmlPorNItem(itensXml) {
+  const mapa = new Map();
+  (Array.isArray(itensXml) ? itensXml : []).forEach((itemXml, indice) => {
+    const n = chaveNItemRtc(itemXml);
+    if (n != null) {
+      if (!mapa.has(n)) mapa.set(n, itemXml);
+      return;
+    }
+    const posicional = indice + 1;
+    if (!mapa.has(posicional)) mapa.set(posicional, itemXml);
+  });
+  return mapa;
+}
+
+/**
+ * RTC-06D.1 — localiza item XML correspondente.
+ * Com nItem no persistido: associação exclusiva por nItem (sem fallback de índice).
+ * Sem nItem: índice como fallback seguro.
+ * @param {Object} itemPersistido
+ * @param {number} indice
+ * @param {Map<number, Object>} mapaPorNItem
+ * @param {Object[]} itensXml
+ * @returns {Object|null}
+ */
+function localizarItemXmlRtc(itemPersistido, indice, mapaPorNItem, itensXml) {
+  const n = chaveNItemRtc(itemPersistido);
+  if (n != null) {
+    return mapaPorNItem.has(n) ? mapaPorNItem.get(n) : null;
+  }
+  return Array.isArray(itensXml) ? (itensXml[indice] || null) : null;
+}
+
 class CentralComprasBridgeService {
   /**
    * @param {Object} [deps]
@@ -85,48 +135,94 @@ class CentralComprasBridgeService {
 
   /**
    * RC COMPRAS 5.4.1 — completa financeiro a partir do XML se parse antigo não tiver.
-   * Não reprocessa MIIP/itens; só enriquece pagamentos e totais financeiros.
+   * RTC-06D / 06D.1 — backfill de `rtc` de cabeçalho (se ausente) e de cada item
+   * sem `rtc`, por nItem (índice só como fallback). Nunca sobrescreve RTC existente
+   * nem altera campos financeiros já presentes. Não reprocessa MIIP; não recalcula.
    * @private
    */
   async _enriquecerFinanceiroDoXml(payload, xml) {
     if (!xml || typeof xml !== 'string') return payload;
 
-    if (financeiroPayloadCompleto(payload)) return payload;
+    const financeiroCompleto = financeiroPayloadCompleto(payload);
+    const precisaBackfillRtcCabecalho = !payload?.rtc;
+    const precisaBackfillRtcItens = Array.isArray(payload?.itens)
+      && payload.itens.some((item) => item && typeof item === 'object' && !item.rtc);
+
+    if (financeiroCompleto && !precisaBackfillRtcCabecalho && !precisaBackfillRtcItens) {
+      return payload;
+    }
 
     try {
       const NFeParserService = require('../../../shared/nfe/NFeParserService');
       const json = await NFeParserService.parse(xml);
-      const parcelasXml = Array.isArray(json.parcelas_detalhe) ? json.parcelas_detalhe : [];
-      const duplicatasXml = Array.isArray(json.duplicatas) ? json.duplicatas : [];
-      const gradeAtual = Array.isArray(payload.parcelas_detalhe) ? payload.parcelas_detalhe : [];
-      const gradeComVencimento = gradeAtual.length > 0
-        && gradeAtual.every((p) => String(p?.vencimento || p?.dVenc || '').trim().length >= 10);
 
-      return {
-        ...payload,
-        valor_ipi: payload.valor_ipi ?? json.valor_ipi ?? 0,
-        valor_icms_st: payload.valor_icms_st ?? json.valor_icms_st ?? 0,
-        valor_seguro: payload.valor_seguro ?? json.valor_seguro ?? 0,
-        forma_pagamento: payload.forma_pagamento || json.forma_pagamento || null,
-        condicao_pagamento: payload.condicao_pagamento || json.condicao_pagamento || null,
-        pagamentos: (payload.pagamentos && payload.pagamentos.length)
-          ? payload.pagamentos
-          : (json.pagamentos || []),
-        duplicatas: (payload.duplicatas && payload.duplicatas.length)
-          ? payload.duplicatas
-          : duplicatasXml,
-        parcelas_detalhe: gradeComVencimento
-          ? gradeAtual
-          : (parcelasXml.length ? parcelasXml : gradeAtual),
-        parcelas: parcelasXml.length
-          ? parcelasXml.length
-          : (payload.parcelas || json.parcelas || 1),
-        data_vencimento: payload.data_vencimento
-          || json.data_vencimento
-          || parcelasXml[0]?.vencimento
-          || null,
-        valor_total_nota: payload.valor_total_nota || json.valor_total_nota
-      };
+      let resultado = payload;
+
+      if (!financeiroCompleto) {
+        const parcelasXml = Array.isArray(json.parcelas_detalhe) ? json.parcelas_detalhe : [];
+        const duplicatasXml = Array.isArray(json.duplicatas) ? json.duplicatas : [];
+        const gradeAtual = Array.isArray(payload.parcelas_detalhe) ? payload.parcelas_detalhe : [];
+        const gradeComVencimento = gradeAtual.length > 0
+          && gradeAtual.every((p) => String(p?.vencimento || p?.dVenc || '').trim().length >= 10);
+
+        resultado = {
+          ...payload,
+          valor_ipi: payload.valor_ipi ?? json.valor_ipi ?? 0,
+          valor_icms_st: payload.valor_icms_st ?? json.valor_icms_st ?? 0,
+          valor_seguro: payload.valor_seguro ?? json.valor_seguro ?? 0,
+          forma_pagamento: payload.forma_pagamento || json.forma_pagamento || null,
+          condicao_pagamento: payload.condicao_pagamento || json.condicao_pagamento || null,
+          pagamentos: (payload.pagamentos && payload.pagamentos.length)
+            ? payload.pagamentos
+            : (json.pagamentos || []),
+          duplicatas: (payload.duplicatas && payload.duplicatas.length)
+            ? payload.duplicatas
+            : duplicatasXml,
+          parcelas_detalhe: gradeComVencimento
+            ? gradeAtual
+            : (parcelasXml.length ? parcelasXml : gradeAtual),
+          parcelas: parcelasXml.length
+            ? parcelasXml.length
+            : (payload.parcelas || json.parcelas || 1),
+          data_vencimento: payload.data_vencimento
+            || json.data_vencimento
+            || parcelasXml[0]?.vencimento
+            || null,
+          valor_total_nota: payload.valor_total_nota || json.valor_total_nota
+        };
+      }
+
+      // RTC-06D.1 — cabeçalho e itens de forma independente; nunca sobrescreve rtc existente.
+      if (precisaBackfillRtcCabecalho || precisaBackfillRtcItens) {
+        const itensXml = Array.isArray(json.itens) ? json.itens : [];
+        const mapaXml = mapaItensXmlPorNItem(itensXml);
+        const itensBase = Array.isArray(resultado.itens) ? resultado.itens : [];
+        let mudouRtc = false;
+
+        let rtcCabecalho = resultado.rtc;
+        if (!rtcCabecalho && json?.rtc) {
+          rtcCabecalho = json.rtc;
+          mudouRtc = true;
+        }
+
+        const itensNovos = itensBase.map((item, indice) => {
+          if (!item || typeof item !== 'object' || item.rtc) return item;
+          const itemXml = localizarItemXmlRtc(item, indice, mapaXml, itensXml);
+          if (!itemXml?.rtc) return item;
+          mudouRtc = true;
+          return { ...item, rtc: itemXml.rtc };
+        });
+
+        if (mudouRtc) {
+          resultado = {
+            ...resultado,
+            ...(resultado.rtc ? {} : (rtcCabecalho ? { rtc: rtcCabecalho } : {})),
+            itens: itensNovos
+          };
+        }
+      }
+
+      return resultado;
     } catch {
       return payload;
     }

@@ -1,0 +1,49 @@
+{
+  "sprint": "TEF-36",
+  "registradoEm": "2026-12-01T21:12:00.000Z",
+  "causa": {
+    "arquivo": "backend/services/tef/TefManager.js",
+    "funcao": "_criarBootstrapSeguranca",
+    "variavel": "linhaAtiva",
+    "erro": "Assignment to constant variable",
+    "wrap": "DestaxaNativeHostClient._enviarBootstrapSeguranca → Recuperação/autorização do bootstrap falhou"
+  },
+  "correcao": {
+    "linhaAtiva": "const → let",
+    "sincronizarHostSeguranca_explicito": "força SECURITY_BOOTSTRAP no harness quando true",
+    "tefId_status": "resolver vínculo/slot antes do diagnóstico (histórico sem data-tef-id)",
+    "diagnostico_sem_id": "falha soft sem envelope throw",
+    "host_crashed": "reiniciar() no bootstrap de diagnóstico"
+  },
+  "evidencia_ui": {
+    "iniciar": "TEF35_TX_START_AUTORIZADO_SEM_EXECUCAO",
+    "diagnostico_antes": "TEF28_EST_SEGURANCA_BLOQUEADA + transactionId obrigatório + host OFFLINE",
+    "causa_ui": "modal abriu sem tef_transacao_id na query; iniciar usou fallback do slot"
+  },
+  "restricoes": {
+    "crt": false,
+    "est_financeiro": false,
+    "fiscal": false,
+    "bypass_seguranca": false,
+    "permit_consumido": false,
+    "reconciliacao_admin": false,
+    "commit": false
+  },
+  "testes": {
+    "tef-36": "6 ok",
+    "tef-27": "10 ok",
+    "tef-28": "13 ok",
+    "tef-29": "11 ok",
+    "tef-30": "9 ok",
+    "tef-31": "7 ok",
+    "tef-32": "6 ok",
+    "tef-33": "6 ok",
+    "tef-34": "5 ok",
+    "tef-35": "9 ok"
+  },
+  "runtime_electron": {
+    "status": "PENDENTE_RESTART",
+    "motivo": "processo npm start ainda com código pré-patch; host pode estar OFFLINE após TypeError"
+  },
+  "veredito": "Correção aplicada e testada; EST real não autorizado."
+}

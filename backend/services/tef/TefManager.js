@@ -63,8 +63,18 @@ const ESTADOS_TRAVA_RESULTADO_TARDIO = Object.freeze({
 const STATUS_POR_RECONCILIACAO = Object.freeze({
   [FINANCIAL_STATES.CONFIRMED_SUCCESS]: tefContrato.STATUS.APROVADO,
   [FINANCIAL_STATES.CONFIRMED_DENIED]: tefContrato.STATUS.NEGADO,
-  CANCELLED: tefContrato.STATUS.CANCELADO
+  CANCELLED: tefContrato.STATUS.CANCELADO,
+  /** Não houve cobrança na adquirente — distinto de CANCELLED (cancelamento financeiro). */
+  [FINANCIAL_STATES.INEXISTENT]: tefContrato.STATUS.NAO_REALIZADA
 });
+
+function fingerprintDerivadoDeIdempotency(idempotencyKey) {
+  const chave = String(idempotencyKey || '').trim();
+  if (!chave) return null;
+  // TEF-21: UNKNOWN/legado pode não ter persistencia.fingerprint; derivação estável
+  // a partir da idempotency_key para fechar identidade na reconciliação oficial.
+  return crypto.createHash('sha256').update(chave, 'utf8').digest('hex').slice(0, 32);
+}
 
 function identidadeTransacaoPersistida(linha) {
   const payload = linha?.payload_retorno || {};
@@ -76,11 +86,14 @@ function identidadeTransacaoPersistida(linha) {
     error.code = 'TEF_RECONCILIACAO_IDENTIDADE_DIVERGENTE';
     throw error;
   }
+  const idempotencyKey = linha?.idempotency_key || persistencia.idempotency_key || null;
+  const fingerprint = persistencia.fingerprint
+    || fingerprintDerivadoDeIdempotency(idempotencyKey);
   return {
     transactionId: linha?.id != null ? String(linha.id) : null,
     operation_id: persistencia.operation_id || linha?.codigo_transacao || null,
-    idempotency_key: linha?.idempotency_key || persistencia.idempotency_key || null,
-    fingerprint: persistencia.fingerprint || null
+    idempotency_key: idempotencyKey,
+    fingerprint
   };
 }
 
@@ -353,7 +366,9 @@ class TefManager {
       const linhasParaBloqueio = [...porId.values()];
       const transactionId = contexto.transactionId == null ? null : String(contexto.transactionId);
       const operation = contexto.operation || null;
-      const linhaAtiva = transactionId
+      // TEF-36 — `let`: TEF aprovada de EST não está em pendências e precisa
+      // ser resolvida depois via obterTransacaoPorId (reassignment legítima).
+      let linhaAtiva = transactionId
         ? linhasParaBloqueio.find((linha) => String(linha.id) === transactionId)
         : null;
       const continuidadeAtiva = this._continuidadeCrt
@@ -374,6 +389,26 @@ class TefManager {
         && intent.allowedOperations.includes('TX_START')
         && intent.allowedOperations.includes('TX_CONTINUE')
         && intent.allowedOperations.includes('TX_FINALIZE');
+      // TEF-35 — EST homologação TEF-28: intent tipado sobre TEF já aprovada.
+      const {
+        INTENT_PURPOSE_TEF28_EST,
+        intentEstTef28Valido
+      } = require('./tefNativeHostIntentEst');
+      const intentEstTef28 = intentEstTef28Valido(intent, transactionId);
+      if (!linhaAtiva && intentEstTef28 && transactionId) {
+        const linhaEst = await new Promise((resolve) => {
+          if (typeof repository.obterTransacaoPorId !== 'function') {
+            resolve(null);
+            return;
+          }
+          repository.obterTransacaoPorId(Number(transactionId), (err, row) => {
+            resolve(err ? null : (row || null));
+          });
+        });
+        if (linhaEst && String(linhaEst.status || '').toLowerCase() === 'aprovado') {
+          linhaAtiva = linhaEst;
+        }
+      }
       const execucaoAutorizada = Boolean(
         transactionId
         && linhaAtiva
@@ -385,7 +420,10 @@ class TefManager {
         && (operation === 'TX_START'
           || (continuidadeAtiva && ['TX_CONTINUE', 'TX_FINALIZE'].includes(operation))
           || intentCicloAutomaticoContinue
-          || intentCicloAutomaticoFinalize)
+          || intentCicloAutomaticoFinalize
+          || (intentEstTef28
+            && intent?.purpose === INTENT_PURPOSE_TEF28_EST
+            && ['TX_START', 'TX_CONTINUE', 'TX_FINALIZE'].includes(operation)))
       );
       const semOutrasPendencias = execucaoAutorizada
         && linhasParaBloqueio.every((linha) => String(linha.id) === transactionId);
@@ -401,13 +439,13 @@ class TefManager {
       const blockedIdentities = linhasParaBloqueio
         .filter((linha) => !permitExcluiIdentidade(permit, linha))
         .map((linha) => {
+          const identidade = identidadeTransacaoPersistida(linha);
           const payload = linha.payload_retorno || {};
-          const persistencia = payload.persistencia || {};
           return {
-            transactionId: String(linha.id),
-            operation_id: persistencia.operation_id || linha.codigo_transacao || null,
-            idempotency_key: linha.idempotency_key || persistencia.idempotency_key || null,
-            fingerprint: persistencia.fingerprint || null,
+            transactionId: identidade.transactionId,
+            operation_id: identidade.operation_id,
+            idempotency_key: identidade.idempotency_key,
+            fingerprint: identidade.fingerprint,
             status: 'pendente',
             financialState: payload.resultadoTardio?.financialState
               || payload.financialState
@@ -1952,7 +1990,7 @@ class TefManager {
   /**
    * Reconciliação explícita (operador) de transação com resultado tardio.
    * Só depois do desfecho da chamada nativa; nunca envia nova autorização.
-   * @param {{financialState: 'CONFIRMED_SUCCESS'|'CONFIRMED_DENIED'|'CANCELLED', usuario: string, observacao: string}} dados
+   * @param {{financialState: 'CONFIRMED_SUCCESS'|'CONFIRMED_DENIED'|'CANCELLED'|'INEXISTENT', usuario: string, observacao: string}} dados
    */
   async reconciliarResultadoTardio(transacaoId, dados = {}) {
     this._exigirConfiguracaoCriptografica();
@@ -2127,9 +2165,25 @@ class TefManager {
         error.code = 'TEF_NATIVE_HOST_BOOTSTRAP_FALHOU';
         throw error;
       }
+      // TEF-21: bootstrap prévio exige host READY; preparar antes (host frio / sem CRT).
+      if (typeof cliente.prepararHostParaReconciliacao === 'function') {
+        const hostPrevio = await cliente.prepararHostParaReconciliacao(id);
+        if (!hostPrevio?.sucesso || !hostPrevio.hostSessionId) {
+          const error = new Error(
+            hostPrevio?.mensagem || 'NativeHost indisponível para bootstrap pré-reconciliação'
+          );
+          error.code = hostPrevio?.codigo || 'TEF_NATIVE_HOST_INDISPONIVEL';
+          throw error;
+        }
+      }
       const bootstrapPrevio = await cliente.atualizarBootstrapSeguranca();
       if (!bootstrapPrevio?.sucesso) {
-        const error = new Error(bootstrapPrevio?.mensagem || 'Bootstrap não reconheceu a identidade persistida');
+        const error = new Error(
+          bootstrapPrevio?.mensagem
+            || (bootstrapPrevio?.codigo === 'HOST_BUSY'
+              ? 'NativeHost ocupado ou não READY durante bootstrap pré-reconciliação'
+              : 'Bootstrap não reconheceu a identidade persistida')
+        );
         error.code = bootstrapPrevio?.codigo || 'TEF_NATIVE_HOST_BOOTSTRAP_FALHOU';
         throw error;
       }
@@ -2896,8 +2950,267 @@ class TefManager {
       });
     });
   }
+
+  /**
+   * TEF-35 — envelope oficial Native Host (mesmo CRT):
+   * registra `_emExecucao` + `nativeHostIntent` durante `fn`.
+   */
+  async runWithNativeHostIntent(spec = {}, fn) {
+    const transactionId = spec.transactionId == null ? '' : String(spec.transactionId);
+    if (!transactionId) {
+      const err = new Error('transactionId obrigatório para nativeHostIntent');
+      err.code = 'TEF_INTENT_SEM_TRANSACTION_ID';
+      throw err;
+    }
+    if (typeof fn !== 'function') {
+      const err = new Error('Callback obrigatório para runWithNativeHostIntent');
+      err.code = 'TEF_INTENT_SEM_CALLBACK';
+      throw err;
+    }
+    if (this._emExecucao.has(transactionId)) {
+      return {
+        ok: false,
+        codigo: 'TEF_EM_EXECUCAO',
+        mensagem: 'Já existe operação TEF em execução para este transactionId.',
+        transactionId,
+        dll_chamada_financeira: false,
+        tx_start_enviado: false
+      };
+    }
+
+    const {
+      INTENT_PURPOSE_TEF28_EST,
+      OPERACOES_TX_EST
+    } = require('./tefNativeHostIntentEst');
+    const allowedOperations = Array.isArray(spec.allowedOperations)
+      ? spec.allowedOperations.map((op) => String(op).toUpperCase())
+      : [...OPERACOES_TX_EST];
+    const purpose = spec.purpose || null;
+
+    this._emExecucao.add(transactionId);
+    try {
+      return await this._nativeHostIntent.run({
+        transactionId,
+        allowedOperations,
+        purpose,
+        tef28: purpose === INTENT_PURPOSE_TEF28_EST || spec.tef28 === true,
+        operacaoDestaxa: spec.operacaoDestaxa || null,
+        diagnostico: spec.diagnostico === true
+      }, () => fn({
+        transactionId,
+        allowedOperations,
+        purpose,
+        emExecucao: true
+      }));
+    } finally {
+      this._emExecucao.delete(transactionId);
+    }
+  }
+
+  /**
+   * TEF-35 — executa callback sob intent EST homologação TEF-28.
+   * Não consome permit TEF-28 e não chama DLL por si só.
+   */
+  async executarNoEnvelopeEstHomologacaoTef28(ctx = {}, fn) {
+    const {
+      INTENT_PURPOSE_TEF28_EST,
+      OPERACOES_TX_EST
+    } = require('./tefNativeHostIntentEst');
+    const tefTransacaoId = ctx.tefTransacaoId != null ? ctx.tefTransacaoId : ctx.tef_transacao_id;
+    return this.runWithNativeHostIntent({
+      transactionId: tefTransacaoId,
+      allowedOperations: OPERACOES_TX_EST,
+      purpose: INTENT_PURPOSE_TEF28_EST,
+      tef28: true,
+      operacaoDestaxa: 'EST',
+      diagnostico: ctx.diagnostico === true
+    }, fn);
+  }
+
+  /**
+   * TEF-35 — diagnóstico de autorização TX_START EST (sem TX_START / sem DLL financeira).
+   * Com sincronizarHost=true, envia apenas SECURITY_BOOTSTRAP ao Native Host.
+   */
+  async diagnosticarAutorizacaoTxStartEstTef28({
+    tefTransacaoId = null,
+    sincronizarHost = false,
+    jaNoEnvelope = false,
+    linhaTransacaoOverride = null
+  } = {}) {
+    const {
+      INTENT_PURPOSE_TEF28_EST,
+      OPERACOES_TX_EST,
+      avaliarAutorizacaoTxStartEstTef28
+    } = require('./tefNativeHostIntentEst');
+    const idRaw = tefTransacaoId == null ? null : String(tefTransacaoId).trim();
+    const id = idRaw && idRaw !== 'null' && idRaw !== 'undefined' ? idRaw : null;
+
+    // TEF-36 — sem transactionId não entra no envelope (evita TypeError/mensagem opaca).
+    if (!id) {
+      return {
+        autorizavel: false,
+        contextoTefManagerRegistrado: false,
+        intentAutorizado: false,
+        txStartAutorizado: false,
+        purpose: INTENT_PURPOSE_TEF28_EST,
+        allowedOperations: OPERACOES_TX_EST,
+        hostBootstrap: null,
+        motivo: 'tef_transacao_id obrigatório para diagnóstico/autorização TX_START EST.',
+        dll_chamada_financeira: false,
+        est_executado: false,
+        crt_chamada: false,
+        tx_start_enviado: false
+      };
+    }
+
+    const carregarLinha = async () => {
+      if (linhaTransacaoOverride) return linhaTransacaoOverride;
+      if (!id || typeof repository.obterTransacaoPorId !== 'function') return null;
+      return new Promise((resolve) => {
+        repository.obterTransacaoPorId(Number(id), (err, row) => {
+          resolve(err ? null : (row || null));
+        });
+      });
+    };
+
+    const carregarPendenciasOutras = async () => {
+      try {
+        await this.recarregarPendencias();
+      } catch (_) { /* best-effort */ }
+      const linhas = await new Promise((resolve, reject) => {
+        repository.listarTransacoesPendentes((err, rows) => (err ? reject(err) : resolve(rows || [])));
+      }).catch(() => []);
+      return (linhas || []).filter((l) => String(l.id) !== String(id));
+    };
+
+    const avaliarLocal = async (intent, emExecucao) => {
+      const linha = await carregarLinha();
+      // Com override de linha (harness), não misturar pendências do DB oficial/teste.
+      const pendenciasOutras = linhaTransacaoOverride
+        ? []
+        : await carregarPendenciasOutras();
+      const local = avaliarAutorizacaoTxStartEstTef28({
+        intent,
+        emExecucao,
+        transactionId: id,
+        operation: 'TX_START',
+        linhaTransacao: linha,
+        pendenciasOutras
+      });
+      return {
+        ...local,
+        contextoTefManagerRegistrado: emExecucao === true,
+        intentAutorizado: local.intentValido === true,
+        txStartAutorizado: local.autorizavel === true,
+        purpose: INTENT_PURPOSE_TEF28_EST,
+        allowedOperations: OPERACOES_TX_EST,
+        hostBootstrap: null,
+        dll_chamada_financeira: false,
+        est_executado: false,
+        crt_chamada: false,
+        tx_start_enviado: false
+      };
+    };
+
+    if (jaNoEnvelope === true) {
+      const intent = this._nativeHostIntent.getStore();
+      const emExecucao = id ? this._emExecucao.has(id) : false;
+      const local = await avaliarLocal(intent, emExecucao);
+      if (!sincronizarHost || !local.autorizavel) return local;
+      return this._sincronizarBootstrapDiagnosticoEst(id, local);
+    }
+
+    return this.executarNoEnvelopeEstHomologacaoTef28({
+      tefTransacaoId: id,
+      diagnostico: true
+    }, async ({ transactionId }) => {
+      const intent = this._nativeHostIntent.getStore();
+      const local = await avaliarLocal(intent, true);
+      if (!sincronizarHost) {
+        return {
+          ...local,
+          transactionId,
+          mensagem: local.motivo
+        };
+      }
+      return this._sincronizarBootstrapDiagnosticoEst(transactionId, local);
+    });
+  }
+
+  async _sincronizarBootstrapDiagnosticoEst(transactionId, local) {
+    try {
+      if (!this._nativeHostClient
+        || typeof this._nativeHostClient._sincronizarBootstrapSeguranca !== 'function') {
+        return {
+          ...local,
+          hostBootstrap: { ok: false, motivo: 'cliente_native_host_ausente' }
+        };
+      }
+      if (this._nativeHostClient._estado !== 'READY'
+        && this._nativeHostClient._estado !== 'BUSY') {
+        // TEF-36 — CRASHED/STOPPED não recuperam via iniciar(); reinicia explicitamente.
+        const estadoAntes = this._nativeHostClient._estado;
+        let ok = false;
+        if (estadoAntes === 'CRASHED' || estadoAntes === 'STOPPED') {
+          if (typeof this._nativeHostClient.reiniciar === 'function') {
+            const r = await this._nativeHostClient.reiniciar();
+            ok = r && r.sucesso === true;
+          }
+        } else {
+          ok = await this._nativeHostClient.iniciar();
+        }
+        if (!ok) {
+          return {
+            ...local,
+            autorizavel: false,
+            txStartAutorizado: false,
+            hostBootstrap: {
+              ok: false,
+              motivo: 'native_host_indisponivel',
+              estado: this._nativeHostClient._estado,
+              estadoAntes
+            },
+            motivo: 'Native Host indisponível para SECURITY_BOOTSTRAP de diagnóstico.'
+          };
+        }
+      }
+      const sync = await this._nativeHostClient._sincronizarBootstrapSeguranca({
+        operation: 'TX_START',
+        transactionId: String(transactionId)
+      });
+      const autorizavel = local.autorizavel
+        && sync.ok === true
+        && sync.permitAuthorized === true;
+      return {
+        ...local,
+        autorizavel,
+        txStartAutorizado: autorizavel,
+        hostBootstrap: {
+          ok: sync.ok === true,
+          permitAuthorized: sync.permitAuthorized === true,
+          mensagem: sync.mensagem || null
+        },
+        motivo: autorizavel
+          ? 'SECURITY_BOOTSTRAP autorizou TX_START EST TEF-28 (sem TX_START/DLL financeira).'
+          : (sync.mensagem || local.motivo || 'Bootstrap não autorizou TX_START EST.'),
+        tx_start_enviado: false,
+        dll_chamada_financeira: false
+      };
+    } catch (error) {
+      return {
+        ...local,
+        autorizavel: false,
+        txStartAutorizado: false,
+        hostBootstrap: { ok: false, erro: error.message },
+        motivo: error.message || 'Falha no bootstrap de diagnóstico EST.',
+        tx_start_enviado: false,
+        dll_chamada_financeira: false
+      };
+    }
+  }
 }
 
 module.exports = new TefManager();
 module.exports.ESTADOS_TRAVA_RESULTADO_TARDIO = ESTADOS_TRAVA_RESULTADO_TARDIO;
+module.exports.STATUS_POR_RECONCILIACAO = STATUS_POR_RECONCILIACAO;
 module.exports.TefManager = TefManager;

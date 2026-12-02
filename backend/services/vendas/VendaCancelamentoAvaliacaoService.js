@@ -17,6 +17,9 @@ const {
 } = require('../fechamento-fiscal/NfceSituacaoFiscalService');
 const { extrairChaveEProtocoloAutorizados } = require('../fiscal/utils');
 const { calcularPrazoCancelamentoNfce } = require('../fiscal/fiscalDateTime');
+const {
+  avaliarTefParaCancelamentoVenda
+} = require('./VendaTefIntegridadeCancelamento');
 
 const STATUS_NUNCA_TRANSMITIDA = new Set(['configuracao_pendente', 'erro_validacao']);
 const STATUS_AUTORIZADA_LOCAL = new Set(['autorizada', 'cancelamento_rejeitado']);
@@ -94,7 +97,29 @@ async function avaliarCancelamentoVenda(vendaId, deps = {}) {
   };
 
   if (base.venda_cancelada) {
-    return bloquear(base, 'VENDA_JA_CANCELADA', `A venda #${id} já está cancelada.`);
+    // TEF-23: mesmo cancelada, reporta divergência se ainda houver TEF aprovada.
+    const integridadeTef = await avaliarTefParaCancelamentoVenda(id, { db: database }).catch(() => null);
+    const out = bloquear(base, 'VENDA_JA_CANCELADA', `A venda #${id} já está cancelada.`);
+    if (integridadeTef?.divergencia) {
+      out.divergencia_tef = integridadeTef.divergencia;
+      out.tef_integridade = integridadeTef;
+    }
+    return out;
+  }
+
+  // TEF-23: bloquear cancelamento comercial simples com TEF aprovada sem estorno confirmado.
+  // Não altera status TEF; não marca recebimento como prova de estorno na adquirente.
+  const integridadeTef = await avaliarTefParaCancelamentoVenda(id, { db: database });
+  if (integridadeTef && integridadeTef.cancelar_venda_permitido === false) {
+    return {
+      ...bloquear(
+        base,
+        integridadeTef.bloqueio?.codigo || 'TEF_APROVADA_SEM_ESTORNO_CONFIRMADO',
+        integridadeTef.mensagem || integridadeTef.bloqueio?.mensagem
+      ),
+      tef_integridade: integridadeTef,
+      cancelar_nfce: false
+    };
   }
 
   const st = String((nfce && nfce.status) || '').toLowerCase();

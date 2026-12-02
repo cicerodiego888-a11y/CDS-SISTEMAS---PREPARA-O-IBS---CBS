@@ -1,0 +1,83 @@
+{
+  "geradoEm": "2026-12-01T15:46:31.514Z",
+  "contrato": {
+    "endpoint": "POST /api/tef/transacao/13/reconciliar",
+    "payload": {
+      "financialState": "INEXISTENT",
+      "confirmacao_explicita": true,
+      "observacao": "GO autorizado homologação: classificação NÃO COBRADA / NÃO HOUVE COBRANÇA confirmada pelo responsável pela homologação. TEF-13 / venda 83 cancelada; R$ 1,00 débito 2026-12-01 ~11:58-12:01 BRT; Client 78; sem NSU/autorização local; financialState=INEXISTENT. Sem nova cobrança. Sprint TEF-20."
+    },
+    "usuarioSimulado": "homologacao-po",
+    "nota": [
+      "INEXISTENT = NÃO COBRADA no contrato FINANCIAL_STATES / ESTADOS_FINANCEIROS_RECONCILIACAO.",
+      "STATUS_POR_RECONCILIACAO do reconciliarResultadoTardio: só SUCCESS/DENIED/CANCELLED.",
+      "Path admin INEXISTENT (51.27) é só id=1 — não aplicável.",
+      "API HTTP local indisponível; invocação = mesmo serviço do endpoint."
+    ]
+  },
+  "antes": {
+    "tef": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "idem_len": 43,
+      "payload_len": 3425
+    },
+    "pend": [
+      {
+        "id": 13,
+        "status": "pendente"
+      }
+    ],
+    "venda": {
+      "id": 83,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1
+    },
+    "bloqueio": true
+  },
+  "resultado": null,
+  "erro": {
+    "code": "MODULE_NOT_FOUND",
+    "message": "Cannot find module 'C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\docs\\backend\\services\\tef\\TefManager'\nRequire stack:\n- C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\docs\\homologacao\\tef\\SPRINT-TEF-20\\_exec-reconciliar-tef13.cjs",
+    "stack": [
+      "Error: Cannot find module 'C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\docs\\backend\\services\\tef\\TefManager'",
+      "Require stack:",
+      "- C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\docs\\homologacao\\tef\\SPRINT-TEF-20\\_exec-reconciliar-tef13.cjs",
+      "    at Module._resolveFilename (node:internal/modules/cjs/loader:1517:15)",
+      "    at wrapResolveFilename (node:internal/modules/cjs/loader:1071:27)",
+      "    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1095:10)",
+      "    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1122:12)",
+      "    at Module._load (node:internal/modules/cjs/loader:1294:5)"
+    ]
+  },
+  "depois": {
+    "tef": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "idem_len": 43,
+      "payload_len": 3425
+    },
+    "pend": [
+      {
+        "id": 13,
+        "status": "pendente"
+      }
+    ],
+    "venda": {
+      "id": 83,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1
+    },
+    "bloqueio": true
+  },
+  "veredito": "AINDA BLOQUEADO",
+  "motivo": "Reconciliação oficial recusada: MODULE_NOT_FOUND — Cannot find module 'C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\docs\\backend\\services\\tef\\TefManager'\nRequire stack:\n- C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\docs\\homologacao\\tef\\SPRINT-TEF-20\\_exec-reconciliar-tef13.cjs"
+}

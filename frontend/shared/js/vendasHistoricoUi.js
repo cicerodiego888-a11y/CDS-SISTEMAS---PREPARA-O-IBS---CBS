@@ -432,6 +432,16 @@ function montarHtmlAcoesHistoricoVenda(venda, opcoes = {}) {
                             <i class="fas fa-file-alt fa-fw me-2 text-muted"></i>Resumo NFC-e / TEF
                         </button>
                     </li>
+                    ${Number(venda.tef_transacao_id) || String(venda.forma_pagamento || '').toLowerCase().indexOf('cartao') >= 0 ? `
+                    <li>
+                        <button type="button" class="dropdown-item py-2 btn-estorno-tef-menu"
+                            data-venda-id="${id}"
+                            data-tef-id="${Number(venda.tef_transacao_id) || ''}"
+                            title="Clique para diagnóstico EST (não executa automaticamente)"
+                            onclick="event.preventDefault();event.stopPropagation();acionarEstornoTefHistorico(${id},${Number(venda.tef_transacao_id) || 'null'})">
+                            <i class="fas fa-credit-card fa-fw me-2 text-muted"></i><span class="est-menu-rotulo">Estorno TEF (EST — mock/bloqueado)</span>
+                        </button>
+                    </li>` : ''}
                     ${Number(venda.nfce_id) ? `
                     <li>
                         <button type="button" class="dropdown-item py-2" onclick="visualizarXmlNfce(${Number(venda.nfce_id)})">
@@ -447,6 +457,91 @@ function montarHtmlAcoesHistoricoVenda(venda, opcoes = {}) {
     `;
 }
 
+/** TEF-32 — caminho canônico da UI EST (compartilhado PDV/ERP). */
+const CDS_TEF_ESTORNO_UI_SRC = '/pdv/js/pdvTefEstornoUi.js';
+let cdsTefEstornoUiPromise = null;
+
+function cdsTefEstornoUiDisponivel() {
+    return typeof window.abrirEstornoTefPdvSeguro === 'function'
+        || typeof window.abrirEstornoTefPdv === 'function';
+}
+
+function carregarScriptTefEstornoUiHistorico() {
+    if (cdsTefEstornoUiDisponivel()) {
+        return Promise.resolve(true);
+    }
+    if (cdsTefEstornoUiPromise) return cdsTefEstornoUiPromise;
+
+    cdsTefEstornoUiPromise = new Promise((resolve, reject) => {
+        const boot = (typeof window !== 'undefined' && window.CDS_BOOT_ID)
+            ? String(window.CDS_BOOT_ID)
+            : String(Date.now());
+        const src = `${CDS_TEF_ESTORNO_UI_SRC}?cdsBoot=${encodeURIComponent(boot)}`;
+        const existente = document.querySelector(`script[data-cds-tef-estorno-ui="1"]`);
+        if (existente) {
+            existente.addEventListener('load', () => resolve(cdsTefEstornoUiDisponivel()), { once: true });
+            existente.addEventListener('error', () => {
+                cdsTefEstornoUiPromise = null;
+                reject(new Error(`Falha ao carregar ${CDS_TEF_ESTORNO_UI_SRC}`));
+            }, { once: true });
+            return;
+        }
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = false;
+        script.dataset.cdsTefEstornoUi = '1';
+        script.onload = () => resolve(cdsTefEstornoUiDisponivel());
+        script.onerror = () => {
+            cdsTefEstornoUiPromise = null;
+            script.remove();
+            reject(new Error(`Falha ao carregar ${CDS_TEF_ESTORNO_UI_SRC}`));
+        };
+        document.head.appendChild(script);
+    });
+    return cdsTefEstornoUiPromise;
+}
+
+/**
+ * TEF-32 — clique do menu EST no histórico.
+ * Garante carga da UI e abre diagnóstico (mesmo bloqueado). Não inicia EST sozinho.
+ */
+function acionarEstornoTefHistorico(vendaId, tefTransacaoId) {
+    const opcoes = {
+        tefTransacaoId: tefTransacaoId != null && tefTransacaoId !== ''
+            ? Number(tefTransacaoId)
+            : null
+    };
+    const abrir = () => {
+        if (typeof window.abrirEstornoTefPdvSeguro === 'function') {
+            return window.abrirEstornoTefPdvSeguro(vendaId, opcoes);
+        }
+        if (typeof window.abrirEstornoTefPdv === 'function') {
+            return window.abrirEstornoTefPdv(vendaId, opcoes);
+        }
+        const msg = 'UI EST não carregada (pdvTefEstornoUi.js).';
+        if (typeof showNotification === 'function') showNotification(msg, 'danger');
+        else alert(msg);
+        return null;
+    };
+
+    if (cdsTefEstornoUiDisponivel()) {
+        return abrir();
+    }
+
+    return carregarScriptTefEstornoUiHistorico()
+        .then((ok) => {
+            if (!ok) throw new Error('pdvTefEstornoUi.js carregou sem exportar abrirEstornoTefPdv.');
+            return abrir();
+        })
+        .catch((err) => {
+            console.error('[Histórico EST]', err);
+            const msg = err && err.message ? err.message : 'Falha ao carregar UI EST.';
+            if (typeof showNotification === 'function') showNotification(msg, 'danger');
+            else alert(msg);
+            return null;
+        });
+}
+
 window.montarHtmlPagamentosHistoricoVenda = montarHtmlPagamentosHistoricoVenda;
 window.montarHtmlAcoesHistoricoVenda = montarHtmlAcoesHistoricoVenda;
 window.historicoVendaModoFiscalAtivo = historicoVendaModoFiscalAtivo;
@@ -457,4 +552,6 @@ window.moduloFiscalDisponivelHistorico = moduloFiscalDisponivelHistorico;
 window.vendaHistoricoTemNfe = vendaHistoricoTemNfe;
 window.montarHtmlNfeVinculadaHistorico = montarHtmlNfeVinculadaHistorico;
 window.abrirDanfeNfeHistorico = abrirDanfeNfeHistorico;
+window.acionarEstornoTefHistorico = acionarEstornoTefHistorico;
+window.carregarScriptTefEstornoUiHistorico = carregarScriptTefEstornoUiHistorico;
 window.visualizarXmlNfce = visualizarXmlNfce;

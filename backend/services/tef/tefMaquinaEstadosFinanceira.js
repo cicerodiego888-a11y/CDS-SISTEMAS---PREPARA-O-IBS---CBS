@@ -104,6 +104,14 @@ function aplicarResultadoTardio(registro = {}, evento = {}) {
     };
   }
   let destino = ESTADOS.UNKNOWN;
+  const mensagemEvento = String(evento.mensagem || evento.parametros?.mensagem || '').toLowerCase();
+  const respostaEvento = String(
+    evento.parametros?.transacao_resposta || evento.transacao_resposta || ''
+  ).replace(/^0+/, '');
+  const timeoutAbort = codigo === 'TIMEOUT'
+    || codigo === '08'
+    || respostaEvento === '78'
+    || /tempo de resposta foi excedido|problema de conex[aã]o/.test(mensagemEvento);
   if (codigo === '00') {
     if (!evento.nsu || !evento.autorizacao) {
       const error = new Error('Aprovação tardia exige NSU e autorização');
@@ -111,9 +119,11 @@ function aplicarResultadoTardio(registro = {}, evento = {}) {
       throw error;
     }
     destino = ESTADOS.CONFIRMED_SUCCESS;
+  } else if (timeoutAbort) {
+    destino = ESTADOS.UNKNOWN;
   } else if (RECUSA_CONFIRMADA.has(codigo)) {
     destino = ESTADOS.CONFIRMED_DENIED;
-  } else if (codigo === 'TIMEOUT' || codigo === '08' || codigo === '') {
+  } else if (codigo === '') {
     destino = ESTADOS.UNKNOWN;
   }
   if ((origem === ESTADOS.CONFIRMED_SUCCESS || origem === ESTADOS.CONFIRMED_DENIED) && destino === origem) {

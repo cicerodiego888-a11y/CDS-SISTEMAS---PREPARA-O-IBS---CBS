@@ -48,14 +48,26 @@ test('erro antes da autorização = NOT_STARTED e libera nova forma', () => {
 
 test('cancelamento confirmado libera nova tentativa', () => {
   const c = Tent.classificarTentativa({
-    status: 'negado',
-    mensagem: 'Transação cancelada pelo Client.',
+    status: 'cancelado',
+    mensagem: 'Transação cancelada pelo operador.',
     retryAllowed: false,
-    codigo: 'TEF_CONFIRMED_DENIED_NO_RETRY'
+    codigo: '03'
   });
   assert.strictEqual(c.estado, Tent.ESTADOS.CONFIRMED_CANCELLED);
   assert.strictEqual(c.podeNovaCobranca, true);
   assert.match(Tent.mensagemOperador(c), /cancelado/i);
+});
+
+test('mensagem "cancelada pelo Client" sem evidência de operador não é cancelamento do cliente', () => {
+  const c = Tent.classificarTentativa({
+    status: 'negado',
+    mensagem: 'Transação cancelada pelo Client.',
+    financialState: 'CONFIRMED_DENIED',
+    retryAllowed: false,
+    codigo: '09'
+  });
+  assert.notStrictEqual(c.estado, Tent.ESTADOS.CONFIRMED_CANCELLED);
+  assert.strictEqual(c.estado, Tent.ESTADOS.CONFIRMED_DECLINED);
 });
 
 test('recusa confirmada libera nova tentativa', () => {
@@ -71,15 +83,28 @@ test('recusa confirmada libera nova tentativa', () => {
 
 test('retryAllowed=false em cancelamento NÃO vira inconclusivo na idempotência', () => {
   const c = Idem.classificarResposta({
-    status: 'negado',
-    mensagem: 'Transação cancelada pelo Client.',
+    status: 'cancelado',
+    mensagem: 'Transação cancelada pelo operador.',
     retryAllowed: false,
-    codigo: 'TEF_CONFIRMED_DENIED_NO_RETRY'
+    codigo: '03'
   });
   assert.strictEqual(c.estado, Idem.ESTADOS.NEGADO);
   assert.strictEqual(c.inconclusivo, false);
   assert.strictEqual(c.negado, true);
   assert.strictEqual(c.cancelado, true);
+});
+
+test('09 "pelo Client" com timeout 078 fica inconclusivo (não cancelamento)', () => {
+  const c = Idem.classificarResposta({
+    status: 'negado',
+    mensagem: 'Tempo de resposta foi excedido. Isso pode ser momentaneo. Tente novamente',
+    financialState: 'UNKNOWN',
+    retryAllowed: false,
+    codigo: '09'
+  });
+  assert.strictEqual(c.inconclusivo, true);
+  assert.strictEqual(c.negado, false);
+  assert.strictEqual(c.cancelado, undefined);
 });
 
 test('nova tentativa após cancelamento usa nova idempotency key', () => {
@@ -88,8 +113,9 @@ test('nova tentativa após cancelamento usa nova idempotency key', () => {
   const a = g.obterOuCriarChave({ tipo: 'cartao_debito', valor: 1, venda_id: 72 });
   g.marcarEnviado(a.chave);
   g.registrarResultado(a.chave, {
-    status: 'negado',
-    mensagem: 'Transação cancelada pelo Client.',
+    status: 'cancelado',
+    mensagem: 'Transação cancelada pelo operador.',
+    codigo: '03',
     retryAllowed: false
   });
   assert.strictEqual(g.snapshot().estado, Idem.ESTADOS.NEGADO);

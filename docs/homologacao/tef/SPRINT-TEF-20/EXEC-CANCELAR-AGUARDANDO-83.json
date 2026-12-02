@@ -1,0 +1,51 @@
+{
+  "geradoEm": "2026-12-01T15:38:17.032Z",
+  "procedimento": "cancelarAguardandoPorRecusa (UPDATE vendas only)",
+  "vendaId": 83,
+  "elegivel": true,
+  "changes": 1,
+  "antes": {
+    "id": 83,
+    "status": "cancelada",
+    "status_pagamento": "aguardando_pagamento",
+    "cancelada": 1,
+    "tef_transacao_id": null
+  },
+  "depois": {
+    "id": 83,
+    "status": "cancelada",
+    "status_pagamento": "cancelada",
+    "cancelada": 1,
+    "tef_transacao_id": null
+  },
+  "tef13": {
+    "antes": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "idem_len": 43,
+      "payload_len": 3425
+    },
+    "depois": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "idem_len": 43,
+      "payload_len": 3425
+    },
+    "preservada": true
+  },
+  "pendentes": [
+    {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente"
+    }
+  ],
+  "bloqueioExclusividade": true,
+  "crtExecutado": false
+}

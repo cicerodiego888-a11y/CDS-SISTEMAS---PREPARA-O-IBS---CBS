@@ -66,13 +66,34 @@
       return { estado: ESTADOS.APROVADO, inconclusivo: false, aprovado: true, negado: false };
     }
 
+    // Timeout/aborto do Client (09+078) NÃO é recusa nem cancelamento do operador.
+    const inconclusivo = data.inconclusivo === true
+      || financialState === 'UNKNOWN'
+      || status === 'pendente'
+      || codigo === 'TIMEOUT'
+      || codigo === '08'
+      || codigo === 'TEF_UNKNOWN'
+      || codigo === 'TEF_TIMEOUT_NO_RETRY'
+      || codigo === 'DESTAXA_CICLO_INCONCLUSIVO'
+      || codigo === 'TEF_NETWORK'
+      || meta.httpStatus === 0
+      || meta.networkError === true
+      || /tempo de resposta foi excedido|problema de conex[aã]o/.test(mensagem);
+    if (inconclusivo) {
+      return { estado: ESTADOS.INCONCLUSIVO, inconclusivo: true, aprovado: false, negado: false };
+    }
+
     // retryAllowed=false NÃO implica UNKNOWN: negado/cancelado confirmados liberam nova tentativa.
-    // Mensagem de cancelamento pelo Client pode vir com status "negado".
+    // "cancelada pelo Client" (código Destaxa 09) ≠ cancelamento explícito do operador/cliente.
     const canceladoConfirmado = financialState === 'CONFIRMED_CANCELLED'
       || financialState === 'CANCELLED'
       || status === 'cancelado'
+      || codigo === '03'
+      || codigo === '04'
       || codigo === 'TEF_CONFIRMED_CANCELLED'
-      || /cancelad/.test(mensagem);
+      || (/cancelad/.test(mensagem)
+        && !/pelo client/.test(mensagem)
+        && !/tempo de resposta|excedid|conex[aã]o/.test(mensagem));
     const negadoConfirmado = !canceladoConfirmado && (
       financialState === 'CONFIRMED_DENIED'
       || status === 'negado'
@@ -88,19 +109,6 @@
         negado: true,
         cancelado: canceladoConfirmado === true
       };
-    }
-
-    const inconclusivo = data.inconclusivo === true
-      || financialState === 'UNKNOWN'
-      || status === 'pendente'
-      || codigo === 'TIMEOUT'
-      || codigo === 'TEF_UNKNOWN'
-      || codigo === 'DESTAXA_CICLO_INCONCLUSIVO'
-      || codigo === 'TEF_NETWORK'
-      || meta.httpStatus === 0
-      || meta.networkError === true;
-    if (inconclusivo) {
-      return { estado: ESTADOS.INCONCLUSIVO, inconclusivo: true, aprovado: false, negado: false };
     }
     return { estado: ESTADOS.NEGADO, inconclusivo: false, aprovado: false, negado: true };
   }

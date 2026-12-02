@@ -297,16 +297,26 @@ function validarBootstrapSeguranca(autorizacao, chavePublica, hostSessionId, rev
   }
 }
 
+function statusOperacionalPorFinancialStateReconciliacao(financialState) {
+  if (financialState === FINANCIAL_STATES.CONFIRMED_SUCCESS) return 'aprovado';
+  if (financialState === FINANCIAL_STATES.CONFIRMED_DENIED) return 'negado';
+  if (financialState === FINANCIAL_STATES.CANCELLED || financialState === 'CANCELLED') {
+    return 'cancelado';
+  }
+  /** Não cobrada — distinto de cancelamento financeiro. */
+  if (financialState === FINANCIAL_STATES.INEXISTENT) return 'nao_realizada';
+  return null;
+}
+
 function validarAutorizacaoReconciliacao(autorizacao, chavePublica, hostSessionId) {
   const claims = autorizacao?.claims;
-  const estadosFinais = ['CONFIRMED_SUCCESS', 'CONFIRMED_DENIED', 'CANCELLED'];
-  const statusEsperado = claims?.financialState === 'CONFIRMED_SUCCESS'
-    ? 'aprovado'
-    : claims?.financialState === 'CONFIRMED_DENIED'
-      ? 'negado'
-      : claims?.financialState === 'CANCELLED'
-        ? 'cancelado'
-        : null;
+  const estadosFinais = [
+    FINANCIAL_STATES.CONFIRMED_SUCCESS,
+    FINANCIAL_STATES.CONFIRMED_DENIED,
+    FINANCIAL_STATES.CANCELLED || 'CANCELLED',
+    FINANCIAL_STATES.INEXISTENT
+  ];
+  const statusEsperado = statusOperacionalPorFinancialStateReconciliacao(claims?.financialState);
   if (!claims
     || claims.version !== 1
     || !String(claims.authorizationId || '')
@@ -316,6 +326,7 @@ function validarAutorizacaoReconciliacao(autorizacao, chavePublica, hostSessionI
     || ![null, undefined].includes(claims.idempotency_key) && typeof claims.idempotency_key !== 'string'
     || ![null, undefined].includes(claims.fingerprint) && typeof claims.fingerprint !== 'string'
     || !estadosFinais.includes(claims.financialState)
+    || !statusEsperado
     || claims.recordStatus !== (claims.phase === 'release' ? 'pendente' : statusEsperado)
     || claims.resultStatus !== statusEsperado
     || !String(claims.usuario || '').trim()
@@ -396,6 +407,7 @@ module.exports = {
   serializarClaimsBootstrapSeguranca,
   validarBootstrapSeguranca,
   ESTADOS_BOOTSTRAP,
+  statusOperacionalPorFinancialStateReconciliacao,
   validarAutorizacaoReconciliacao,
   criarCapabilityAutorizacaoReconciliacao,
   consumirCapabilityAutorizacaoReconciliacao,

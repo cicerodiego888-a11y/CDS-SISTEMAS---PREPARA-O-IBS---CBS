@@ -1,0 +1,61 @@
+{
+  "geradoEm": "2026-12-01T18:02:20.734Z",
+  "tef14": {
+    "id": 14,
+    "venda_id": 86,
+    "status": "aprovado",
+    "valor": 1,
+    "tipo": "cartao_debito",
+    "nsu": "2904",
+    "autorizacao": "211139",
+    "bandeira": "Visa",
+    "adquirente": "Userede",
+    "provedor": "destaxa",
+    "criado_em": "2026-12-01 17:12:07",
+    "atualizado_em": "2026-12-01 17:12:32"
+  },
+  "classif14": {
+    "estado": "TEF_APROVADA_SEM_ESTORNO",
+    "financialState": "UNCHANGED",
+    "permiteCancelamentoComercialSimples": false,
+    "esperado": "TEF_APROVADA_SEM_ESTORNO"
+  },
+  "venda86": {
+    "id": 86,
+    "status": "cancelada",
+    "cancelada": 1,
+    "status_pagamento": "quitada",
+    "tef_transacao_id": 14,
+    "total": 1,
+    "data_cancelamento": "2026-12-01 17:19:31"
+  },
+  "cancel": {
+    "id": 25,
+    "venda_id": 86,
+    "motivo": "apenas teste de venda",
+    "usuario_id": 1,
+    "data_cancelamento": "2026-12-01 17:19:31"
+  },
+  "recebimentos": [
+    {
+      "id": 83,
+      "status": "cancelado",
+      "tef_transacao_id": 14,
+      "nsu": "2904",
+      "autorizacao": "211139"
+    }
+  ],
+  "tef13": {
+    "id": 13,
+    "status": "nao_realizada",
+    "nsu": null,
+    "autorizacao": null
+  },
+  "pendentes": 0,
+  "evidenciaEstornoExterno": {
+    "tef14_status_ainda_aprovado": true,
+    "nsu_preservado": true,
+    "autorizacao_preservada": true,
+    "sem_mudanca_nesta_sprint": true
+  }
+}

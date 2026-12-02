@@ -318,9 +318,11 @@ class DestaxaRealAdapter extends BaseAdapter {
       }),
       transacaoId: null,
       transactionAttempted: false,
+      autorizacaoIniciada: false,
       tipo_erro: extra.tipoErro || 'pre_condicao',
       readiness: extra.readiness || null,
-      preparacao: checks
+      preparacao: checks,
+      ...(extra.preValidacaoAmbiente ? { preValidacaoAmbiente: extra.preValidacaoAmbiente } : {})
     };
   }
 
@@ -359,12 +361,6 @@ class DestaxaRealAdapter extends BaseAdapter {
 
     const operacao = this._resolverOperacao(dados);
     checks.operation = operacao;
-    if (!OPERACOES_REAIS_PERMITIDAS.includes(operacao)) {
-      return bloquear(
-        ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
-        `Operação ${operacao} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
-      );
-    }
 
     const valorCentavos = this._resolverValorCentavos(dados);
     checks.valueCents = valorCentavos;
@@ -375,20 +371,67 @@ class DestaxaRealAdapter extends BaseAdapter {
       );
     }
 
-    // MRT-50.67 — homologação reservada: somente débito (antes de LOAD/INIT/TX).
-    const homologDebito = validarContextoHomologacaoDebito({
-      ambiente,
-      tipoPdv: dados.tipo,
-      valorCentavos,
-      modoAdapter: this.modo
-    });
-    checks.homologacaoDebito = {
-      ok: homologDebito.ok === true,
-      tipo: homologDebito.tipoNormalizado || normalizarTipoTef(dados.tipo) || null,
-      codigo: homologDebito.ok ? null : homologDebito.codigo
-    };
-    if (!homologDebito.ok) {
-      return bloquear(homologDebito.codigo, homologDebito.mensagem);
+    // TEF-28 — permit tipado ISSUED (débito/crédito/PIX) com sessão ativa; gate env permanece OFF.
+    let tef28Meta = null;
+    try {
+      const {
+        encontrarPermitPagamentoIssuidoTef28,
+        detectarContornoCliente
+      } = require('../destaxa/destaxaHomologacaoTef28Ativacao');
+      if (detectarContornoCliente(dados)) {
+        return bloquear('TEF28_CONTORNO_CLIENTE_RECUSADO', 'Parâmetros do cliente não contornam TEF-28');
+      }
+      const achado = encontrarPermitPagamentoIssuidoTef28({
+        modalidade: dados.tipo,
+        valorCentavos,
+        vendaId: dados.venda_id != null ? Number(dados.venda_id) : null,
+        slotId: dados.slot_id || dados.tef28_slot_id || null
+      });
+      if (achado.ok) tef28Meta = achado.permitMeta;
+      checks.tef28 = {
+        encontrada: achado.ok === true,
+        slotId: achado.permitMeta?.slotId || null,
+        codigo: achado.ok ? null : (achado.codigo || null)
+      };
+    } catch (_) {
+      checks.tef28 = { encontrada: false, slotId: null, codigo: null };
+    }
+
+    if (!OPERACOES_REAIS_PERMITIDAS.includes(operacao)) {
+      const pixTef28 = operacao === OPERACOES.PIX
+        && tef28Meta
+        && String(tef28Meta.operacao || '').toUpperCase() === OPERACOES.PIX;
+      if (!pixTef28) {
+        return bloquear(
+          ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+          `Operação ${operacao} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
+        );
+      }
+    }
+
+    // MRT-50.67 — homologação reservada: somente débito (exceto slot TEF-28 tipado).
+    if (!tef28Meta) {
+      const homologDebito = validarContextoHomologacaoDebito({
+        ambiente,
+        tipoPdv: dados.tipo,
+        valorCentavos,
+        modoAdapter: this.modo
+      });
+      checks.homologacaoDebito = {
+        ok: homologDebito.ok === true,
+        tipo: homologDebito.tipoNormalizado || normalizarTipoTef(dados.tipo) || null,
+        codigo: homologDebito.ok ? null : homologDebito.codigo
+      };
+      if (!homologDebito.ok) {
+        return bloquear(homologDebito.codigo, homologDebito.mensagem);
+      }
+    } else {
+      checks.homologacaoDebito = {
+        ok: true,
+        tipo: normalizarTipoTef(dados.tipo) || tef28Meta.modalidade,
+        codigo: null,
+        viaTef28: true
+      };
     }
 
     const configService = this._configService();
@@ -410,6 +453,68 @@ class DestaxaRealAdapter extends BaseAdapter {
     }
     if (!checks.configuration.pinpadEnabled || !portaConfigurada) {
       return bloquear(ERROS.DESTAXA_INVALID_CONFIGURATION, 'PinPad não habilitado ou sem porta COM configurada');
+    }
+
+    // TEF-14 — pré-validação passiva (sem API oficial). Bloqueia só com evidência
+    // confiável de tabela EMV expirada / timeout cloud recente. Nunca afirma OK de rede.
+    // Executada antes de LOAD/INIT/NativeHost para não abrir canal de pagamento.
+    // Com config/sdk injetados (harness de teste) a leitura do log real é omitida,
+    // salvo override explícito (_vspagueLogTexto / _forcarPreValidacaoAmbiente).
+    const harnessTeste = Boolean(this._configServiceInjetado || this._sdkDetectorInjetado);
+    const forcarPre = dados._forcarPreValidacaoAmbiente === true
+      || dados._vspagueLogTexto != null
+      || typeof dados._preValidacaoAmbienteOverride === 'function'
+      || Boolean(dados._vspagueLogPath);
+    const pularPre = dados._skipPreValidacaoAmbiente === true
+      || (harnessTeste && !forcarPre);
+    if (!pularPre) {
+      const {
+        avaliarPreValidacaoAmbiente
+      } = require('../destaxa/destaxaPreValidacaoAmbiente');
+      const preAmbiente = typeof dados._preValidacaoAmbienteOverride === 'function'
+        ? dados._preValidacaoAmbienteOverride()
+        : avaliarPreValidacaoAmbiente({
+          logPath: dados._vspagueLogPath || undefined,
+          textoLog: dados._vspagueLogTexto != null ? dados._vspagueLogTexto : undefined,
+          janelaMs: dados._preValidacaoJanelaMs,
+          agoraMs: dados._preValidacaoAgoraMs
+        });
+      checks.preValidacaoAmbiente = {
+        mecanismoOficialDisponivel: preAmbiente.mecanismoOficialDisponivel === true,
+        ambienteConfirmadoPronto: false,
+        status: preAmbiente.status || null,
+        codigo: preAmbiente.codigo || null,
+        bloquear: preAmbiente.bloquear === true,
+        tcpTlsNaoGaranteAplicacao: preAmbiente.tcpTlsNaoGaranteAplicacao === true
+      };
+      if (preAmbiente.bloquear === true) {
+        return {
+          pronto: false,
+          resposta: this._respostaBloqueio(
+            preAmbiente.codigo || ERROS.DESTAXA_AMBIENTE_TABELA_EMV_EXPIRADA,
+            preAmbiente.mensagem
+              || 'Ambiente TEF indisponível ou tabela EMV expirada. Solicite a atualização oficial à Destaxa/ACB antes de iniciar o pagamento.',
+            checks,
+            {
+              tipoErro: 'pre_crt_ambiente',
+              preValidacaoAmbiente: {
+                status: preAmbiente.status,
+                evidencias: preAmbiente.evidencias || null,
+                diagnostico: preAmbiente.diagnostico || null
+              }
+            }
+          )
+        };
+      }
+    } else {
+      checks.preValidacaoAmbiente = {
+        mecanismoOficialDisponivel: false,
+        ambienteConfirmadoPronto: false,
+        status: 'OMITIDA_HARNESS_TESTE',
+        codigo: null,
+        bloquear: false,
+        tcpTlsNaoGaranteAplicacao: true
+      };
     }
 
     if (!(await this.bridge.isLoaded())) {
@@ -494,8 +599,11 @@ class DestaxaRealAdapter extends BaseAdapter {
       parcelas
     });
     const gateAberto = transacaoRealHabilitada();
+    const operacaoEfetiva = tef28Meta?.operacao
+      ? String(tef28Meta.operacao).toUpperCase()
+      : OPERACOES.CRT;
     checks.crt = {
-      operation: OPERACOES.CRT,
+      operation: operacaoEfetiva,
       valueCents: valorCentavos,
       input: entradaCrt.texto,
       tipoPdv: tipoPdv || null,
@@ -519,7 +627,7 @@ class DestaxaRealAdapter extends BaseAdapter {
       canal: 'pdv_oficial'
     };
     let autorizacaoExcepcionalId = null;
-    if (!gateAberto) {
+    if (!gateAberto && !tef28Meta) {
       const {
         encontrarAutorizacaoIssuidaCompativel
       } = require('../destaxa/destaxaAutorizacaoExcepcional');
@@ -546,12 +654,13 @@ class DestaxaRealAdapter extends BaseAdapter {
         authorizationId: null,
         status: null,
         codigo: null,
-        vinculo: vinculoOperacional
+        vinculo: vinculoOperacional,
+        viaTef28: Boolean(tef28Meta)
       };
     }
 
     const contexto = {
-      operacao: OPERACOES.CRT,
+      operacao: operacaoEfetiva,
       valorCentavos,
       camposEntrada: entradaCrt.campos,
       tipoPdv,
@@ -559,11 +668,12 @@ class DestaxaRealAdapter extends BaseAdapter {
       formaPagamentoDestaxa,
       clientInitializationCode: checks.client.clientInitializationCode,
       autorizacaoExcepcionalId,
+      tef28: tef28Meta,
       vinculoOperacional,
       checks
     };
 
-    if (!gateAberto && !autorizacaoExcepcionalId) {
+    if (!gateAberto && !autorizacaoExcepcionalId && !tef28Meta) {
       return {
         pronto: false,
         readiness: READINESS_REAL,
@@ -581,7 +691,8 @@ class DestaxaRealAdapter extends BaseAdapter {
       pronto: true,
       readiness: READINESS_REAL,
       contexto,
-      autorizacaoExcepcionalId
+      autorizacaoExcepcionalId,
+      tef28: tef28Meta
     };
   }
 
@@ -635,7 +746,10 @@ class DestaxaRealAdapter extends BaseAdapter {
         provedor: PROVIDER,
         transacaoId: resultado.contexto?.transactionId || null,
         codigo: resultado.codigoDestaxa || resultado.codigo || null,
-        mensagem: resultado.descricao || resultado.mensagem || '',
+        mensagem: parametros.mensagem
+          || resultado.mensagem
+          || resultado.descricao
+          || '',
         payloadRetorno: {
           operacao: OPERACOES.CRT,
           codigoDestaxa: resultado.codigoDestaxa || null,
@@ -682,47 +796,79 @@ class DestaxaRealAdapter extends BaseAdapter {
       return preparo.resposta;
     }
 
-    // TEF-DESTAXA-51.02 — consumo atômico da autorização excepcional ANTES de TX
+    // TEF-DESTAXA-51.02 / TEF-28 — consumo atômico do permit ANTES de TX
     let exceptionalPermit = null;
     const authExcepcionalId = preparo.autorizacaoExcepcionalId
       || preparo.contexto?.autorizacaoExcepcionalId
       || dados.autorizacaoExcepcionalId
       || null;
+    const tef28Meta = preparo.tef28 || preparo.contexto?.tef28 || null;
     if (!transacaoRealHabilitada()) {
-      if (!authExcepcionalId) {
+      if (tef28Meta) {
+        const {
+          consumirPermitFaseTef28Atomico,
+          FASES
+        } = require('../destaxa/destaxaHomologacaoTef28Ativacao');
+        const consumo28 = consumirPermitFaseTef28Atomico({
+          slot_id: tef28Meta.slotId,
+          fase: FASES.PAGAMENTO,
+          modalidade: preparo.contexto?.tipoPdv || dados.tipo || tef28Meta.modalidade,
+          valor_centavos: preparo.contexto?.valorCentavos,
+          venda_id: tef28Meta.vendaId != null ? tef28Meta.vendaId : dados.venda_id,
+          confirmacao_manual_operador: dados.confirmacao_manual_operador === true
+            || dados.confirmar_operador === true
+        });
+        if (!consumo28.ok || !consumo28.permit) {
+          return this._respostaBloqueio(
+            consumo28.codigo || ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
+            consumo28.mensagem || 'Falha ao consumir permit TEF-28',
+            {
+              ...(preparo.contexto?.checks || {}),
+              tef28Consumo: {
+                ok: false,
+                codigo: consumo28.codigo || null,
+                slotId: tef28Meta.slotId
+              }
+            },
+            { tipoErro: 'gate_financeiro', readiness: READINESS_REAL }
+          );
+        }
+        exceptionalPermit = consumo28.permit;
+      } else if (!authExcepcionalId) {
         return this._respostaBloqueio(
           ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
           `Transação Destaxa real desabilitada: ${REAL_TRANSACTION_ENV} != 1`,
           preparo.contexto?.checks || {},
           { tipoErro: 'gate_financeiro', readiness: READINESS_REAL }
         );
+      } else {
+        const {
+          consumirAutorizacaoExcepcionalAtomico
+        } = require('../destaxa/destaxaAutorizacaoExcepcional');
+        const consumo = consumirAutorizacaoExcepcionalAtomico({
+          authorizationId: authExcepcionalId,
+          valorCentavos: preparo.contexto?.valorCentavos,
+          tipoPdv: preparo.contexto?.tipoPdv || dados.tipo,
+          operacao: preparo.contexto?.operacao || OPERACOES.CRT,
+          vinculo: preparo.contexto?.vinculoOperacional || null
+        });
+        if (!consumo.ok || !consumo.permit) {
+          return this._respostaBloqueio(
+            consumo.codigo || ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
+            consumo.mensagem || 'Falha ao consumir autorização excepcional',
+            {
+              ...(preparo.contexto?.checks || {}),
+              autorizacaoExcepcionalConsumo: {
+                ok: false,
+                codigo: consumo.codigo || null,
+                authorizationId: authExcepcionalId
+              }
+            },
+            { tipoErro: 'gate_financeiro', readiness: READINESS_REAL }
+          );
+        }
+        exceptionalPermit = consumo.permit;
       }
-      const {
-        consumirAutorizacaoExcepcionalAtomico
-      } = require('../destaxa/destaxaAutorizacaoExcepcional');
-      const consumo = consumirAutorizacaoExcepcionalAtomico({
-        authorizationId: authExcepcionalId,
-        valorCentavos: preparo.contexto?.valorCentavos,
-        tipoPdv: preparo.contexto?.tipoPdv || dados.tipo,
-        operacao: preparo.contexto?.operacao || OPERACOES.CRT,
-        vinculo: preparo.contexto?.vinculoOperacional || null
-      });
-      if (!consumo.ok || !consumo.permit) {
-        return this._respostaBloqueio(
-          consumo.codigo || ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
-          consumo.mensagem || 'Falha ao consumir autorização excepcional',
-          {
-            ...(preparo.contexto?.checks || {}),
-            autorizacaoExcepcionalConsumo: {
-              ok: false,
-              codigo: consumo.codigo || null,
-              authorizationId: authExcepcionalId
-            }
-          },
-          { tipoErro: 'gate_financeiro', readiness: READINESS_REAL }
-        );
-      }
-      exceptionalPermit = consumo.permit;
     }
 
     // MRT-27 — bloquear bypass de produção antes de qualquer chamada financeira à DLL

@@ -242,7 +242,9 @@
 
     if (tipo === 'AUTORIZACAO_NAO_INICIADA' || tipo === 'BLOQUEIO_PRE_AUTORIZACAO'
       || codigo === 'TEF_CONTEXTO_FISCAL_AUSENTE'
-      || codigo.indexOf('TEF_CONTEXTO_') === 0) {
+      || codigo.indexOf('TEF_CONTEXTO_') === 0
+      || codigo.indexOf('DESTAXA_AMBIENTE_') === 0) {
+      // TEF-14 / pré-CRT: estado terminal visual — sem UNKNOWN e sem processamento.
       sessao.mensagem = MENSAGENS.AUTORIZACAO_NAO_INICIADA;
       sessao.indeterminado = false;
       sessao.verificando = false;
@@ -250,6 +252,7 @@
       sessao.permitirNovaTentativa = true;
       sessao.resultadoFinanceiro = null;
       sessao.autorizacaoNaoIniciada = true;
+      sessao.bloqueioRecuperacao = false;
       return snapshot(sessao);
     }
 
@@ -497,11 +500,14 @@
         || sessao.mensagem === MENSAGENS.NEGADO,
       etapas: ETAPAS.map((nome, i) => ({
         nome,
-        ativa: nome === sessao.etapa,
+        // Pré-CRT / não iniciado: nenhuma etapa fica "ativa" como se ainda processasse.
+        ativa: !sessao.autorizacaoNaoIniciada && nome === sessao.etapa,
         concluida: indice >= 0 && i <= indice && nome !== 'CONCLUIDO'
           ? i < indice || (nome === sessao.etapa && sessao.concluido)
           : (nome === 'CONCLUIDO' && sessao.concluido === true),
-        aguardando: nome === sessao.etapa && sessao.indeterminado === true
+        aguardando: !sessao.autorizacaoNaoIniciada
+          && nome === sessao.etapa
+          && sessao.indeterminado === true
       })),
       progressoPercentual: null
     };

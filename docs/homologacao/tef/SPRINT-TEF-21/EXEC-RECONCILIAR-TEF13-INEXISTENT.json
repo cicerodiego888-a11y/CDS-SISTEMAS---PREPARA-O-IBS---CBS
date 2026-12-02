@@ -1,0 +1,36 @@
+{
+  "geradoEm": "2026-12-01T16:15:34.000Z",
+  "sprint": "TEF-21",
+  "contexto": "POST autenticado no Electron (Diego) — DevTools console da Plataforma CDS",
+  "endpoint": "POST /api/tef/transacao/13/reconciliar",
+  "payload": {
+    "financialState": "INEXISTENT",
+    "confirmacao_explicita": true,
+    "observacao": "GO autorizado homologacao (TEF-21): classificacao NAO COBRADA / NAO HOUVE COBRANCA confirmada pelo responsavel pela homologacao. TEF-13 / venda 83 cancelada; R$ 1,00 debito 2026-12-01; Client 78; sem NSU/autorizacao local; financialState=INEXISTENT -> nao_realizada. Sem nova cobranca."
+  },
+  "http": {
+    "status": 200,
+    "sucesso": true,
+    "transacaoId": "13",
+    "statusOperacional": "nao_realizada",
+    "financialState": "INEXISTENT",
+    "travaLiberada": true,
+    "usuario": "Diego",
+    "historicoRegistrado": true
+  },
+  "posChecksApi": {
+    "GET /api/tef/transacao/13": "13 nao_realizada venda_id=83 nsu=null autorizacao=null",
+    "GET /api/tef/transacoes-pendentes": {
+      "sucesso": true,
+      "quantidade": 0,
+      "bloqueioGlobalAtivo": false
+    }
+  },
+  "ajustesOperacionaisDuranteExecucao": [
+    "prepararHostParaReconciliacao antes do bootstrap prévio (host frio)",
+    "fingerprint estável derivado da idempotency_key quando ausente no payload UNKNOWN",
+    "ESTADOS_POR_STATUS.INEXISTENT=nao_realizada em tefReconciliationEvidence"
+  ],
+  "crtPagamento": "nao_iniciados",
+  "veredito": "LIBERADO PARA NOVA CRT MANUAL"
+}

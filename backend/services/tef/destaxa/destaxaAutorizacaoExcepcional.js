@@ -523,6 +523,7 @@ function consumirAutorizacaoExcepcionalAtomico({
 
 /**
  * Valida capability já consumida (em memória do bridge) para uma operação.
+ * TEF-28: permits tipados (débito/crédito/PIX) com flag tef28=true.
  */
 function validarPermitExcepcional(permit, {
   valorCentavos = null,
@@ -549,6 +550,18 @@ function validarPermitExcepcional(permit, {
       codigo: ERROS.DESTAXA_AUTORIZACAO_EXCEPCIONAL_INVALIDA,
       mensagem: 'Permit excepcional com operação divergente'
     };
+  }
+  if (permit.tef28 === true) {
+    const tipo = normalizarTipoTef(tipoPdv);
+    const permitidos = (permit.tipoPermitido || []).map((t) => normalizarTipoTef(t));
+    if (!tipo || !permitidos.includes(tipo)) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_AUTORIZACAO_EXCEPCIONAL_INVALIDA,
+        mensagem: 'Permit TEF-28 com modalidade divergente'
+      };
+    }
+    return { ok: true, codigo: null, tef28: true };
   }
   if (!tipoCompativel(tipoPdv, permit.tipoPermitido)) {
     return {

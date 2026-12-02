@@ -58,6 +58,17 @@ function decisao(financialState, state, retryReason, extra = {}) {
 
 function classificarCodigoFinanceiro(codigo, estadoProtocolo = null) {
   const code = String(codigo || '').trim().toUpperCase();
+  const estado = String(estadoProtocolo || '').trim().toUpperCase();
+
+  // Timeout/aborto do Client (ex.: 09 + resposta 78) — NÃO vira recusa.
+  if (estado === 'TIMEOUT' || code === '08') {
+    return decisao(
+      FINANCIAL_STATES.UNKNOWN,
+      'TIMEOUT',
+      NO_RETRY_REASONS.TIMEOUT,
+      { resultCode: code || 'TIMEOUT' }
+    );
+  }
 
   if (code === '00') {
     return decisao(
@@ -80,14 +91,6 @@ function classificarCodigoFinanceiro(codigo, estadoProtocolo = null) {
       FINANCIAL_STATES.PENDING,
       estadoProtocolo || 'WAITING_ACTION',
       NO_RETRY_REASONS.ACTION_REQUIRED,
-      { resultCode: code }
-    );
-  }
-  if (code === '08') {
-    return decisao(
-      FINANCIAL_STATES.UNKNOWN,
-      estadoProtocolo || 'TIMEOUT',
-      NO_RETRY_REASONS.TIMEOUT,
       { resultCode: code }
     );
   }
@@ -172,8 +175,42 @@ function classificarErroFinanceiro(error) {
   );
 }
 
+function _evidenciaTimeoutNoResultado(resultado = {}) {
+  try {
+    const { evidenciarAbortoTimeoutDestaxa } = require('./destaxa/destaxaProtocolo');
+    const parametros = resultado.parametros
+      || resultado.payloadRetorno?.parametros
+      || resultado.saida
+      || null;
+    const codigo = resultado.codigoDestaxa || resultado.codigo || resultado.resultCode;
+    return evidenciarAbortoTimeoutDestaxa(parametros, codigo) === true;
+  } catch (_) {
+    const mensagem = String(
+      resultado.mensagem
+        || resultado.parametros?.mensagem
+        || resultado.payloadRetorno?.parametros?.mensagem
+        || ''
+    ).toLowerCase();
+    const resposta = String(
+      resultado.parametros?.transacao_resposta
+        || resultado.payloadRetorno?.parametros?.transacao_resposta
+        || ''
+    ).replace(/^0+/, '');
+    return resposta === '78'
+      || /tempo de resposta foi excedido|timeout|problema de conex[aã]o/.test(mensagem);
+  }
+}
+
 function classificarResultadoFinanceiro(resultado = {}) {
   const codigo = resultado.codigoDestaxa || resultado.codigo || resultado.resultCode;
+  if (_evidenciaTimeoutNoResultado(resultado)) {
+    return decisao(
+      FINANCIAL_STATES.UNKNOWN,
+      'TIMEOUT',
+      NO_RETRY_REASONS.TIMEOUT,
+      { resultCode: codigo ? String(codigo).trim().toUpperCase() : 'TIMEOUT', timeoutAbortClient: true }
+    );
+  }
   if (codigo) {
     return classificarCodigoFinanceiro(codigo, resultado.estado || resultado.state);
   }

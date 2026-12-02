@@ -24,7 +24,9 @@ const {
 const { ERROS_HOST } = require('./destaxaNativeHostProtocolo');
 const {
   extrairEvidenciasRetorno00,
-  classificarRetornoA1
+  classificarRetornoA1,
+  evidenciarAbortoTimeoutDestaxa,
+  parseParametrosDestaxa
 } = require('./destaxaProtocolo');
 
 const MAX_CONTINUES_PADRAO = 32;
@@ -106,6 +108,13 @@ function ehHostBusy(resultado) {
   return c === ERROS_HOST.HOST_BUSY || c === CICLO_ERROS.HOST_BUSY;
 }
 
+function _parametrosDeResultado(resultado) {
+  if (resultado?.parametros && typeof resultado.parametros === 'object') {
+    return resultado.parametros;
+  }
+  return parseParametrosDestaxa(resultado?.saida || '');
+}
+
 function ehInconclusivo(resultado) {
   const c = codigoDe(resultado);
   if (c === '08') return true;
@@ -114,6 +123,8 @@ function ehInconclusivo(resultado) {
   if (resultado?.classificacao === CLASSIFICACAO_CODIGO.UNKNOWN) return true;
   if (resultado?.classificacao === CLASSIFICACAO_CODIGO.UNCONFIRMED) return true;
   if (resultado?.estado === 'TIMEOUT' || resultado?.estado === 'UNKNOWN') return true;
+  // 09 + resposta 78 / mensagem de tempo: aborto do Client por timeout — UNKNOWN, não recusa.
+  if (evidenciarAbortoTimeoutDestaxa(_parametrosDeResultado(resultado), c)) return true;
   return false;
 }
 
@@ -131,6 +142,9 @@ function ehSucessoConclusivo(resultado) {
 
 function ehNegado(resultado) {
   const c = codigoDe(resultado);
+  if (evidenciarAbortoTimeoutDestaxa(_parametrosDeResultado(resultado), c)) {
+    return false;
+  }
   return ['03', '04', '09'].includes(c)
     || resultado?.classificacao === CLASSIFICACAO_CODIGO.DENIED;
 }
@@ -277,8 +291,27 @@ async function _confirmarPersistenciaEvidencias00({
 }
 
 /**
+ * TEF-17 — confirmação pré-CONTINUE exige igualdade estrita com a resposta
+ * persistida. O contrato DISPLAY normaliza para `{ displayAck: true }`; emitir
+ * `{ informacao: '' }` nesse tipo faz o deep-equal falhar após gravar/reservar
+ * (bloqueio "reserva durável, identidade e resposta não foram confirmadas")
+ * mesmo com PinPad já tendo lido o cartão.
+ */
+function respostasContinuidadeEquivalentes(a, b) {
+  if (isDeepStrictEqual(a, b)) return true;
+  const vazia = (r) => r && typeof r === 'object'
+    && (
+      r.displayAck === true
+      || r.entradaVazia === true
+      || (Object.prototype.hasOwnProperty.call(r, 'informacao') && String(r.informacao) === '')
+    )
+    && Object.keys(r).every((k) => ['displayAck', 'entradaVazia', 'informacao'].includes(k));
+  return vazia(a) && vazia(b);
+}
+
+/**
  * Resolve resposta para continuaTransacaoDestaxa sem inventar coleta/opção.
- * DISPLAY → ack vazio.
+ * DISPLAY → `{ displayAck: true }` (entrada vazia na DLL; alinhado ao contrato).
  * COLETA PinPad (cartão/senha no terminal) → informacao vazia (MRT-50.74 / 51.05) — não inventa PAN.
  * COLETA/OPCAO tipadas → fila explícita do chamador / PDV.
  */
@@ -289,6 +322,18 @@ function resolverRespostaContinuidade(acao, filaRespostas) {
     ESTADOS_CONTINUIDADE
   } = require('./destaxaContinuidadeEstados');
   const tipo = acao?.tipo || null;
+  // Mensagem PinPad (insira cartão/senha) tipada como DISPLAY / sem tipo:
+  // manter ciclo com ack de DISPLAY (displayAck), não informacao vazia —
+  // validarRespostaOperador(DISPLAY) sempre persiste `{ displayAck: true }`.
+  if ((tipo === TIPOS_ACAO.DISPLAY || tipo == null) && ehColetaDelegadaAoPinPad(acao)) {
+    registrarEventoContinuidade('pinpad_ack_vazio', {
+      estado: ESTADOS_CONTINUIDADE.CONTINUANDO,
+      tipoAcao: tipo || TIPOS_ACAO.DISPLAY,
+      chave: acao?.chave || null,
+      origem: 'pinpad_ack_vazio'
+    });
+    return { ok: true, resposta: { displayAck: true }, origem: 'pinpad_ack_vazio' };
+  }
   if (tipo === TIPOS_ACAO.DISPLAY || tipo == null) {
     return { ok: true, resposta: { displayAck: true }, origem: 'display_ack' };
   }
@@ -385,7 +430,20 @@ async function executarCicloCrt(deps = {}) {
     reconciliacaoObrigatoria: true
   });
 
-  if (operacao !== OPERACOES.CRT) {
+  let permitCiclo = deps.exceptionalPermit || null;
+  try {
+    const orq = typeof bridge?.getOrquestradorTransacao === 'function'
+      ? bridge.getOrquestradorTransacao()
+      : null;
+    if (typeof orq?.obterPermitExcepcional === 'function') {
+      permitCiclo = orq.obterPermitExcepcional() || permitCiclo;
+    }
+  } catch (_) { /* ignore */ }
+  const pixViaTef28 = operacao === OPERACOES.PIX
+    && permitCiclo
+    && permitCiclo.tef28 === true
+    && String(permitCiclo.operacao || '').toUpperCase() === OPERACOES.PIX;
+  if (operacao !== OPERACOES.CRT && !pixViaTef28) {
     return {
       sucesso: false,
       conclusivo: true,
@@ -573,7 +631,8 @@ async function continuarCicloCrt(deps = {}) {
     }
     continues += 1;
     emitir('TX_CONTINUE', { n: continues, origemResposta: 'operador_pdv', soContinuidade: true });
-    atual = await bridge.continuarTransacaoDestaxa(primeira, { transactionId });
+    // Despacha exatamente a resposta reservada/confirmada (não o rascunho pré-contrato).
+    atual = await bridge.continuarTransacaoDestaxa(persistencia.resposta, { transactionId });
     emitir('TX_CONTINUE_RESULT', {
       n: continues,
       codigoDestaxa: codigoDe(atual),
@@ -612,7 +671,7 @@ async function continuarCicloCrt(deps = {}) {
     }
     continues += 1;
     emitir('TX_CONTINUE', { n: continues, origemResposta: resolucao.origem, soContinuidade: true });
-    atual = await bridge.continuarTransacaoDestaxa(resolucao.resposta, { transactionId });
+    atual = await bridge.continuarTransacaoDestaxa(persistencia.resposta, { transactionId });
     emitir('TX_CONTINUE_RESULT', {
       n: continues,
       codigoDestaxa: codigoDe(atual),
@@ -724,7 +783,7 @@ async function _persistirAntesContinue({
       && typeof resultado.fingerprint === 'string'
       && resultado.fingerprint.trim() !== ''
       && identidadeCompleta
-      && isDeepStrictEqual(resultado.resposta, resposta);
+      && respostasContinuidadeEquivalentes(resultado.resposta, resposta);
     if (confirmacaoValida) return resultado;
     return {
       ok: false,
@@ -868,7 +927,8 @@ async function prosseguirCicloAposResultado(ctx) {
     } catch (_) { /* best-effort */ }
     // Cede o event loop do Electron main antes da IPC nativa (51.05).
     await new Promise((r) => setImmediate(r));
-    atual = await bridge.continuarTransacaoDestaxa(resolucao.resposta, { transactionId });
+    // TEF-17 — envia a resposta confirmada na reserva (ex.: displayAck), não o rascunho.
+    atual = await bridge.continuarTransacaoDestaxa(persistencia.resposta, { transactionId });
     emitir('TX_CONTINUE_RESULT', {
       n: continues,
       codigoDestaxa: codigoDe(atual),
@@ -1104,6 +1164,7 @@ module.exports = {
   executarCicloCrt,
   continuarCicloCrt,
   resolverRespostaContinuidade,
+  respostasContinuidadeEquivalentes,
   CICLO_ERROS,
   MAX_CONTINUES_PADRAO,
   FINALIZACAO_CONFIRMAR,

@@ -7,10 +7,16 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { Worker } = require('worker_threads');
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
+
+const SERVICO_RTC_ABS = require.resolve(
+  '../../../backend/services/fiscal/rtc/persistirTributosRtc'
+);
 
 const {
   aplicarSchemaRtc,
@@ -20,9 +26,164 @@ const {
   NATUREZA_CALCULADO,
   TABELAS_RTC,
   _paraCentavos,
+  _paraEscala4,
   _ehErroUnicidadeSqlite,
   _reutilizarSeCompativel
-} = require('../../../backend/services/fiscal/rtc/persistirTributosRtc');
+} = require(SERVICO_RTC_ABS);
+
+const COLUNAS_PROIBIDAS = [
+  'valor_pago',
+  'valor_recolhido',
+  'valor_segregado',
+  'data_recolhimento',
+  'recolhido_em',
+  'pago_em',
+  'status_pagamento',
+  'pagamento_id',
+  'segregacao',
+  'split_payment',
+  'protocolo_sefaz',
+  'xml_enviado'
+];
+
+function removerComentariosSql(sql) {
+  return String(sql || '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--.*$/gm, '');
+}
+
+/** Proxy: anula SELECT em rtc_documentos até o INSERT falhar (força caminho UNIQUE). */
+function dbComLookupsAnuladosAteConflito(dbBase) {
+  let anularLookups = true;
+  return {
+    exec: (sql) => dbBase.exec(sql),
+    prepare: (sql) => {
+      const stmt = dbBase.prepare(sql);
+      const texto = String(sql);
+      const isDocLookup = /^\s*SELECT\b/i.test(texto) && /FROM\s+rtc_documentos\b/i.test(texto);
+      const isInsertDoc = /^\s*INSERT\b/i.test(texto) && /INTO\s+rtc_documentos\b/i.test(texto);
+      if (isDocLookup) {
+        return {
+          get: (...args) => (anularLookups ? null : stmt.get(...args)),
+          all: (...args) => stmt.all(...args),
+          run: (...args) => stmt.run(...args)
+        };
+      }
+      if (isInsertDoc) {
+        return {
+          run: (...args) => {
+            try {
+              return stmt.run(...args);
+            } catch (erro) {
+              anularLookups = false;
+              throw erro;
+            }
+          },
+          get: (...args) => stmt.get(...args),
+          all: (...args) => stmt.all(...args)
+        };
+      }
+      return stmt;
+    }
+  };
+}
+
+function criarArquivoRtcTemporario() {
+  const arquivo = path.join(
+    os.tmpdir(),
+    `rtc02-corr-b-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.sqlite`
+  );
+  const bootstrap = new DatabaseSync(arquivo);
+  bootstrap.exec('PRAGMA journal_mode = WAL;');
+  bootstrap.exec('PRAGMA busy_timeout = 8000;');
+  aplicarSchemaRtc(bootstrap);
+  bootstrap.close();
+  return arquivo;
+}
+
+function abrirVerificacaoArquivo(arquivo) {
+  let ultimoErro = null;
+  for (let tentativa = 0; tentativa < 20; tentativa += 1) {
+    try {
+      const db = new DatabaseSync(arquivo);
+      db.exec('PRAGMA busy_timeout = 8000;');
+      try { db.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch (_) { /* ignore */ }
+      return db;
+    } catch (erro) {
+      ultimoErro = erro;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+  throw ultimoErro || new Error('falha ao abrir banco temporário para verificação');
+}
+
+function gravarEmWorker(arquivo, payload) {
+  return new Promise((resolve, reject) => {
+    let finalizado = false;
+    const worker = new Worker(
+      `
+      const { parentPort, workerData } = require('worker_threads');
+      const { DatabaseSync } = require('node:sqlite');
+      const { gravarDocumentoRtc } = require(workerData.servicoPath);
+      const db = new DatabaseSync(workerData.arquivo);
+      db.exec('PRAGMA busy_timeout = 8000;');
+      db.exec('PRAGMA foreign_keys = ON');
+      try {
+        const resultado = gravarDocumentoRtc(db, workerData.payload);
+        parentPort.postMessage({
+          ok: true,
+          criado: resultado.criado === true,
+          reutilizado: resultado.reutilizado === true,
+          id: resultado.documento && resultado.documento.id,
+          documentoRefId: resultado.documento && resultado.documento.documentoRefId,
+          idempotencyKey: resultado.documento && resultado.documento.idempotencyKey
+        });
+      } catch (erro) {
+        parentPort.postMessage({
+          ok: false,
+          codigo: erro && erro.codigo,
+          message: erro && erro.message
+        });
+      } finally {
+        try { db.close(); } catch (_) {}
+      }
+      `,
+      {
+        eval: true,
+        workerData: {
+          arquivo,
+          payload,
+          servicoPath: SERVICO_RTC_ABS
+        }
+      }
+    );
+    let mensagem = null;
+    let erroWorker = null;
+    worker.on('message', (msg) => {
+      mensagem = msg;
+    });
+    worker.on('error', (erro) => {
+      erroWorker = erro;
+    });
+    worker.on('exit', (code) => {
+      if (finalizado) return;
+      finalizado = true;
+      if (erroWorker) {
+        reject(erroWorker);
+        return;
+      }
+      if (code !== 0) {
+        reject(new Error(`worker saiu com código ${code}`));
+        return;
+      }
+      if (!mensagem) {
+        reject(new Error('worker encerrou sem resposta'));
+        return;
+      }
+      resolve(mensagem);
+    });
+  });
+}
 
 function bancoTemporario() {
   const db = new DatabaseSync(':memory:');
@@ -263,12 +424,7 @@ describe('RTC-02 — persistirTributosRtc', () => {
 
     const colsDoc = db.prepare('PRAGMA table_info(rtc_documentos)').all().map((c) => c.name);
     const colsItem = db.prepare('PRAGMA table_info(rtc_itens)').all().map((c) => c.name);
-    const proibidas = [
-      'valor_recolhido', 'recolhido_em', 'pago_em', 'pagamento_id',
-      'segregacao', 'segregacao_valor', 'split_payment', 'split_payment_id',
-      'protocolo_sefaz', 'xml_enviado', 'banco_id', 'adquirente_id'
-    ];
-    proibidas.forEach((col) => {
+    COLUNAS_PROIBIDAS.forEach((col) => {
       assert.ok(!colsDoc.includes(col), `rtc_documentos.${col}`);
       assert.ok(!colsItem.includes(col), `rtc_itens.${col}`);
     });
@@ -279,13 +435,38 @@ describe('RTC-02 — persistirTributosRtc', () => {
       'utf8'
     );
     assert.match(sql, /natureza TEXT NOT NULL DEFAULT 'CALCULADO'/);
-    // Remove comentários SQL (-- e /* */) antes da inspeção do DDL.
-    const ddlSemComentarios = sql
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/--.*$/gm, '');
-    assert.doesNotMatch(
-      ddlSemComentarios,
-      /\b(valor_recolhido|pago_em|recolhido_em|pagamento_id|segregacao|split_payment|protocolo_sefaz|xml_enviado|RECOLHIDO)\b/i
+    const ddlSemComentarios = removerComentariosSql(sql);
+    COLUNAS_PROIBIDAS.forEach((col) => {
+      const re = new RegExp(`\\b${col}\\b`, 'i');
+      assert.doesNotMatch(ddlSemComentarios, re);
+    });
+  });
+
+  it('ehErroUnicidadeSqlite distingue UNIQUE de CHECK/NOT NULL/FK', () => {
+    assert.equal(
+      _ehErroUnicidadeSqlite({ message: 'UNIQUE constraint failed: rtc_documentos.idempotency_key', errcode: 2067 }),
+      true
+    );
+    assert.equal(
+      _ehErroUnicidadeSqlite({ message: 'UNIQUE constraint failed: p.id', errcode: 1555 }),
+      true
+    );
+    assert.equal(
+      _ehErroUnicidadeSqlite({ message: 'CHECK constraint failed: n>=0', errcode: 275, code: 'ERR_SQLITE_ERROR' }),
+      false
+    );
+    assert.equal(
+      _ehErroUnicidadeSqlite({ message: 'NOT NULL constraint failed: t.k', errcode: 1299 }),
+      false
+    );
+    assert.equal(
+      _ehErroUnicidadeSqlite({ message: 'FOREIGN KEY constraint failed', errcode: 787 }),
+      false
+    );
+    // Não mascarar SQLITE_CONSTRAINT genérico sem evidência de UNIQUE.
+    assert.equal(
+      _ehErroUnicidadeSqlite({ message: 'constraint failed', code: 'SQLITE_CONSTRAINT', errcode: 19 }),
+      false
     );
   });
 
@@ -313,6 +494,42 @@ describe('RTC-02 — persistirTributosRtc', () => {
     })));
     assert.equal(erroGravacao.codigo, 'PARAMETRO_INVALIDO');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM rtc_documentos').get().n, 0);
+  });
+
+  it('paraEscala4 rejeita mais de 4 casas sem arredondar', () => {
+    assert.equal(_paraEscala4(0.1234, 'aliquotaIbsUf'), 1234);
+    assert.equal(_paraEscala4(0.1, 'aliquotaIbsUf'), 1000);
+    assert.equal(_paraEscala4(100, 'aliquotaCbs'), 1000000);
+
+    const erroCincoCasas = mensagem(() => _paraEscala4(0.12345, 'aliquotaIbsUf'));
+    assert.ok(erroCincoCasas instanceof ErroPersistenciaRtc);
+    assert.equal(erroCincoCasas.codigo, 'PARAMETRO_INVALIDO');
+    assert.match(erroCincoCasas.message, /4 casas|arredondamento silencioso/i);
+
+    const erroExtra = mensagem(() => _paraEscala4(1.00001, 'aliquotaCbs'));
+    assert.equal(erroExtra.codigo, 'PARAMETRO_INVALIDO');
+
+    const db = bancoTemporario();
+    const erroGravacao = mensagem(() => gravarDocumentoRtc(db, payloadBase({
+      idempotencyKey: 'rtc-escala4-12345',
+      itens: [
+        itemBase({ aliquotaIbsUf: 0.12345 }),
+        itemBase({
+          itemRefId: 102,
+          itemOrdem: 1,
+          baseCalculoInformada: 40,
+          baseCalculoUtilizada: 40,
+          ibsUf: 0.04,
+          ibsMunicipio: 0.02,
+          ibsTotal: 0.06,
+          cbs: 0.36
+        })
+      ]
+    })));
+    assert.equal(erroGravacao.codigo, 'PARAMETRO_INVALIDO');
+    assert.match(erroGravacao.message, /aliquotaIbsUf|4 casas|arredondamento silencioso/i);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM rtc_documentos').get().n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM rtc_itens').get().n, 0);
   });
 
   it('idempotencyKey de outro documento é rejeitada', () => {
@@ -349,49 +566,108 @@ describe('RTC-02 — persistirTributosRtc', () => {
     );
   });
 
-  it('repetição concorrente trata UNIQUE e reutiliza o mesmo documento', () => {
-    const db = bancoTemporario();
-    const payload = payloadBase({ idempotencyKey: 'rtc-concorrente-01' });
-    const primeiro = gravarDocumentoRtc(db, payload);
-    const segundo = gravarDocumentoRtc(db, payload);
-    const terceiro = gravarDocumentoRtc(db, payload);
+  it('concorrência real: duas conexões no mesmo arquivo serializam e não duplicam', async () => {
+    const arquivo = criarArquivoRtcTemporario();
+    try {
+      const payload = payloadBase({ idempotencyKey: 'rtc-dual-conn-01' });
+      const [a, b] = await Promise.all([
+        gravarEmWorker(arquivo, payload),
+        gravarEmWorker(arquivo, payload)
+      ]);
 
+      assert.equal(a.ok, true, a.message || 'worker A falhou');
+      assert.equal(b.ok, true, b.message || 'worker B falhou');
+      assert.equal([a, b].filter((r) => r.criado).length, 1);
+      assert.equal([a, b].filter((r) => r.reutilizado).length, 1);
+      assert.equal(a.id, b.id);
+      assert.equal(a.documentoRefId, 10);
+      assert.equal(b.documentoRefId, 10);
+
+      const verify = abrirVerificacaoArquivo(arquivo);
+      try {
+        assert.equal(verify.prepare('SELECT COUNT(*) AS n FROM rtc_documentos').get().n, 1);
+        assert.equal(verify.prepare('SELECT COUNT(*) AS n FROM rtc_itens').get().n, 2);
+        assert.equal(
+          verify.prepare('SELECT idempotency_key AS k FROM rtc_documentos').get().k,
+          'rtc-dual-conn-01'
+        );
+      } finally {
+        verify.close();
+      }
+
+      // Nota de auditoria: com BEGIN IMMEDIATE + rechecagem na TX, a segunda conexão
+      // tipicamente reutiliza por leitura serializada, sem necessariamente disparar UNIQUE.
+      // O caminho UNIQUE do catch é exercitado no teste dedicado via gravarDocumentoRtc().
+    } finally {
+      try { fs.unlinkSync(arquivo); } catch (_) { /* ignore */ }
+      try { fs.unlinkSync(`${arquivo}-wal`); } catch (_) { /* ignore */ }
+      try { fs.unlinkSync(`${arquivo}-shm`); } catch (_) { /* ignore */ }
+    }
+  });
+
+  it('concorrência real: mesma chave para documentos diferentes é rejeitada', async () => {
+    const arquivo = criarArquivoRtcTemporario();
+    try {
+      const payloadA = payloadBase({
+        idempotencyKey: 'rtc-dual-conflito-key',
+        documentoRefId: 10,
+        vendaId: 10
+      });
+      const payloadB = payloadBase({
+        idempotencyKey: 'rtc-dual-conflito-key',
+        documentoRefId: 11,
+        vendaId: 11,
+        itens: [
+          itemBase({ itemRefId: 201 }),
+          itemBase({
+            itemRefId: 202,
+            itemOrdem: 1,
+            baseCalculoInformada: 40,
+            baseCalculoUtilizada: 40,
+            ibsUf: 0.04,
+            ibsMunicipio: 0.02,
+            ibsTotal: 0.06,
+            cbs: 0.36
+          })
+        ]
+      });
+
+      const primeiro = await gravarEmWorker(arquivo, payloadA);
+      assert.equal(primeiro.ok, true, primeiro.message);
+      assert.equal(primeiro.criado, true);
+
+      const segundo = await gravarEmWorker(arquivo, payloadB);
+      assert.equal(segundo.ok, false);
+      assert.equal(segundo.codigo, 'IDEMPOTENCY_CONFLITO_DOCUMENTO');
+
+      const verify = abrirVerificacaoArquivo(arquivo);
+      try {
+        assert.equal(verify.prepare('SELECT COUNT(*) AS n FROM rtc_documentos').get().n, 1);
+        assert.equal(verify.prepare('SELECT documento_ref_id AS r FROM rtc_documentos').get().r, 10);
+      } finally {
+        verify.close();
+      }
+    } finally {
+      try { fs.unlinkSync(arquivo); } catch (_) { /* ignore */ }
+      try { fs.unlinkSync(`${arquivo}-wal`); } catch (_) { /* ignore */ }
+      try { fs.unlinkSync(`${arquivo}-shm`); } catch (_) { /* ignore */ }
+    }
+  });
+
+  it('caminho UNIQUE real passa por gravarDocumentoRtc e reutiliza o mesmo documento', () => {
+    const db = bancoTemporario();
+    const payload = payloadBase({ idempotencyKey: 'rtc-unique-path-01' });
+    const primeiro = gravarDocumentoRtc(db, payload);
     assert.equal(primeiro.criado, true);
+
+    // Força o INSERT a colidir: lookups anulados até o UNIQUE; depois o catch reutiliza.
+    const dbForcandoUnique = dbComLookupsAnuladosAteConflito(db);
+    const segundo = gravarDocumentoRtc(dbForcandoUnique, payload);
+    assert.equal(segundo.criado, false);
     assert.equal(segundo.reutilizado, true);
-    assert.equal(terceiro.reutilizado, true);
     assert.equal(segundo.documento.id, primeiro.documento.id);
-    assert.equal(terceiro.documento.id, primeiro.documento.id);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM rtc_documentos').get().n, 1);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM rtc_itens').get().n, 2);
-
-    assert.equal(
-      _ehErroUnicidadeSqlite(new Error('UNIQUE constraint failed: rtc_documentos.idempotency_key')),
-      true
-    );
-
-    // Simula perdedor da corrida após UNIQUE: recupera somente o registro do mesmo documento.
-    const recuperado = _reutilizarSeCompativel(db, 'rtc-concorrente-01', 'VENDA', 10);
-    assert.equal(recuperado.id, primeiro.documento.id);
-
-    let conflitoInsert = null;
-    try {
-      db.prepare(`
-        INSERT INTO rtc_documentos (
-          documento_tipo, documento_ref_id, idempotency_key, parametros_versao, versao_modulo,
-          base_calculo_total_centavos, ibs_uf_total_centavos, ibs_municipio_total_centavos,
-          ibs_total_centavos, cbs_total_centavos, is_aplicavel, total_rtc_centavos, natureza
-        ) VALUES ('VENDA', 10, 'rtc-concorrente-01', 'x', 'RTC-01', 0, 0, 0, 0, 0, 0, 0, 'CALCULADO')
-      `).run();
-    } catch (erro) {
-      conflitoInsert = erro;
-    }
-    assert.ok(_ehErroUnicidadeSqlite(conflitoInsert));
-    const aposConflito = _reutilizarSeCompativel(db, 'rtc-concorrente-01', 'VENDA', 10);
-    assert.equal(aposConflito.id, primeiro.documento.id);
-    assert.equal(
-      mensagem(() => _reutilizarSeCompativel(db, 'rtc-concorrente-01', 'VENDA', 11)).codigo,
-      'IDEMPOTENCY_CONFLITO_DOCUMENTO'
-    );
   });
 
   it('rejeita dados incompletos ou inválidos', () => {

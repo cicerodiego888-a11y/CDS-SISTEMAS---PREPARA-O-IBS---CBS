@@ -12,6 +12,8 @@ const moment = require('moment');
 const NfeParseadaDTO = require('../contracts/NfeParseadaDTO');
 const NfeItemParseadoDTO = require('../contracts/NfeItemParseadoDTO');
 const { extrairTributosItemNfe } = require('./extrairTributosItemNfe');
+const { extrairTributosRtcItemNfe } = require('./extrairTributosRtcItemNfe');
+const { extrairTotaisRtcNfe } = require('./extrairTotaisRtcNfe');
 const {
   montarImportacaoFinanceiraNfe
 } = require('../../../services/compras/ImportacaoFinanceiraNfe');
@@ -33,6 +35,7 @@ function mapearInfNFe(infNFe) {
   const emit = infNFe.emit;
   const det = Array.isArray(infNFe.det) ? infNFe.det : [infNFe.det].filter(Boolean);
   const total = infNFe.total?.ICMSTot;
+  const totaisRtc = extrairTotaisRtcNfe(infNFe.total || {});
   const infAdic = infNFe.infAdic;
 
   const chaveAcesso = infNFe.$?.Id?.replace('NFe', '') || '';
@@ -40,6 +43,7 @@ function mapearInfNFe(infNFe) {
   const itens = det.map((d) => {
     const prod = d.prod || {};
     const trib = extrairTributosItemNfe(d.imposto || {});
+    const tribRtc = extrairTributosRtcItemNfe(d.imposto || {});
     const precoUnitario = parseNumero(prod.vUnCom);
 
     return NfeItemParseadoDTO.create({
@@ -69,11 +73,13 @@ function mapearInfNFe(infNFe) {
       origem: trib.origem,
       inf_ad_prod: d.infAdProd || prod.infAdProd || '',
       peso_liquido: parseNumero(prod.pesoL),
-      peso_bruto: parseNumero(prod.pesoB)
+      peso_bruto: parseNumero(prod.pesoB),
+      rtc: tribRtc
     });
   });
 
   // RC COMPRAS 5.4.1 — financeiro do XML (pag / cobr / vIPI)
+  // Continua usando apenas ICMSTot; vNFTot RTC não entra no financeiro legado.
   const financeiro = montarImportacaoFinanceiraNfe({
     pag: infNFe.pag,
     cobr: infNFe.cobr,
@@ -120,7 +126,8 @@ function mapearInfNFe(infNFe) {
     parcelas: financeiro.parcelas,
     parcelas_detalhe: financeiro.parcelas_detalhe,
     data_vencimento: financeiro.data_vencimento,
-    itens
+    itens,
+    rtc: totaisRtc
   });
 }
 

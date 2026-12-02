@@ -52,6 +52,9 @@ class NfeItemParseadoDTO {
     this.produtoId = dados.produtoId ?? dados.produto_id ?? undefined;
     this.miipResultado = dados.miipResultado ?? dados.miip_resultado ?? undefined;
     this.miipSugestao = dados.miipSugestao ?? dados.miip_sugestao ?? undefined;
+    // RTC-06B — tributos IBS/CBS/IS preservados do XML (não recalculados).
+    // Ausente no XML → null/omitido; nunca misturar cst_ibs_cbs com this.cst (ICMS).
+    this.rtc = dados.rtc != null ? dados.rtc : null;
   }
 
   /**
@@ -108,6 +111,7 @@ class NfeItemParseadoDTO {
     if (this.produtoId != null) json.produto_id = this.produtoId;
     if (this.miipResultado != null) json.miip_resultado = this.miipResultado;
     if (this.miipSugestao != null) json.miip_sugestao = this.miipSugestao;
+    if (this.rtc != null) json.rtc = this.rtc;
 
     return json;
   }

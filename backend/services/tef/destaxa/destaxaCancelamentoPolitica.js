@@ -2,10 +2,11 @@
 
 /**
  * TEF-17 — Política segura de cancelamento/estorno Destaxa.
+ * TEF-24 — Contrato EST provisório documentado em destaxaEstContrato.js (sem habilitação).
  *
  * Evidência documental (Destaxa 1.83):
  * - docs/06: operação `EST` = "Estorno de transação" via iniciaTransacaoDestaxa.
- *   Campos de entrada específicos de EST NÃO estão documentados (somente exemplos CRT).
+ *   Exemplos/RTF usam transacao_data/nsu/valor; a tabela normativa de entrada não os lista.
  * - docs/08: finalizaTransacaoDestaxa(confirmacao=9) aborta a transação corrente /
  *   pendentes no Client — distinto de EST (estorno comercial de tx já aprovada).
  * - DLL: apenas 4 exports; não há função dedicada de cancelamento.
@@ -16,6 +17,11 @@
 
 const tefContrato = require('../tefContrato');
 const { OPERACOES, FINALIZACAO_CANCELAR, FINALIZACAO_CONFIRMAR, ERROS } = require('./destaxaConstantes');
+const {
+  CONTRATO_EST_DESTAXA,
+  CAMPOS_ENTRADA_EST_OFICIAIS,
+  CAMPOS_ENTRADA_EST_PROVISORIOS
+} = require('./destaxaEstContrato');
 
 const OUTCOMES = Object.freeze({
   CONFIRMADO: 'CANCELAMENTO_CONFIRMADO',
@@ -37,13 +43,16 @@ const CODIGOS = Object.freeze({
 
 /**
  * Contrato real auditado — não inventar campos EST.
+ * TEF-24: campos provisórios dos exemplos locais; homologação escrita Destaxa pendente.
  */
 const CONTRATO_CANCELAMENTO_DESTAXA = Object.freeze({
   versaoDocumentacao: '1.83',
   fontes: Object.freeze([
     '06-api-iniciatransacaodestaxa.md',
     '08-api-finalizatransacaodestaxa.md',
-    '04-interface-dll-ac.md'
+    '04-interface-dll-ac.md',
+    'Documento DESTAXA.rtf §4/§5 (exemplos EST)',
+    'TEF-24 destaxaEstContrato.js'
   ]),
   exportsDll: Object.freeze([
     'iniciaClientDestaxa',
@@ -54,8 +63,11 @@ const CONTRATO_CANCELAMENTO_DESTAXA = Object.freeze({
   exportCancelamentoDedicado: false,
   operacaoEstorno: OPERACOES.EST,
   operacaoEstornoDescricao: 'Estorno de transação',
-  camposEntradaEstDocumentados: null,
+  camposEntradaEstDocumentados: CAMPOS_ENTRADA_EST_OFICIAIS,
+  camposEntradaEstProvisoriosExemplos: CAMPOS_ENTRADA_EST_PROVISORIOS,
+  statusHomologacaoEst: CONTRATO_EST_DESTAXA.statusHomologacao,
   camposEntradaEstInventadosProibidos: true,
+  prazoMesmoDiaObrigatorio: true,
   abortarTransacaoCorrente: Object.freeze({
     api: 'finalizaTransacaoDestaxa',
     confirmacaoCancelar: FINALIZACAO_CANCELAR,
@@ -66,7 +78,7 @@ const CONTRATO_CANCELAMENTO_DESTAXA = Object.freeze({
   }),
   timeoutNaoCancela: true,
   estornoComercialHabilitadoNoCds: false,
-  motivoBloqueioEstorno: 'Campos de entrada da operação EST não documentados oficialmente; execução real bloqueada (TEF-17).'
+  motivoBloqueioEstorno: CONTRATO_EST_DESTAXA.motivoBloqueio
 });
 
 function textoPresente(valor) {

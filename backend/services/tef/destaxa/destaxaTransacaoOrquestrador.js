@@ -20,6 +20,7 @@ const {
   buildContinuaInput,
   classificarCodigoTransacao,
   parseAcaoSolicitada,
+  parseParametrosDestaxa,
   estadoPorAcao
 } = require('./destaxaProtocolo');
 const {
@@ -173,13 +174,15 @@ class DestaxaTransacaoOrquestrador {
   }
 
   _montarRespostaDll(resultadoDll, inicio) {
-    const classificacao = classificarCodigoTransacao(resultadoDll.codigo);
+    const saida = resultadoDll.saida || '';
+    const parametros = parseParametrosDestaxa(saida);
+    const classificacao = classificarCodigoTransacao(resultadoDll.codigo, { saida, parametros });
     const duracaoMs = Number(process.hrtime.bigint() - inicio) / 1e6;
 
     this._contexto.financialState = classificacao.financialState;
     this._contexto.codigoUltimo = classificacao.codigo;
     this._contexto.dadosUltimaResposta = {
-      saida: resultadoDll.saida || '',
+      saida,
       classificacao: classificacao.classificacao,
       financialState: classificacao.financialState,
       retryAllowed: false,
@@ -189,7 +192,7 @@ class DestaxaTransacaoOrquestrador {
 
     let acao = null;
     if (classificacao.codigo === CODIGO_ACAO_SOLICITADA) {
-      acao = parseAcaoSolicitada(resultadoDll.saida);
+      acao = parseAcaoSolicitada(saida);
       this._contexto.ultimaAcao = acao;
       this._contexto.estado = estadoPorAcao(acao);
     } else {
@@ -208,16 +211,19 @@ class DestaxaTransacaoOrquestrador {
     });
 
     const sucesso = classificacao.classificacao === CLASSIFICACAO_CODIGO.SUCCESS;
+    const mensagemParametro = String(parametros.mensagem || '').trim();
 
     return {
       sucesso,
       codigoDestaxa: classificacao.codigo,
       classificacao: classificacao.classificacao,
       financialState: classificacao.financialState,
-      descricao: classificacao.descricao,
+      descricao: mensagemParametro || classificacao.descricao,
+      mensagem: mensagemParametro || classificacao.descricao,
       estado: this._contexto.estado,
       acao,
-      saida: resultadoDll.saida || '',
+      saida,
+      parametros,
       duracaoMs,
       retryAllowed: false,
       retryReason: classificacao.retryReason,
@@ -264,10 +270,20 @@ class DestaxaTransacaoOrquestrador {
           { preservarContexto: true }
         );
       }
-      if (!OPERACOES_REAIS_PERMITIDAS.includes(op)) {
+      const permitTef28 = this._exceptionalPermit && this._exceptionalPermit.tef28 === true
+        ? this._exceptionalPermit
+        : null;
+      // TEF-37 — EST homologação TEF-28 via permit tipado (sem gate global).
+      const opPermitidaPorTef28 = Boolean(
+        permitTef28
+        && String(permitTef28.operacao || '').toUpperCase() === op
+        && (op === 'CRT' || op === 'PIX' || op === 'EST')
+      );
+      if (!OPERACOES_REAIS_PERMITIDAS.includes(op) && !opPermitidaPorTef28) {
         return this._falha(
           ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
-          `Operação real ${op || '(vazia)'} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`,
+          `Operação real ${op || '(vazia)'} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
+            + (permitTef28 ? ' (+ PIX via permit TEF-28)' : ''),
           ESTADOS_TRANSACAO.ERROR,
           { preservarContexto: true }
         );

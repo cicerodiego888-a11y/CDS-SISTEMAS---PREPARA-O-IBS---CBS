@@ -23,8 +23,9 @@ const ESTADOS_FINANCEIROS_RECONCILIACAO = Object.freeze({
   CONFIRMED_DENIED: FINANCIAL_STATES.CONFIRMED_DENIED,
   CANCELLED: FINANCIAL_STATES.CANCELLED || 'CANCELLED',
   /**
-   * Administrativo (TEF-DESTAXA-51.27). Não entra em reconciliarResultadoTardio;
-   * usar tefReconciliacaoAdministrativaInexistente. Distinto de CANCELLED.
+   * Não houve cobrança (TEF-21). Fluxo oficial:
+   * reconciliarExplicita → reconciliarResultadoTardio → status operacional `nao_realizada`.
+   * Distinto de CANCELLED. Path admin 51.27 (só id=1) permanece separado.
    */
   INEXISTENT: FINANCIAL_STATES.INEXISTENT
 });

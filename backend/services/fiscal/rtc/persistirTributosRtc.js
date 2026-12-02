@@ -77,12 +77,34 @@ function paraCentavos(valor, campo) {
   return centavos;
 }
 
+// Códigos estendidos do SQLite (node:sqlite expõe em erro.errcode).
+const SQLITE_CONSTRAINT_PRIMARYKEY = 1555;
+const SQLITE_CONSTRAINT_UNIQUE = 2067;
+
+/**
+ * Classifica apenas conflitos de unicidade / chave primária.
+ * Não trata CHECK, NOT NULL, FOREIGN KEY nem SQLITE_CONSTRAINT genérico.
+ */
 function ehErroUnicidadeSqlite(erro) {
-  const msg = String((erro && erro.message) || erro || '');
-  const codigo = erro && (erro.code || erro.errcode);
-  return codigo === 'SQLITE_CONSTRAINT_UNIQUE'
-    || codigo === 'SQLITE_CONSTRAINT'
-    || /UNIQUE constraint failed/i.test(msg);
+  if (!erro) return false;
+  const msg = String(erro.message || erro || '');
+  const errcode = Number(erro.errcode);
+  const codigo = String(erro.code || '');
+
+  if (errcode === SQLITE_CONSTRAINT_UNIQUE || errcode === SQLITE_CONSTRAINT_PRIMARYKEY) {
+    return true;
+  }
+  if (
+    codigo === 'SQLITE_CONSTRAINT_UNIQUE'
+    || codigo === 'SQLITE_CONSTRAINT_PRIMARYKEY'
+  ) {
+    return true;
+  }
+  // Mensagem comprovadamente de UNIQUE (inclui PK reportada como UNIQUE pelo SQLite).
+  if (/UNIQUE constraint failed/i.test(msg)) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -128,9 +150,15 @@ function paraEscala4(valor, campo, { obrigatorio = true, permitirNull = false } 
   if (valor < 0 || valor > 100) {
     falhar('PARAMETRO_INVALIDO', `${campo} fora do intervalo 0 a 100.`);
   }
-  const texto = valor.toFixed(4);
-  const [inteiro, frac] = texto.split('.');
-  const escala = Number(inteiro) * 10000 + Number(frac);
+  // Rejeita >4 casas sem arredondar em silêncio (ex.: 0.12345). Tolerância só para ruído binário.
+  const emEscala = valor * 10000;
+  const escala = Math.round(emEscala);
+  if (Math.abs(emEscala - escala) > 1e-8) {
+    falhar(
+      'PARAMETRO_INVALIDO',
+      `${campo} deve ter no máximo 4 casas decimais; arredondamento silencioso não é permitido.`
+    );
+  }
   if (!Number.isSafeInteger(escala)) {
     falhar('PARAMETRO_INVALIDO', `${campo} inválido na escala 4.`);
   }

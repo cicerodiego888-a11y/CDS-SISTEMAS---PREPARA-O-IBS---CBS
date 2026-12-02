@@ -8,6 +8,22 @@ if (!['erp', 'pdv'].includes(MODULO_ELECTRON)) {
   throw error;
 }
 
+// Propaga gate financeiro User→Process no boot (terminais antigos ficam com Process=0).
+try {
+  const {
+    sincronizarGateFinanceiroDoUsuario
+  } = require('./backend/services/tef/destaxa/destaxaGateEnvBootstrap');
+  const syncGate = sincronizarGateFinanceiroDoUsuario();
+  if (syncGate.aplicado) {
+    console.info('[TEF] Gate financeiro sincronizado do User:', {
+      antes: syncGate.antes,
+      depois: syncGate.depois
+    });
+  }
+} catch (erroSyncGate) {
+  console.warn('[TEF] Falha ao sincronizar gate financeiro do User:', erroSyncGate.message);
+}
+
 delete process.env.TEF_ENCRYPTION_KEY;
 
 const {

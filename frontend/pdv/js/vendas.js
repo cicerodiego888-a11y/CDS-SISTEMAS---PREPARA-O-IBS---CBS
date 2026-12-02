@@ -118,6 +118,9 @@ function renderVendas(vendas) {
     `;
 
     $('#page-content').html(html);
+    if (typeof atualizarRotulosMenuEstornoHistorico === 'function') {
+        atualizarRotulosMenuEstornoHistorico().catch(() => {});
+    }
 }
 
 function viewVenda(id) {
@@ -281,7 +284,48 @@ function montarPayloadCancelamentoVenda(motivo) {
     return payload;
 }
 
-function cancelarVendaNaoFiscal(vendaId) {
+async function cancelarVendaNaoFiscal(vendaId) {
+    // TEF-25: se cancelamento comercial estiver bloqueado por TEF aprovada, abrir EST (mock/bloqueado).
+    try {
+        const token = localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+        const avalResp = await fetch(`${API_URL}/vendas/${vendaId}/cancelamento/avaliacao`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+        });
+        const aval = await avalResp.json().catch(() => ({}));
+        if (avalResp.ok && aval.cancelar_venda_permitido === false) {
+            const codigo = aval.bloqueio?.codigo || '';
+            if (codigo === 'TEF_APROVADA_SEM_ESTORNO_CONFIRMADO'
+                || codigo === 'TEF_PENDENTE_EXIGE_RECONCILIACAO'
+                || codigo === 'TEF_ESTORNO_INCONCLUSIVO'
+                || codigo === 'DIVERGENCIA_COMERCIAL_FINANCEIRA') {
+                showNotification(
+                    aval.mensagem || aval.bloqueio?.mensagem
+                      || 'Cancelamento comercial bloqueado. Use o fluxo EST (mock/bloqueado) — estorno real desabilitado.',
+                    'warning'
+                );
+                if (typeof acionarEstornoTefHistorico === 'function') {
+                    acionarEstornoTefHistorico(
+                        vendaId,
+                        aval.tef_integridade?.tefs?.[0]?.id || null
+                    );
+                } else if (typeof abrirEstornoTefPdvSeguro === 'function') {
+                    abrirEstornoTefPdvSeguro(vendaId, {
+                        tefTransacaoId: aval.tef_integridade?.tefs?.[0]?.id || null
+                    });
+                } else if (typeof abrirEstornoTefPdv === 'function') {
+                    abrirEstornoTefPdv(vendaId, {
+                        tefTransacaoId: aval.tef_integridade?.tefs?.[0]?.id || null
+                    });
+                } else {
+                    showNotification('UI EST não carregada (pdvTefEstornoUi.js).', 'danger');
+                }
+                return;
+            }
+        }
+    } catch (e) {
+        console.warn('Avaliação cancelamento TEF-25:', e);
+    }
+
     // Usar modal customizado em vez de prompt() para compatibilidade com Electron
     const modalHtml = `
         <div class="modal fade" id="modalCancelarVenda" tabindex="-1" aria-hidden="true">

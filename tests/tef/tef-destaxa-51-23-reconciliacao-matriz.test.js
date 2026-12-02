@@ -33,22 +33,23 @@ function test(nome, fn) {
   }
 }
 
-/** Espelho de STATUS_POR_RECONCILIACAO em TefManager (produção). */
+/** Espelho de STATUS_POR_RECONCILIACAO em TefManager (produção; TEF-21 + INEXISTENT). */
 const STATUS_POR_RECONCILIACAO = Object.freeze({
   [FINANCIAL_STATES.CONFIRMED_SUCCESS]: 'aprovado',
   [FINANCIAL_STATES.CONFIRMED_DENIED]: 'negado',
-  CANCELLED: 'cancelado'
+  CANCELLED: 'cancelado',
+  [FINANCIAL_STATES.INEXISTENT]: 'nao_realizada'
 });
 
 /** Evidências mínimas exigidas para cada cenário Destaxa (preparação — não executa). */
 const MATRIZ = Object.freeze({
   A_INEXISTENTE: {
-    financialStateProposto: null,
-    statusLocalAlvo: null,
+    financialStateProposto: FINANCIAL_STATES.INEXISTENT,
+    statusLocalAlvo: 'nao_realizada',
     exigeProtocoloEscritoDestaxa: true,
     autoEncerraUnknown: false,
-    mapeamentoNativoStatusPorReconciliacao: false,
-    nota: 'Sem financialState nativo para inexistente; não mapear automaticamente para CANCELLED'
+    mapeamentoNativoStatusPorReconciliacao: true,
+    nota: 'INEXISTENT→nao_realizada (TEF-21); não mapear para CANCELLED; exige confirmação explícita'
   },
   B_RECUSADA: {
     financialStateProposto: FINANCIAL_STATES.CONFIRMED_DENIED,
@@ -162,12 +163,14 @@ function aplicarCenarioSemExecucao(linha, cenarioKey) {
 
 console.log('\nTEF-DESTAXA-51.23 — matriz reconciliação id=1\n');
 
-test('S1) Fonte: STATUS_POR_RECONCILIACAO só SUCCESS/DENIED/CANCELLED', () => {
+test('S1) Fonte: STATUS_POR_RECONCILIACAO SUCCESS/DENIED/CANCELLED/INEXISTENT', () => {
   const src = fs.readFileSync(TEF_MANAGER, 'utf8');
   assert.ok(src.includes('STATUS_POR_RECONCILIACAO'));
   assert.ok(src.includes('CONFIRMED_SUCCESS'));
   assert.ok(src.includes('CONFIRMED_DENIED'));
   assert.ok(src.includes('CANCELLED'));
+  assert.ok(src.includes('INEXISTENT'));
+  assert.ok(src.includes('NAO_REALIZADA'));
   assert.ok(src.includes('confirmacao_explicita !== true'));
   assert.ok(src.includes('async reconciliarResultadoTardio'));
   assert.ok(src.includes('async reconciliarNativeHost'));
@@ -193,12 +196,13 @@ test('S3) Política financeira: 99=PENDING, 08=UNKNOWN, retryAlways false', () =
   assert.ok(src.includes("code === '99'"));
 });
 
-test('A) Inexistente: sem mapeamento nativo; não encerra UNKNOWN automaticamente', () => {
+test('A) Inexistente: INEXISTENT→nao_realizada; não encerra UNKNOWN automaticamente; typo rejeitado', () => {
   const linha = criarLinhaId1Mock();
   const apos = aplicarCenarioSemExecucao(linha, 'A_INEXISTENTE');
   assert.strictEqual(apos.status, 'pendente');
   assert.strictEqual(apos.financialState, FINANCIAL_STATES.UNKNOWN);
   assert.strictEqual(STATUS_POR_RECONCILIACAO[null], undefined);
+  assert.strictEqual(STATUS_POR_RECONCILIACAO[FINANCIAL_STATES.INEXISTENT], 'nao_realizada');
   assert.strictEqual(
     gateReconciliacaoExplicita({
       financialState: 'INEXISTENTE',
@@ -209,6 +213,16 @@ test('A) Inexistente: sem mapeamento nativo; não encerra UNKNOWN automaticament
     }).ok,
     false
   );
+  const gateOk = gateReconciliacaoExplicita({
+    financialState: FINANCIAL_STATES.INEXISTENT,
+    usuario: 'op',
+    observacao: 'Destaxa confirmou ausência de cobrança',
+    confirmacao_explicita: true,
+    travaEstado: 'RECONCILIACAO_PENDENTE'
+  });
+  assert.strictEqual(gateOk.ok, true);
+  assert.strictEqual(gateOk.statusAlvo, 'nao_realizada');
+  assert.notStrictEqual(gateOk.statusAlvo, 'cancelado');
 });
 
 test('B) Recusada: mapeia CONFIRMED_DENIED→negado, mas só com confirmação explícita', () => {

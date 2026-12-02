@@ -1906,9 +1906,25 @@ router.get('/:id', (req, res) => {
   garantirTabelaDevolucoesCompra((tableErr) => {
     if (tableErr) return res.status(500).json({ error: tableErr.message });
 
-    db.get('SELECT * FROM compras WHERE id = ?', [id], (err, compra) => {
+    // RTC-09 — vínculo durável via Central (compra_id); não copia parse_json/RTC.
+    db.get(`
+      SELECT c.*,
+        (
+          SELECT d.id
+          FROM central_entradas_documentos d
+          WHERE d.compra_id = c.id
+          ORDER BY d.id DESC
+          LIMIT 1
+        ) AS central_documento_id
+      FROM compras c
+      WHERE c.id = ?
+    `, [id], (err, compra) => {
       if (err) return res.status(500).json({ error: err.message });
       if (!compra) return res.status(404).json({ error: 'Compra não encontrada.' });
+
+      const centralDocumentoId = compra.central_documento_id != null
+        ? Number(compra.central_documento_id)
+        : null;
 
       db.all(`
         SELECT
@@ -1928,7 +1944,12 @@ router.get('/:id', (req, res) => {
         if (itErr) return res.status(500).json({ error: itErr.message });
         db.all('SELECT * FROM financeiro WHERE compra_id = ? ORDER BY numero_parcela, vencimento', [id], (finErr, financeiro) => {
           if (finErr) return res.status(500).json({ error: finErr.message });
-          res.json({ ...compra, itens, financeiro });
+          res.json({
+            ...compra,
+            central_documento_id: Number.isFinite(centralDocumentoId) ? centralDocumentoId : null,
+            itens,
+            financeiro
+          });
         });
       });
     });

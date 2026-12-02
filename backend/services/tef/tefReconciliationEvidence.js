@@ -75,7 +75,9 @@ const CAMPOS_PERMISSAO_BOOTSTRAP = Object.freeze([
 const ESTADOS_POR_STATUS = Object.freeze({
   CONFIRMED_SUCCESS: 'aprovado',
   CONFIRMED_DENIED: 'negado',
-  CANCELLED: 'cancelado'
+  CANCELLED: 'cancelado',
+  /** TEF-21 — não cobrada; distinto de CANCELLED. */
+  INEXISTENT: 'nao_realizada'
 });
 
 function chaveDesenvolvimentoProibida(segredo) {

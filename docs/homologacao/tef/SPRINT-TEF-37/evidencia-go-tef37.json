@@ -1,0 +1,45 @@
+{
+  "sprint": "TEF-37",
+  "registradoEm": "2026-12-01T21:40:00.000Z",
+  "alvo": {
+    "slotId": "TEF27-DEBITO",
+    "vendaId": 87,
+    "tefTransacaoId": 15,
+    "nsu": "2906",
+    "autorizacao": "211139",
+    "valorCentavos": 100
+  },
+  "implementacao": {
+    "moduloGo": "backend/services/tef/destaxa/destaxaHomologacaoTef37GoEst.js",
+    "rotaEmissao": "POST /api/tef/homologacao-tef28/go-est-real",
+    "rotaInspecao": "GET /api/tef/homologacao-tef28/go-est-real",
+    "frase": "CONFIRMO GO TEF37 EST REAL VENDA87 TEF15 NSU2906",
+    "orquestradorEst": "destaxaTransacaoOrquestrador aceita EST com permit TEF-28",
+    "enableReal": "bridge.habilitarTransacaoReal({ exceptionalPermit }) antes do ciclo"
+  },
+  "restricoes": {
+    "crt": false,
+    "est_real_nesta_entrega": false,
+    "fiscal": false,
+    "gate_global": false,
+    "flag_comercial": false,
+    "go_via_payload": false,
+    "commit": false
+  },
+  "testes": {
+    "tef-27": "10 ok",
+    "tef-28": "13 ok",
+    "tef-29": "11 ok",
+    "tef-30": "9 ok",
+    "tef-31": "7 ok",
+    "tef-32": "6 ok",
+    "tef-33": "6 ok",
+    "tef-34": "5 ok",
+    "tef-35": "9 ok",
+    "tef-36": "8 ok",
+    "tef-37": "8 ok"
+  },
+  "pronto_para_tentativa_real": true,
+  "execucao_automatica": false,
+  "veredito": "Código pronto. EST real só após emissão do GO + confirmação manual. Não executado nesta sprint."
+}

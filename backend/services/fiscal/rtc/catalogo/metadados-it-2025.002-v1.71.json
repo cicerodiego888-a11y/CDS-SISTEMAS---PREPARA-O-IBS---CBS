@@ -1,0 +1,36 @@
+{
+  "informeTecnico": "IT 2025.002",
+  "versaoInforme": "1.71",
+  "titulo": "Tabelas de Classificação do IBS e da CBS (CST e cClassTrib)",
+  "dataPublicacao": "2026-10-30",
+  "dataObtencao": "2026-12-02T01:21:03.359Z",
+  "origemOficial": {
+    "portal": "Portal DF-e SVRS / Operador Nacional dos Estados",
+    "paginaDocumentos": "https://dfe-portal.svrs.rs.gov.br/One/Documentos",
+    "consultaOnline": "https://dfe-portal.svrs.rs.gov.br/CFF/ClassificacaoTributaria",
+    "downloadTabela": "https://dfe-portal.svrs.rs.gov.br/DFE/DownloadArquivoEstatico/?sistema=DFE&tipoArquivo=12&nomeArquivo=Tabela%20IT%202025.002%20v.1.71%20-%20cClassTrib.xlsx",
+    "downloadInformePdf": "https://dfe-portal.svrs.rs.gov.br/DFE/DownloadArquivoEstatico/?sistema=DFE&tipoArquivo=16&nomeArquivo=IT%202025.002%20v.1.71%20-%20Tabelas%20de%20Classifica%C3%A7%C3%A3o%20do%20IBS%20e%20da%20CBS.pdf",
+    "referenciaPortalNacionalNFe": "https://www.nfe.fazenda.gov.br/portal/principal.aspx"
+  },
+  "arquivosOriginais": [
+    {
+      "caminho": "original/Tabela IT 2025.002 v.1.71 - cClassTrib.xlsx",
+      "tipo": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "bytes": 167016,
+      "sha256": "d104ce4df4d2fd8ea6329ce794d8d8ce03855f3adc1692b99f5446d87c4c71f8"
+    },
+    {
+      "caminho": "original/IT 2025.002 v.1.71 - Tabelas de Classificacao do IBS e da CBS.pdf",
+      "tipo": "application/pdf",
+      "bytes": 4689092,
+      "sha256": "96fb4d462e5973096534e7c3cfef77b2ca1054bff5a4237a2c2a74726e162da1"
+    }
+  ],
+  "extracaoDerivada": "extracao-cst-cclasstrib-v1.71.json",
+  "politica": {
+    "validacaoAutomatica": false,
+    "classificacaoProduto": false,
+    "alteracaoCodigos": false,
+    "observacao": "RTC-03A apenas incorpora o catálogo. Não implementa validação RTC-03 nem classifica produtos."
+  }
+}

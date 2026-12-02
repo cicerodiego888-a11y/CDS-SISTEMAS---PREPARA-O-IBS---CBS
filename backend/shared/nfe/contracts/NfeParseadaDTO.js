@@ -52,6 +52,9 @@ class NfeParseadaDTO {
       item instanceof NfeItemParseadoDTO ? item : NfeItemParseadoDTO.create(item)
     ));
     this.miipImportacao = dados.miipImportacao ?? dados.miip_importacao ?? undefined;
+    // RTC-06B — totais ISTot/IBSCBSTot/vNFTot preservados do XML.
+    // Distintos de valorTotalNota (ICMSTot.vNF). Ausente → null/omitido.
+    this.rtc = dados.rtc != null ? dados.rtc : null;
   }
 
   /**
@@ -106,6 +109,9 @@ class NfeParseadaDTO {
 
     if (this.miipImportacao != null) {
       json.miip_importacao = this.miipImportacao;
+    }
+    if (this.rtc != null) {
+      json.rtc = this.rtc;
     }
 
     return json;

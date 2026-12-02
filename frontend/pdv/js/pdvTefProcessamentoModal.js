@@ -81,30 +81,44 @@
     return el;
   }
 
+  function tituloModal(snap) {
+    if (snap.autorizacaoNaoIniciada) return 'Pagamento TEF não iniciado';
+    if (snap.bloqueioRecuperacao || snap.verificando) return 'Resultado TEF inconclusivo';
+    if (snap.resultadoFinanceiro === 'CONFIRMED_DENIED') return 'Pagamento TEF recusado';
+    if (snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED') return 'Pagamento TEF cancelado';
+    if (snap.concluido) return 'Pagamento TEF concluído';
+    if (snap.resultadoFinanceiro === 'CONFIRMED_SUCCESS') return 'Pagamento TEF aprovado';
+    return 'Processando pagamento TEF';
+  }
+
+  function deveOcultarBarraProcessamento(snap) {
+    // Pré-CRT e desfechos confirmados: sem barra animada.
+    // UNKNOWN intermediário (verificando sem bloqueioRecuperacao) mantém animação.
+    if (snap.autorizacaoNaoIniciada === true) return true;
+    if (snap.concluido === true) return true;
+    if (snap.bloqueioRecuperacao === true) return true;
+    if (snap.resultadoFinanceiro === 'CONFIRMED_DENIED') return true;
+    if (snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED') return true;
+    if (snap.permitirNovaTentativa === true && !snap.verificando && !snap.indeterminado) return true;
+    if (!snap.indeterminado && !snap.verificando) return true;
+    return false;
+  }
+
   function pintar(snap) {
     const el = garantirModal();
+    const titulo = el.querySelector('.modal-title');
+    if (titulo) titulo.textContent = tituloModal(snap);
     el.querySelector('.tef-proc-valor').textContent = formatarValor(snap.valor);
     el.querySelector('.tef-proc-modalidade').textContent = rotuloModalidade(snap.modalidade);
     el.querySelector('.tef-proc-terminal').textContent = snap.terminal || 'Terminal TEF';
     el.querySelector('.tef-proc-mensagem').textContent = snap.mensagem || '';
     const barra = el.querySelector('.tef-proc-barra .progress-bar');
-    if (snap.indeterminado) {
-      barra.classList.add('progress-bar-animated', 'progress-bar-striped');
-      barra.style.width = '100%';
-      el.querySelector('.tef-proc-barra').classList.remove('d-none');
-    } else if (
-      snap.concluido
-      || snap.resultadoFinanceiro === 'CONFIRMED_DENIED'
-      || snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED'
-      || snap.bloqueioRecuperacao
-    ) {
-      barra.classList.remove('progress-bar-animated');
+    if (deveOcultarBarraProcessamento(snap)) {
+      barra.classList.remove('progress-bar-animated', 'progress-bar-striped');
       el.querySelector('.tef-proc-barra').classList.add('d-none');
-    } else if (snap.verificando) {
-      barra.classList.add('progress-bar-animated', 'progress-bar-striped');
-      el.querySelector('.tef-proc-barra').classList.remove('d-none');
     } else {
       barra.classList.add('progress-bar-animated', 'progress-bar-striped');
+      barra.style.width = '100%';
       el.querySelector('.tef-proc-barra').classList.remove('d-none');
     }
 

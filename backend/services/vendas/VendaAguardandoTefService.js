@@ -15,6 +15,66 @@ const { normalizarTipoVendaItem } = require('../vendaUnidadeHelpers');
 
 const STATUS_AGUARDANDO = 'aguardando_pagamento';
 
+function flagVerdadeira(valor) {
+  if (valor === true || valor === 1) return true;
+  const t = String(valor == null ? '' : valor).toLowerCase().trim();
+  return t === '1' || t === 'true' || t === 'sim' || t === 'fiscal';
+}
+
+/**
+ * Intenção de emitir NFC-e após TEF.
+ * Prioridade: body emitir_fiscal → fluxo_venda → intenção persistida na resposta pendente.
+ * Não dispara emissão na persistência aguardando TEF.
+ */
+function resolverIntencaoEmitirFiscal({ body = {}, pendente = null } = {}) {
+  if (body && body.emitir_fiscal !== undefined && body.emitir_fiscal !== null && body.emitir_fiscal !== '') {
+    return flagVerdadeira(body.emitir_fiscal);
+  }
+  const fluxo = String(body.fluxo_venda || body.fluxoVenda || '').toLowerCase().trim();
+  if (fluxo === 'fiscal') return true;
+  if (fluxo === 'nao_fiscal' || fluxo === 'nao-fiscal' || fluxo === 'b') return false;
+  if (pendente && pendente.emitir_fiscal !== undefined && pendente.emitir_fiscal !== null) {
+    return flagVerdadeira(pendente.emitir_fiscal);
+  }
+  return false;
+}
+
+function parseRespostaIdempotente(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  try {
+    return JSON.parse(String(raw));
+  } catch (_) {
+    return null;
+  }
+}
+
+/**
+ * Núcleo fiscal pós-confirmação TEF (mesmo emitirFiscalSeSolicitado do dinheiro).
+ * Não cobra CRT; só emite se intenção fiscal e valor_fiscal > 0.
+ * Idempotência de NFC-e fica a cargo do emissor (reused).
+ */
+async function aplicarEmissaoFiscalAposConfirmacaoTef({
+  vendaId,
+  emitirFiscal,
+  venda,
+  resposta,
+  emitirFiscalSeSolicitado
+} = {}) {
+  const base = {
+    ...(resposta || {}),
+    emitir_fiscal: emitirFiscal === true
+  };
+  if (emitirFiscal !== true || Number(venda?.valor_fiscal || 0) <= 0) {
+    return { ...base, fiscal: base.fiscal != null ? base.fiscal : null };
+  }
+  if (typeof emitirFiscalSeSolicitado !== 'function') {
+    throw new Error('emitirFiscalSeSolicitado obrigatório para emissão pós-TEF.');
+  }
+  const fiscal = await emitirFiscalSeSolicitado(vendaId, true, venda);
+  return { ...base, fiscal: fiscal || null };
+}
+
 function getAsync(sql, params = []) {
   return new Promise((resolve, reject) => {
     db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
@@ -54,7 +114,10 @@ function flagAguardar(body = {}) {
     || String(body.aguardar_autorizacao_tef || '').toLowerCase() === 'true';
 }
 
-function montarRespostaPendente(venda) {
+function montarRespostaPendente(venda, extras = {}) {
+  const emitirFiscal = extras.emitir_fiscal != null
+    ? flagVerdadeira(extras.emitir_fiscal)
+    : flagVerdadeira(venda.emitir_fiscal);
   return {
     sucesso: true,
     id: venda.id,
@@ -67,6 +130,8 @@ function montarRespostaPendente(venda) {
     valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
     total: Number(venda.total || 0),
     tef_transacao_id: null,
+    emitir_fiscal: emitirFiscal,
+    fluxo_venda: emitirFiscal ? 'fiscal' : (extras.fluxo_venda || venda.fluxo_venda || 'nao_fiscal'),
     fiscal: null,
     message: 'Venda persistida aguardando autorização TEF.'
   };
@@ -139,7 +204,12 @@ async function persistirAguardandoTef(req, res) {
         }
         if (String(existente.status) === STATUS_AGUARDANDO
           || String(existente.status_pagamento) === STATUS_AGUARDANDO) {
-          const resposta = montarRespostaPendente(existente);
+          const pendenteCached = parseRespostaIdempotente(existente.idempotency_response_json);
+          const resposta = pendenteCached && pendenteCached.aguardando_autorizacao_tef
+            ? pendenteCached
+            : montarRespostaPendente(existente, {
+              emitir_fiscal: pendenteCached?.emitir_fiscal ?? resolverIntencaoEmitirFiscal({ body })
+            });
           if (!existente.idempotency_response_json) {
             await runAsync(
               `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
@@ -166,6 +236,10 @@ async function persistirAguardandoTef(req, res) {
     const agora = agoraLocalBrasil ? agoraLocalBrasil() : moment().format('YYYY-MM-DD HH:mm:ss');
     const dataVenda = moment().format('YYYY-MM-DD');
     const codigo = `VND-AGT-${moment().format('YYYYMMDDHHmmss')}-${Math.floor(Math.random() * 900 + 100)}`;
+    const emitirFiscalIntent = resolverIntencaoEmitirFiscal({ body });
+    const cpfCnpjNota = emitirFiscalIntent
+      ? String(body.cpf_cnpj_nota || '').replace(/\D/g, '') || null
+      : null;
 
     await execAsync('BEGIN IMMEDIATE');
     let vendaId;
@@ -175,8 +249,9 @@ async function persistirAguardandoTef(req, res) {
           codigo, data_venda, cliente_id, total, desconto, forma_pagamento, status,
           caixa_sessao_id, caixa_id, terminal_id, operador_id,
           valor_fiscal, valor_nao_fiscal, status_pagamento, tef_transacao_id,
-          tipo_venda, origem, idempotency_key, idempotency_fingerprint, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+          tipo_venda, origem, cpf_cnpj_nota,
+          idempotency_key, idempotency_fingerprint, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
         [
           codigo,
           dataVenda,
@@ -194,6 +269,7 @@ async function persistirAguardandoTef(req, res) {
           STATUS_AGUARDANDO,
           String(body.tipo_venda || 'BALCAO').toUpperCase(),
           String(req.vendaContext?.origem || body.origem || 'PDV').toUpperCase(),
+          cpfCnpjNota,
           idem?.chave || null,
           idem?.fingerprint || null,
           agora
@@ -247,8 +323,9 @@ async function persistirAguardandoTef(req, res) {
         codigo,
         total,
         valor_fiscal: valorFiscal,
-        valor_nao_fiscal: valorNaoFiscal
-      });
+        valor_nao_fiscal: valorNaoFiscal,
+        emitir_fiscal: emitirFiscalIntent
+      }, { emitir_fiscal: emitirFiscalIntent });
 
       await runAsync(
         `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
@@ -262,7 +339,10 @@ async function persistirAguardandoTef(req, res) {
       if (/UNIQUE constraint failed: vendas\.idempotency_key/i.test(String(err.message || ''))) {
         const existente = await buscarPendentePorIdempotencia(idem?.chave);
         if (existente) {
-          return res.status(200).json(montarRespostaPendente(existente));
+          const pendenteCached = parseRespostaIdempotente(existente.idempotency_response_json);
+          return res.status(200).json(montarRespostaPendente(existente, {
+            emitir_fiscal: pendenteCached?.emitir_fiscal ?? emitirFiscalIntent
+          }));
         }
       }
       throw err;
@@ -277,12 +357,18 @@ async function persistirAguardandoTef(req, res) {
   }
 }
 
-async function confirmarPagamentoTef(req, res) {
+async function confirmarPagamentoTef(req, res, deps = {}) {
   const vendaId = Number(req.params.id);
   const body = req.body || {};
   const tefTransacaoId = Number(
     body.tef_transacao_id || body.transacao_id || body.tef?.transacao_id || 0
   );
+  // Express passa `next` como 3º arg; só aceitar deps explícitas de teste.
+  const depsSeguros = deps && typeof deps === 'object' && typeof deps.emitirFiscalSeSolicitado === 'function'
+    ? deps
+    : {};
+  const emitirFiscalSeSolicitado = depsSeguros.emitirFiscalSeSolicitado
+    || require('./VendaFiscalService').emitirFiscalSeSolicitado;
 
   if (!Number.isInteger(vendaId) || vendaId <= 0) {
     return res.status(400).json({ sucesso: false, codigo: 'VENDA_ID_INVALIDO', error: 'venda_id inválido.' });
@@ -298,7 +384,7 @@ async function confirmarPagamentoTef(req, res) {
   try {
     const venda = await getAsync(
       `SELECT id, codigo, total, desconto, status, status_pagamento, valor_fiscal,
-              valor_nao_fiscal, forma_pagamento, tef_transacao_id
+              valor_nao_fiscal, forma_pagamento, tef_transacao_id, idempotency_response_json
        FROM vendas WHERE id = ?`,
       [vendaId]
     );
@@ -306,22 +392,51 @@ async function confirmarPagamentoTef(req, res) {
       return res.status(404).json({ sucesso: false, codigo: 'VENDA_INEXISTENTE', error: 'Venda não encontrada.' });
     }
 
+    const pendenteCached = parseRespostaIdempotente(venda.idempotency_response_json);
+    const emitirFiscal = resolverIntencaoEmitirFiscal({ body, pendente: pendenteCached });
+
     if (String(venda.status) === 'concluida' && String(venda.status_pagamento) === 'quitada'
       && Number(venda.tef_transacao_id) === tefTransacaoId) {
-      return res.status(200).json({
-        sucesso: true,
-        id: venda.id,
-        venda_id: venda.id,
-        codigo: venda.codigo,
-        status: 'concluida',
-        status_pagamento: 'quitada',
-        tef_transacao_id: tefTransacaoId,
-        valor_fiscal: Number(venda.valor_fiscal || 0),
-        valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
-        total: Number(venda.total || 0),
-        message: 'Venda já confirmada com este TEF.',
-        ja_confirmada: true
-      });
+      let respostaJa = pendenteCached && pendenteCached.sucesso === true
+        ? { ...pendenteCached, ja_confirmada: true }
+        : {
+          sucesso: true,
+          id: venda.id,
+          venda_id: venda.id,
+          codigo: venda.codigo,
+          status: 'concluida',
+          status_pagamento: 'quitada',
+          tef_transacao_id: tefTransacaoId,
+          valor_fiscal: Number(venda.valor_fiscal || 0),
+          valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+          total: Number(venda.total || 0),
+          emitir_fiscal: emitirFiscal,
+          fiscal: null,
+          message: 'Venda já confirmada com este TEF.',
+          ja_confirmada: true
+        };
+
+      // Idempotência fiscal: reutiliza NFC-e já autorizada; não reemite do zero.
+      if (emitirFiscal && Number(venda.valor_fiscal || 0) > 0
+        && (!respostaJa.fiscal || respostaJa.fiscal.success !== true)) {
+        respostaJa = await aplicarEmissaoFiscalAposConfirmacaoTef({
+          vendaId,
+          emitirFiscal: true,
+          venda,
+          resposta: {
+            ...respostaJa,
+            message: respostaJa.message || 'Venda já confirmada com este TEF.'
+          },
+          emitirFiscalSeSolicitado
+        });
+        respostaJa.ja_confirmada = true;
+        await runAsync(
+          `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
+          [JSON.stringify(respostaJa), vendaId]
+        );
+      }
+
+      return res.status(200).json(respostaJa);
     }
 
     if (String(venda.status) !== STATUS_AGUARDANDO
@@ -475,6 +590,8 @@ async function confirmarPagamentoTef(req, res) {
         valor_fiscal: Number(venda.valor_fiscal || 0),
         valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
         total: Number(venda.total || 0),
+        emitir_fiscal: emitirFiscal,
+        fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal',
         fiscal: null,
         message: 'Venda confirmada com TEF aprovado.'
       };
@@ -485,7 +602,29 @@ async function confirmarPagamentoTef(req, res) {
       );
 
       await execAsync('COMMIT');
-      return res.status(200).json(resposta);
+
+      // Emissão oficial somente após COMMIT comercial (mesmo núcleo do dinheiro).
+      // Vincular NFC-e→TEF ocorre dentro de emitirFiscalSeSolicitado se autorizada.
+      const respostaComFiscal = await aplicarEmissaoFiscalAposConfirmacaoTef({
+        vendaId,
+        emitirFiscal,
+        venda: {
+          ...venda,
+          status: 'concluida',
+          status_pagamento: 'quitada',
+          tef_transacao_id: tefTransacaoId
+        },
+        resposta,
+        emitirFiscalSeSolicitado
+      });
+      if (respostaComFiscal.fiscal != null || emitirFiscal) {
+        await runAsync(
+          `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
+          [JSON.stringify(respostaComFiscal), vendaId]
+        );
+      }
+
+      return res.status(200).json(respostaComFiscal);
     } catch (err) {
       try { await execAsync('ROLLBACK'); } catch (_) { /* ignore */ }
       throw err;
@@ -676,6 +815,10 @@ async function cancelarAguardandoPorRecusa(req, res) {
 module.exports = {
   STATUS_AGUARDANDO,
   flagAguardar,
+  flagVerdadeira,
+  resolverIntencaoEmitirFiscal,
+  parseRespostaIdempotente,
+  aplicarEmissaoFiscalAposConfirmacaoTef,
   persistirAguardandoTef,
   confirmarPagamentoTef,
   cancelarAguardandoPorRecusa,

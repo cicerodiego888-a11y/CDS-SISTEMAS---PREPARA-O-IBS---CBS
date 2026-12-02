@@ -44,6 +44,7 @@ const CDS_ERP_PAGE_SCRIPTS = Object.freeze({
         '/shared/js/cupomPrintPolicy.js',
         '/shared/js/fiscalImpressao.js',
         '/shared/js/vendasHistoricoUi.js',
+        '/pdv/js/pdvTefEstornoUi.js',
         '/erp/js/vendas.js'
     ],
     'ranking-produtos': ['/erp/js/ranking-produtos.js'],
@@ -91,7 +92,13 @@ const CDS_ERP_PAGE_SCRIPTS = Object.freeze({
         '/erp/js/configuracoes.js',
         '/erp/js/cds-centro-configuracoes.js'
     ],
-    fiscal: ['/shared/js/cupomPrintPolicy.js', '/shared/js/fiscalImpressao.js', '/shared/js/vendasHistoricoUi.js', '/erp/js/fiscal.js'],
+    fiscal: [
+        '/shared/js/cupomPrintPolicy.js',
+        '/shared/js/fiscalImpressao.js',
+        '/shared/js/vendasHistoricoUi.js',
+        '/pdv/js/pdvTefEstornoUi.js',
+        '/erp/js/fiscal.js'
+    ],
     'nfe-central': ['/shared/js/cupomPrintPolicy.js', '/shared/js/fiscalImpressao.js', '/shared/js/nfeDanfeViewer.js', '/erp/js/nfe-central.js'],
     'nfe-avulsa': ['/shared/js/nfeDanfeViewer.js', '/erp/js/nfe-avulsa.js'],
     'nfe-devolucao-compra': ['/shared/js/nfeDanfeViewer.js', '/erp/js/nfe-devolucao-compra.js'],

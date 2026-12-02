@@ -14,6 +14,8 @@ let linhaIdEditandoCompra = null;
 let compraImportadaXml = null;
 let cnpjEmitenteXmlOriginal = null;
 let centralDocumentoIdAtual = null;
+/** RTC-10 — token anti-corrida ao reabrir compras e carregar parse RTC. */
+let conferenciaRtcViewCompraSeq = 0;
 /** RC4.31.16 — origem do lançamento (MANUAL | CENTRAL_NFE) */
 let origemCompraAtual = 'MANUAL';
 let modoEntradaF7Compra = false;
@@ -3941,7 +3943,9 @@ function normalizeItemCompra(itemBruto = {}) {
         cfop: String(item.cfop || '').replace(/\D/g, '').slice(0, 4),
         tipo_fiscal_item: item.tipo_fiscal_item || null,
         tipo_fiscal_manual: Boolean(item.tipo_fiscal_manual),
-        bonificacao: Number(item.bonificacao || 0)
+        bonificacao: Number(item.bonificacao || 0),
+        // RTC-07 — preservar rtc só para conferência em tela; saveCompra não envia este campo.
+        ...(item.rtc != null ? { rtc: clonarDadosItemCompra(item.rtc) } : {})
     };
 
     const enriquecido = enriquecerItemFiscalCompraUi(normalizado);
@@ -6639,6 +6643,7 @@ function showCompraModal(opcoes = {}) {
                             <input type="hidden" id="valor_entrada" value="0">
                         </div>
                         <div id="parcelas_detalhes" class="mb-3"></div>
+                        <div id="conferenciaRtcEntradaCompra" class="mb-3 d-none" aria-live="polite"></div>
                     </div>
                     
                     <div class="modal-footer">
@@ -7567,7 +7572,7 @@ function viewCompra(id) {
             : '';
 
         const modalHtml = `
-            <div class="modal fade" id="viewCompraModal" tabindex="-1">
+            <div class="modal fade" id="viewCompraModal" tabindex="-1" data-compra-id="${Number(compra.id)}">
                 <div class="modal-dialog modal-lg modal-dialog-scrollable">
                     <div class="modal-content">
                         <div class="modal-header">
@@ -7620,6 +7625,7 @@ function viewCompra(id) {
                             <table class="table table-bordered"><thead><tr><th>Produto</th><th>Qtd</th><th>Preço compra</th><th>Margem</th><th>Preço de venda</th><th>Subtotal</th></tr></thead><tbody>${itensHtml}</tbody></table>
                             <h6>Lançamentos financeiros gerados</h6>
                             <table class="table table-bordered"><thead><tr><th>Parcela</th><th>Vencimento</th><th>Status</th><th>Valor</th></tr></thead><tbody>${financeiroHtml}</tbody></table>
+                            <div id="conferenciaRtcEntradaCompra" class="mb-3 mt-3" aria-live="polite"></div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-primary" id="btnSalvarPrecosViewCompra" onclick="salvarPrecosVendaViewCompra(${compra.id})">
@@ -7640,6 +7646,8 @@ function viewCompra(id) {
             );
         });
         $('#viewCompraModal').modal('show');
+        // RTC-10 — conferência RTC via vínculo Central (não bloqueia a abertura).
+        carregarConferenciaRtcCompraReaberta(compra);
     }).fail(function(xhr) {
         showNotification(xhr.responseJSON?.error || 'Erro ao carregar compra.', 'danger');
     });
@@ -8028,6 +8036,266 @@ function resetFinanceiroCompraModal() {
     parcelasCompraEditadasManual = false;
     parcelasImportadasXml = false;
     $('#parcelas_detalhes').html('');
+    limparConferenciaRtcEntradaCompra();
+}
+
+/**
+ * RTC-07 — conferência somente leitura do RTC na entrada importada.
+ * Associação por nItem exclusiva quando o item UI possui nItem; índice só sem nItem.
+ */
+function chaveNItemRtcConferencia(item) {
+    if (!item || typeof item !== 'object') return null;
+    const raw = item.nItem ?? item.nitem;
+    if (raw == null || raw === '') return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+}
+
+function mapaItensFonteRtcPorNItem(itensFonte) {
+    const mapa = new Map();
+    (Array.isArray(itensFonte) ? itensFonte : []).forEach((itemFonte, indice) => {
+        const n = chaveNItemRtcConferencia(itemFonte);
+        if (n != null) {
+            if (!mapa.has(n)) mapa.set(n, itemFonte);
+            return;
+        }
+        const posicional = indice + 1;
+        if (!mapa.has(posicional)) mapa.set(posicional, itemFonte);
+    });
+    return mapa;
+}
+
+function localizarItemFonteRtcConferencia(itemUi, indice, itensFonte) {
+    const fonte = Array.isArray(itensFonte) ? itensFonte : [];
+    const mapa = mapaItensFonteRtcPorNItem(fonte);
+    const n = chaveNItemRtcConferencia(itemUi);
+    if (n != null) {
+        return mapa.has(n) ? mapa.get(n) : null;
+    }
+    return fonte[indice] || null;
+}
+
+function resolverRtcItemConferencia(itemUi, indice, itensFonte) {
+    if (itemUi?.rtc != null) return itemUi.rtc;
+    const fonte = localizarItemFonteRtcConferencia(itemUi, indice, itensFonte);
+    return fonte?.rtc ?? null;
+}
+
+function formatarValorRtcConferencia(valor) {
+    if (valor == null || valor === '') return '—';
+    const n = Number(valor);
+    if (!Number.isFinite(n)) return String(valor);
+    return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+}
+
+/** Modelo puro da conferência RTC (testável sem DOM). */
+function montarModeloConferenciaRtcEntrada(entrada) {
+    const src = entrada && typeof entrada === 'object' ? entrada : {};
+    const rtcCabecalho = src.rtcCabecalho != null ? src.rtcCabecalho : null;
+    const itensUi = Array.isArray(src.itensUi) ? src.itensUi : [];
+    const itensFonteRtc = Array.isArray(src.itensFonteRtc) ? src.itensFonteRtc : [];
+
+    const linhas = itensUi.map((itemUi, indice) => {
+        const rtc = resolverRtcItemConferencia(itemUi, indice, itensFonteRtc);
+        return {
+            nItem: chaveNItemRtcConferencia(itemUi),
+            produto_nome: itemUi?.produto_nome || itemUi?.nome || '',
+            rtc: rtc || null,
+            informado: rtc != null
+        };
+    });
+
+    const informado = rtcCabecalho != null || linhas.some((linha) => linha.informado);
+    return {
+        informado,
+        mensagemAusente: informado ? null : 'RTC não informado no XML',
+        cabecalho: rtcCabecalho,
+        itens: linhas
+    };
+}
+
+function limparConferenciaRtcEntradaCompra() {
+    const $box = $('#conferenciaRtcEntradaCompra');
+    if (!$box.length) return;
+    $box.addClass('d-none').empty();
+}
+
+function renderHtmlConferenciaRtcEntrada(modelo) {
+    if (!modelo?.informado) {
+        return `
+            <div class="card border-secondary">
+                <div class="card-header py-2"><strong>Conferência RTC (IBS/CBS/IS)</strong></div>
+                <div class="card-body py-2">
+                    <p class="mb-0 text-muted" id="conferenciaRtcEntradaAusente">${escapeHtml(modelo?.mensagemAusente || 'RTC não informado no XML')}</p>
+                </div>
+            </div>`;
+    }
+
+    const cab = modelo.cabecalho || {};
+    const isTot = cab.is_tot || {};
+    const ibsTot = cab.ibscbs_tot || {};
+    const linhasCabecalho = [
+        ['vNFTot (RTC)', cab.v_nf_tot],
+        ['IS total', isTot.v_is],
+        ['BC IBS/CBS', ibsTot.v_bc_ibscbs],
+        ['IBS UF', ibsTot.v_ibs_uf],
+        ['IBS Mun', ibsTot.v_ibs_mun],
+        ['IBS', ibsTot.v_ibs],
+        ['CBS', ibsTot.v_cbs]
+    ].filter(([, v]) => v != null && v !== '');
+
+    const htmlCab = linhasCabecalho.length
+        ? `<div class="table-responsive mb-2">
+            <table class="table table-sm table-bordered mb-0">
+              <thead><tr><th colspan="2">Totais RTC do XML (somente leitura)</th></tr></thead>
+              <tbody>
+                ${linhasCabecalho.map(([rotulo, valor]) => `
+                  <tr><td>${escapeHtml(rotulo)}</td><td class="text-end">${escapeHtml(formatarValorRtcConferencia(valor))}</td></tr>
+                `).join('')}
+              </tbody>
+            </table>
+           </div>`
+        : '<p class="text-muted small mb-2">Cabeçalho RTC não informado.</p>';
+
+    const htmlItens = (modelo.itens || []).map((linha) => {
+        const rotuloItem = linha.nItem != null
+            ? `Item nItem ${linha.nItem}`
+            : 'Item (sem nItem)';
+        if (!linha.informado) {
+            return `<tr>
+                <td>${escapeHtml(rotuloItem)}</td>
+                <td>${escapeHtml(linha.produto_nome || '—')}</td>
+                <td colspan="5" class="text-muted">RTC não informado no item</td>
+              </tr>`;
+        }
+        const rtc = linha.rtc || {};
+        const ibs = rtc.ibscbs || {};
+        const g = ibs.g_ibscbs || {};
+        const is = rtc.is || {};
+        return `<tr>
+            <td>${escapeHtml(rotuloItem)}</td>
+            <td>${escapeHtml(linha.produto_nome || '—')}</td>
+            <td>${escapeHtml(ibs.cst_ibs_cbs ?? '—')}</td>
+            <td>${escapeHtml(ibs.c_class_trib ?? '—')}</td>
+            <td class="text-end">${escapeHtml(formatarValorRtcConferencia(g.v_ibs ?? g.v_ibs_uf))}</td>
+            <td class="text-end">${escapeHtml(formatarValorRtcConferencia(g.v_cbs))}</td>
+            <td class="text-end">${escapeHtml(formatarValorRtcConferencia(is.v_is))}</td>
+          </tr>`;
+    }).join('');
+
+    return `
+        <div class="card border-info">
+            <div class="card-header py-2">
+                <strong>Conferência RTC (IBS/CBS/IS)</strong>
+                <small class="text-muted ms-2">Dados do XML — somente leitura · não altera o total da nota (vNF)</small>
+            </div>
+            <div class="card-body py-2">
+                ${htmlCab}
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered mb-0" id="tabelaConferenciaRtcItens">
+                    <thead>
+                      <tr>
+                        <th>nItem</th><th>Produto</th><th>CST IBS/CBS</th><th>cClassTrib</th>
+                        <th>IBS</th><th>CBS</th><th>IS</th>
+                      </tr>
+                    </thead>
+                    <tbody>${htmlItens || '<tr><td colspan="7" class="text-muted">Sem itens</td></tr>'}</tbody>
+                  </table>
+                </div>
+            </div>
+        </div>`;
+}
+
+function atualizarConferenciaRtcEntradaCompra() {
+    const $box = $('#conferenciaRtcEntradaCompra');
+    if (!$box.length) return;
+
+    if (!compraImportadaXml) {
+        limparConferenciaRtcEntradaCompra();
+        return;
+    }
+
+    const modelo = montarModeloConferenciaRtcEntrada({
+        rtcCabecalho: compraImportadaXml.rtc ?? null,
+        itensUi: Array.isArray(itensCompraAtual) ? itensCompraAtual : [],
+        itensFonteRtc: Array.isArray(compraImportadaXml.itens) ? compraImportadaXml.itens : []
+    });
+
+    $box.removeClass('d-none').html(renderHtmlConferenciaRtcEntrada(modelo));
+}
+
+/**
+ * RTC-10 — extrai modelo de conferência a partir de GET /central-entradas/:id/parse.
+ * Aceita { parse } ou o próprio parse.
+ */
+function extrairModeloConferenciaRtcDoParseCentral(parseResposta) {
+    const parse = parseResposta && typeof parseResposta === 'object'
+        ? (parseResposta.parse && typeof parseResposta.parse === 'object'
+            ? parseResposta.parse
+            : parseResposta)
+        : null;
+    if (!parse || typeof parse !== 'object') {
+        return montarModeloConferenciaRtcEntrada({});
+    }
+    const itens = Array.isArray(parse.itens) ? parse.itens : [];
+    return montarModeloConferenciaRtcEntrada({
+        rtcCabecalho: parse.rtc ?? null,
+        itensUi: itens,
+        itensFonteRtc: itens
+    });
+}
+
+function deveAplicarConferenciaRtcViewCompra(tokenAtual, tokenResposta, compraIdModal, compraIdResposta) {
+    if (Number(tokenAtual) !== Number(tokenResposta)) return false;
+    if (compraIdModal == null || compraIdResposta == null) return true;
+    return Number(compraIdModal) === Number(compraIdResposta);
+}
+
+function renderizarConferenciaRtcEntradaNoContainer(modelo, seletor) {
+    const $box = $(seletor || '#conferenciaRtcEntradaCompra');
+    if (!$box.length) return;
+    $box.removeClass('d-none').html(renderHtmlConferenciaRtcEntrada(modelo));
+}
+
+/**
+ * RTC-10 — após reabrir compra: usa central_documento_id e GET parse da Central.
+ * Falha de rede/parse não impede a visualização; exibe "RTC não informado no XML".
+ */
+function carregarConferenciaRtcCompraReaberta(compra) {
+    const compraId = Number(compra?.id);
+    const documentoId = compra?.central_documento_id != null
+        ? Number(compra.central_documento_id)
+        : null;
+    const token = ++conferenciaRtcViewCompraSeq;
+
+    const aplicarSeAtual = (modelo) => {
+        const compraIdModal = $('#viewCompraModal').data('compra-id');
+        if (!deveAplicarConferenciaRtcViewCompra(conferenciaRtcViewCompraSeq, token, compraIdModal, compraId)) {
+            return;
+        }
+        if (!$('#viewCompraModal #conferenciaRtcEntradaCompra').length
+            && !$('#conferenciaRtcEntradaCompra').length) {
+            return;
+        }
+        renderizarConferenciaRtcEntradaNoContainer(
+            modelo,
+            '#viewCompraModal #conferenciaRtcEntradaCompra'
+        );
+    };
+
+    if (!documentoId || !Number.isFinite(documentoId) || documentoId <= 0) {
+        aplicarSeAtual(montarModeloConferenciaRtcEntrada({}));
+        return;
+    }
+
+    $.ajax({
+        url: `${API_URL}/central-entradas/${documentoId}/parse`,
+        method: 'GET'
+    }).done(function (resp) {
+        aplicarSeAtual(extrairModeloConferenciaRtcDoParseCentral(resp));
+    }).fail(function () {
+        aplicarSeAtual(montarModeloConferenciaRtcEntrada({}));
+    });
 }
 
 async function preencherFormularioCompra(dataBruto) {
@@ -8091,6 +8359,7 @@ async function preencherFormularioCompra(dataBruto) {
     });
     renderItensCompraTabela();
     recalcularTotaisCompraNota();
+    atualizarConferenciaRtcEntradaCompra();
 }
 
 function abrirCentralInteligenteEntradas() {

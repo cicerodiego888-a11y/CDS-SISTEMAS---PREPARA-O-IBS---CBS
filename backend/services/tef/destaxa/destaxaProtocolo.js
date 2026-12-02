@@ -196,9 +196,39 @@ function buildCrtInput({
   return buildTransactionInput(campos);
 }
 
-function classificarCodigoTransacao(codigo) {
+/**
+ * Aborto Destaxa por timeout/rede do Client (ex.: resposta 078 / mensagem de tempo).
+ * Não é aprovação, nem cancelamento explícito do operador/cliente humano.
+ * Código DLL 09 sozinho NÃO basta — exige evidência em saida/parametros.
+ */
+function evidenciarAbortoTimeoutDestaxa(saidaOuParametros = null, codigo = null) {
+  const codigoNorm = String(codigo || '').trim().toUpperCase();
+  if (codigoNorm === '08') return true;
+  const parametros = typeof saidaOuParametros === 'string'
+    ? parseParametrosDestaxa(saidaOuParametros)
+    : (saidaOuParametros && typeof saidaOuParametros === 'object' ? saidaOuParametros : {});
+  const respostaBruta = String(
+    parametros.transacao_resposta
+      || parametros.resposta
+      || parametros.coletaTransacaoResposta
+      || ''
+  ).trim();
+  const resposta = respostaBruta.replace(/^0+/, '') || (respostaBruta === '0' ? '0' : '');
+  if (resposta === '78') return true;
+  const mensagem = String(parametros.mensagem || '').toLowerCase();
+  if (/tempo de resposta foi excedido|tempo limite|timeout|excedid[oa].*tente novamente|problema de conex[aã]o/.test(mensagem)) {
+    return true;
+  }
+  return false;
+}
+
+function classificarCodigoTransacao(codigo, opcoes = null) {
   const chave = String(codigo || '').trim().toUpperCase();
   const meta = CODIGOS_RESULTADO[chave] || null;
+  const saidaOuParametros = opcoes && typeof opcoes === 'object'
+    ? (opcoes.parametros || opcoes.saida || opcoes)
+    : opcoes;
+  const timeoutAbort = evidenciarAbortoTimeoutDestaxa(saidaOuParametros, chave);
 
   if (chave === CODIGO_CLIENT_OK) {
     return comSegurancaFinanceira({
@@ -218,13 +248,22 @@ function classificarCodigoTransacao(codigo) {
       descricao: meta?.descricao || 'Client solicita uma ação da AC'
     });
   }
-  if (chave === '08') {
+  if (chave === '08' || (chave === '09' && timeoutAbort)) {
+    const parametros = typeof saidaOuParametros === 'string'
+      ? parseParametrosDestaxa(saidaOuParametros)
+      : (saidaOuParametros && typeof saidaOuParametros === 'object' && !Array.isArray(saidaOuParametros)
+        ? saidaOuParametros
+        : {});
+    const mensagemTimeout = String(parametros.mensagem || '').trim();
     return comSegurancaFinanceira({
       codigo: chave,
       classificacao: CLASSIFICACAO_CODIGO.TIMEOUT,
       estadoTransacao: ESTADOS_TRANSACAO.TIMEOUT,
       conhecido: true,
-      descricao: meta?.descricao || 'Tempo limite de espera excedido'
+      descricao: mensagemTimeout
+        || meta?.descricao
+        || 'Tempo limite de espera excedido',
+      timeoutAbortClient: true
     });
   }
   if (['03', '04', '09'].includes(chave)) {
@@ -274,12 +313,18 @@ function classificarCodigoTransacao(codigo) {
 
 /**
  * Interpreta saída do retorno 99 conforme docs/07 e Anexo I (docs/10).
+ * Extensão CDS: `chave` sem `tipo`/`opcao` (ex.: coleta PinPad
+ * `transacao_cartao_numero`) é COLETA — não DISPLAY. Evita display_ack
+ * indevido e preserva ack PinPad (`informacao=`).
  */
 function parseAcaoSolicitada(saidaBruta) {
   const parametros = parseParametrosDestaxa(saidaBruta);
   const mensagem = parametros.mensagem || '';
   const temOpcao = Object.prototype.hasOwnProperty.call(parametros, 'opcao');
   const temTipo = Object.prototype.hasOwnProperty.call(parametros, 'tipo');
+  const chave = parametros.chave != null && String(parametros.chave).trim()
+    ? String(parametros.chave).trim()
+    : null;
 
   if (temOpcao) {
     const opcoes = String(parametros.opcao || '')
@@ -292,19 +337,19 @@ function parseAcaoSolicitada(saidaBruta) {
       opcoes,
       tipoDado: parametros.tipo || null,
       mascara: parametros.mascara || null,
-      chave: parametros.chave || null,
+      chave,
       timeout: parametros.timeout || null,
       parametros
     };
   }
 
-  if (temTipo) {
+  if (temTipo || chave) {
     return {
       tipo: TIPOS_ACAO.COLETA,
       mensagem,
       tipoDado: parametros.tipo || null,
       mascara: parametros.mascara || null,
-      chave: parametros.chave || null,
+      chave,
       timeout: parametros.timeout || null,
       parametros
     };
@@ -488,6 +533,7 @@ module.exports = {
   FORMAS_PAGAMENTO_CRT_DOCUMENTADAS,
   formatarValorDestaxa,
   valorReaisParaCentavos,
+  evidenciarAbortoTimeoutDestaxa,
   classificarCodigoTransacao,
   parseAcaoSolicitada,
   estadoPorAcao,

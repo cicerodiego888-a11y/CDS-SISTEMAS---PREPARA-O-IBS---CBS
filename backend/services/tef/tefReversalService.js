@@ -2,8 +2,13 @@ const { obterAdapterDaTransacao } = require('./tefAdapterCiclo');
 const repository = require('./tefRepository');
 const tefEvents = require('./tefEvents');
 const tefContrato = require('./tefContrato');
+const { criarTefExternalOperationGuard } = require('./tefExternalOperationGuard');
+
+const tefExternalOperationGuard = criarTefExternalOperationGuard(repository);
 
 async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão automática por falha na venda') {
+  let operacao = null;
+  let resultadoPersistido = false;
   try {
     const db = require('../../database');
 
@@ -26,18 +31,49 @@ async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão autom
       throw new Error(`Transação não pode ser revertida. Status atual: ${transacao.status}`);
     }
 
+    const ciclo = await obterAdapterDaTransacao(transacao);
+    const adapter = ciclo.adapter;
+    try {
+      operacao = await tefExternalOperationGuard.iniciar(transacaoId, 'cancelamento', {
+        statusEsperado: 'aprovado',
+        evento: {
+          tipo: 'REVERSAO_INICIO',
+          mensagem: 'Reversão reservada antes da chamada ao provedor'
+        },
+        detalhes: {
+          motivo: String(motivo || ''),
+          provedor: String(ciclo.provedor || adapter.nome || '')
+        }
+      });
+    } catch (guardError) {
+      if ([
+        'TEF_EXTERNAL_OPERATION_PENDING',
+        'TEF_EXTERNAL_OPERATION_LEGACY_PENDING'
+      ].includes(guardError.code)) {
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          financialState: 'UNKNOWN',
+          retryAllowed: false,
+          codigo: guardError.code,
+          transacao_id: transacaoId,
+          status: transacao.status,
+          mensagem: guardError.message
+        };
+      }
+      throw guardError;
+    }
+
     tefEvents.emitirEstado('PROCESSANDO', {
       acao: 'reversao',
       transacao_id: transacaoId
     });
 
     // MRT-13 — estorno/reversão no provedor original da transação
-    const ciclo = await obterAdapterDaTransacao(transacao);
-    const adapter = ciclo.adapter;
     const resultado = await adapter.cancelarPagamento({
       transacao_id: transacaoId,
-      nsu: transacao.nsu,
-      autorizacao: transacao.autorizacao,
+      nsu: operacao.transaction.nsu,
+      autorizacao: operacao.transaction.autorizacao,
       motivo
     });
 
@@ -45,16 +81,28 @@ async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão autom
 
     // TEF-17: sem confirmação financeira, não marca cancelado / reversao_executada.
     if (!confirmado) {
-      repository.registrarLog(
+      await tefExternalOperationGuard.transicionar(
         transacaoId,
-        'REVERSAO_NAO_CONFIRMADA',
-        `Reversão não confirmada pelo provedor: ${resultado?.mensagem || motivo}`,
+        'cancelamento',
+        operacao.operationId,
         {
-          resultado,
-          statusAnterior: transacao.status,
-          financialState: 'UNCHANGED'
+          state: 'UNKNOWN',
+          dados: {
+            financialState: resultado?.financialState || 'UNKNOWN',
+            codigo: resultado?.codigo || null
+          },
+          evento: {
+            tipo: 'REVERSAO_NAO_CONFIRMADA',
+            mensagem: `Reversão não confirmada pelo provedor: ${resultado?.mensagem || motivo}`,
+            payload: {
+              resultado,
+              statusAnterior: transacao.status,
+              financialState: resultado?.financialState || 'UNKNOWN'
+            }
+          }
         }
       );
+      resultadoPersistido = true;
 
       tefEvents.emitirEstado('ERRO_COMUNICACAO', {
         transacao_id: transacaoId,
@@ -65,7 +113,7 @@ async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão autom
       return {
         sucesso: false,
         cancelConfirmed: false,
-        financialState: 'UNCHANGED',
+        financialState: resultado?.financialState || 'UNKNOWN',
         transacao_id: transacaoId,
         status: transacao.status,
         resultado,
@@ -73,34 +121,31 @@ async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão autom
       };
     }
 
-    await new Promise((resolve, reject) => {
-      db.run(`
-        UPDATE tef_transacoes
-        SET
-          status = ?,
-          payload_retorno = ?,
-          reversao_executada = 1,
-          reversao_motivo = ?,
-          reversao_data = datetime('now'),
-          atualizado_em = datetime('now')
-        WHERE id = ?
-      `, [
-        tefContrato.STATUS.CANCELADO,
-        JSON.stringify(resultado),
-        motivo,
-        transacaoId
-      ], (err) => {
-        if (err) return reject(err);
-        resolve();
-      });
-    });
-
-    repository.registrarLog(
+    await tefExternalOperationGuard.transicionar(
       transacaoId,
-      'REVERSAO_SUCESSO',
-      `Reversão automática executada: ${motivo}`,
-      resultado
+      'cancelamento',
+      operacao.operationId,
+      {
+        state: 'CONFIRMED',
+        status: tefContrato.STATUS.CANCELADO,
+        payloadPatch: {
+          cancelamento: resultado,
+          financialState: 'CANCELLED'
+        },
+        campos: {
+          reversao_executada: 1,
+          reversao_motivo: motivo,
+          reversao_data: new Date().toISOString()
+        },
+        dados: { financialState: 'CANCELLED' },
+        evento: {
+          tipo: 'REVERSAO_SUCESSO',
+          mensagem: `Reversão automática executada: ${motivo}`,
+          payload: resultado
+        }
+      }
     );
+    resultadoPersistido = true;
 
     if (String(transacao.provedor || '').toLowerCase().includes('destaxa')
       && transacao.venda_id != null) {
@@ -140,14 +185,57 @@ async function executarReversaoAutomatica(transacaoId, motivo = 'Reversão autom
     };
 
   } catch (error) {
-    console.error('Erro ao executar reversão automática:', error);
+    if ([
+      'TEF_EXTERNAL_OPERATION_PENDING',
+      'TEF_EXTERNAL_OPERATION_LEGACY_PENDING'
+    ].includes(error.code)) {
+      return {
+        sucesso: false,
+        cancelConfirmed: false,
+        financialState: 'UNKNOWN',
+        retryAllowed: false,
+        codigo: error.code,
+        transacao_id: transacaoId,
+        mensagem: error.message
+      };
+    }
 
-    repository.registrarLog(
-      transacaoId,
-      'REVERSAO_ERRO',
-      `Erro na reversão automática: ${error.message}`,
-      { error: error.message }
-    );
+    console.error('Erro ao executar reversão automática:', error);
+    if (operacao && !resultadoPersistido) {
+      try {
+        await tefExternalOperationGuard.transicionar(
+          transacaoId,
+          'cancelamento',
+          operacao.operationId,
+          {
+            state: 'UNKNOWN',
+            dados: {
+              errorCode: error.code || null,
+              errorMessage: error.message
+            },
+            evento: {
+              tipo: 'REVERSAO_ERRO',
+              mensagem: 'Reversão sem resultado local confirmado; repetição bloqueada',
+              payload: {
+                errorCode: error.code || null,
+                errorMessage: error.message
+              }
+            }
+          }
+        );
+        resultadoPersistido = true;
+      } catch (persistError) {
+        error.tefOutcomePersistenceError = persistError;
+        console.error('Não foi possível registrar o resultado desconhecido da reversão TEF:', persistError);
+      }
+    } else if (!operacao) {
+      repository.registrarLog(
+        transacaoId,
+        'REVERSAO_ERRO',
+        `Erro na reversão automática: ${error.message}`,
+        { error: error.message }
+      );
+    }
 
     tefEvents.emitirEstado('ERRO_COMUNICACAO', {
       transacao_id: transacaoId,

@@ -1,6 +1,13 @@
 process.env.CDS_APP_MODULO = 'erp';
 
 const { app } = require('electron');
+const os = require('os');
+const {
+  logStartupEvent,
+  sanitizeStartupUrl,
+  startupId,
+  startupStartedAt
+} = require('./backend/startupDiagnostics');
 const { iniciarAplicacaoElectron } = require('./electron-common');
 
 const prefixoDiagnostico = '[CDS-ELECTRON-DIAG]';
@@ -10,6 +17,9 @@ function registrarDiagnostico(evento, dados = {}) {
     evento,
     timestamp: new Date().toISOString(),
     pid: process.pid,
+    startupId,
+    station: os.hostname(),
+    durationMs: Math.max(0, Date.now() - startupStartedAt),
     ...dados
   };
   console.error(`${prefixoDiagnostico} ${evento}`);
@@ -84,9 +94,18 @@ app.on('browser-window-created', (_event, window) => {
     registrarDiagnostico('did-fail-load', {
       errorCode,
       errorDescription,
-      url: validatedURL,
+      url: sanitizeStartupUrl(validatedURL),
       isMainFrame,
-      mensagem: errorDescription
+      etapa: isMainFrame ? 'page-load' : 'resource-load'
+    });
+  });
+
+  window.webContents.on('console-message', (_event, level, _message, line, sourceId) => {
+    if (Number(level) < 2) return;
+    registrarDiagnostico('renderer-console-error', {
+      level: Number(level),
+      line: Number(line) || null,
+      source: sanitizeStartupUrl(sourceId || '')
     });
   });
 
@@ -100,6 +119,12 @@ app.on('browser-window-created', (_event, window) => {
   window.on('closed', () => {
     registrarDiagnostico('BrowserWindow closed', { mensagem: 'janela fechada' });
   });
+});
+
+logStartupEvent('ELECTRON_ENTRYPOINT_STARTED', {
+  stage: 'entrypoint',
+  entrypoint: 'electron-erp.js',
+  port: Number(process.env.PORT) || 3001
 });
 
 iniciarAplicacaoElectron({

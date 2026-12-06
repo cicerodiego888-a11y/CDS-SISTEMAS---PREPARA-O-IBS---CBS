@@ -257,6 +257,20 @@ class TerminalAllocator {
     }
 
     const reason = String(motivo || '');
+    const protecaoPersistente = lease.resultadoFinanceiroInconclusivo === true
+      || lease.meta?.protecaoFinanceira === true
+      || lease.meta?.recuperacao === true;
+    if (protecaoPersistente
+      && reason !== RELEASE_REASONS.FORCAR_ADMIN
+      && opcoes.reconciliacaoVerificada !== true
+      && opcoes.forcar !== true) {
+      return {
+        ok: false,
+        codigo: ALLOCATION_CODES.LIBERACAO_BLOQUEADA_INCONCLUSIVA,
+        mensagem: 'Lease protegida não pode ser liberada por expiração ou recuperação',
+        lease: criarLease(lease)
+      };
+    }
     if (lease.resultadoFinanceiroInconclusivo
       && reason !== RELEASE_REASONS.FORCAR_ADMIN
       && opcoes.forcar !== true) {
@@ -334,7 +348,10 @@ class TerminalAllocator {
 
     const inconclusivoAnterior = lease.resultadoFinanceiroInconclusivo;
     lease.resultadoFinanceiroInconclusivo = false;
-    const resultado = this.liberar(leaseId, motivo);
+    const resultado = this.liberar(leaseId, motivo, {
+      reconciliacaoVerificada: true,
+      forcar: false
+    });
     if (resultado.ok !== true) {
       lease.resultadoFinanceiroInconclusivo = inconclusivoAnterior;
     }

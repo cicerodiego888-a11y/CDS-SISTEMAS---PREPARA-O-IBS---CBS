@@ -10,9 +10,18 @@ const http = require('http');
 const { isCorsOriginAllowed } = require('./config/secrets');
 const { verificarToken } = require('./middleware/auth');
 const PerformanceMonitor = require('./observabilidade/performance/PerformanceMonitor');
+const { MIP_HYDRATION_TIMEOUT_MS } = require('./motores/produto-identidade/config/produtoIdentidadeFlags');
+const { runOptionalStartupStep, runWhenDatabaseReady } = require('./databaseReadiness');
+const { logStartupEvent, serializeStartupError } = require('./startupDiagnostics');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const backendStartedAt = Date.now();
+
+logStartupEvent('BACKEND_STARTING', {
+    stage: 'module-load',
+    port: Number(PORT)
+});
 
 const ERP_CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
@@ -335,6 +344,50 @@ function bootLog(evento, extra = {}) {
 
 bootLog('BOOT');
 
+let startupSettled = false;
+let startupWasReady = false;
+let resolveStartup;
+let rejectStartup;
+const startupPromise = new Promise((resolve, reject) => {
+    resolveStartup = resolve;
+    rejectStartup = reject;
+});
+startupPromise.catch(() => {});
+server.startupPromise = startupPromise;
+
+function falharStartupBackend(error, stage) {
+    if (startupSettled) return false;
+    startupSettled = true;
+    if (error && !error.stage) error.stage = stage;
+    logStartupEvent('BACKEND_STARTUP_FAILED', {
+        stage,
+        port: Number(PORT),
+        backendDurationMs: Date.now() - backendStartedAt,
+        ...serializeStartupError(error)
+    });
+    rejectStartup(error);
+    process.exitCode = 1;
+
+    if (stage !== 'sqlite-open' && db && typeof db.close === 'function') {
+        try {
+            db.close((closeError) => {
+                if (closeError) {
+                    logStartupEvent('DATABASE_CLOSE_ERROR', {
+                        stage: 'startup-failure-cleanup',
+                        ...serializeStartupError(closeError)
+                    });
+                }
+            });
+        } catch (closeError) {
+            logStartupEvent('DATABASE_CLOSE_ERROR', {
+                stage: 'startup-failure-cleanup',
+                ...serializeStartupError(closeError)
+            });
+        }
+    }
+    return true;
+}
+
 async function inicializarMotorEquipamentos() {
     const motorEquipamentos = require('./motores/equipamentos');
     const monitorService = require('./motores/equipamentos/monitor/MonitorService');
@@ -434,31 +487,72 @@ function registrarEncerramentoBackground() {
     process.on('SIGINT', encerrarBackground);
 }
 
-db.whenReady(async (readyErr) => {
-    if (readyErr) {
-        bootLog('DATABASE ERROR', { erro: readyErr.message });
-        console.error('Servidor não iniciado: banco indisponível.', readyErr.message);
-        process.exit(1);
-        return;
-    }
-
+runWhenDatabaseReady(db, async () => {
     bootLog('DATABASE READY');
+    logStartupEvent('DATABASE_READY', {
+        stage: 'server-readiness-gate',
+        port: Number(PORT)
+    });
 
-    // Leve / gate de produto — mantido antes do listen (não bloqueia de forma relevante)
-    try {
+    // MIP is optional for ERP availability; an unresolved or failed read must not hold listen.
+    const mipStartedAt = Date.now();
+    const mipResult = await runOptionalStartupStep(async () => {
         const { hidratarFlagDoBanco, MIP_VERSION } = require('./motores/produto-identidade');
-        const mipOn = await hidratarFlagDoBanco(db);
-        console.log(`[MIP] v${MIP_VERSION} produto_identidade_enabled = ${mipOn ? 'ON' : 'OFF'}`);
-        bootLog('MIP FLAG READY', { enabled: !!mipOn });
-    } catch (err) {
-        console.error('Falha ao hidratar flag MIP:', err.message);
-        bootLog('BACKGROUND ERROR', { step: 'mip-flag', erro: err.message });
+        const enabled = await hidratarFlagDoBanco(db, { timeoutMs: MIP_HYDRATION_TIMEOUT_MS });
+        return { enabled, version: MIP_VERSION };
+    });
+    const mipState = mipResult.state === 'completed' ? 'hydrated' : 'unavailable';
+    const mipDurationMs = Date.now() - mipStartedAt;
+    if (mipResult.state === 'completed') {
+        const { enabled: mipOn, version } = mipResult.value;
+        console.log(`[MIP] v${version} produto_identidade_enabled = ${mipOn ? 'ON' : 'OFF'}`);
+        bootLog('MIP HYDRATION COMPLETED', {
+            enabled: !!mipOn,
+            durationMs: mipDurationMs
+        });
+        logStartupEvent('MIP_HYDRATION_COMPLETED', {
+            stage: 'mip-hydration',
+            enabled: !!mipOn,
+            durationMs: mipDurationMs
+        });
+    } else {
+        const err = mipResult.error instanceof Error
+            ? mipResult.error
+            : new Error(String(mipResult.error));
+        const timedOut = err && err.code === 'MIP_HYDRATION_TIMEOUT';
+        const event = timedOut ? 'MIP_HYDRATION_TIMEOUT' : 'MIP_HYDRATION_FAILED';
+        console.warn('Hidratação opcional da flag MIP indisponível:', err.message);
+        bootLog(event, {
+            state: mipState,
+            durationMs: mipDurationMs,
+            ...serializeStartupError(err)
+        });
+        logStartupEvent(event, {
+            stage: 'mip-hydration',
+            state: mipState,
+            durationMs: mipDurationMs,
+            ...serializeStartupError(err)
+        });
     }
 
     registrarEncerramentoBackground();
 
     server.listen(PORT, () => {
-        bootLog('HTTP LISTENING', { port: Number(PORT) });
+        const address = server.address();
+        const addressDetails = address && typeof address === 'object'
+            ? { address: address.address, family: address.family, port: address.port }
+            : { address: String(address || '') };
+        startupSettled = true;
+        startupWasReady = true;
+        bootLog('HTTP LISTENING', { port: Number(PORT), mipState, ...addressDetails });
+        logStartupEvent('HTTP_LISTENING', {
+            stage: 'http-listen',
+            port: Number(PORT),
+            mipState,
+            ...addressDetails,
+            backendDurationMs: Date.now() - backendStartedAt
+        });
+        resolveStartup({ address, port: Number(PORT) });
         console.log(`Servidor rodando na porta ${PORT}`);
         console.log(`Acesse: http://localhost:${PORT}/login`);
         console.log('Configuração avançada:', configService.getRecursos());
@@ -485,9 +579,33 @@ db.whenReady(async (readyErr) => {
         if (err.code === 'EADDRINUSE') {
             console.error(`Porta ${PORT} já está em uso. Pare o processo que usa a porta ou escolha outra porta.`);
             console.error(`No Windows, use: set PORT=3001 && npm start`);
+            if (!startupSettled) {
+                falharStartupBackend(err, 'port-bind');
+                return;
+            }
             process.exit(1);
         }
         console.error('Erro ao iniciar o servidor:', err);
+        if (!startupSettled) {
+            falharStartupBackend(err, 'http-listen');
+            return;
+        }
         process.exit(1);
+    });
+}, (readyErr, failureStage) => {
+    if (readyErr && !readyErr.stage) readyErr.stage = failureStage;
+    const stage = readyErr.stage || failureStage;
+    const event = /^(sqlite|database)/i.test(stage) ? 'DATABASE ERROR' : 'BACKEND STARTUP FAILED';
+    bootLog(event, {
+        stage,
+        ...serializeStartupError(readyErr)
+    });
+    falharStartupBackend(readyErr, stage);
+});
+
+server.on('close', () => {
+    logStartupEvent('HTTP_SERVER_CLOSED', {
+        stage: 'http-server-close',
+        wasReady: startupWasReady
     });
 });

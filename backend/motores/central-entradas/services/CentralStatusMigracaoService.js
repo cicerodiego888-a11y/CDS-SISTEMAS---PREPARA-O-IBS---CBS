@@ -14,7 +14,7 @@ const { MAPA_MIGRACAO_STATUS } = require('../core/DocumentoFiscalStatus');
 function migrarStatusDocumentos(db) {
   return new Promise((resolve, reject) => {
     if (!db || typeof db.run !== 'function') {
-      resolve({ atualizados: 0 });
+      reject(new TypeError('Database connection is required for status migration.'));
       return;
     }
 
@@ -23,6 +23,7 @@ function migrarStatusDocumentos(db) {
 
     let pendentes = pares.length;
     let atualizados = 0;
+    let primeiraFalha = null;
     if (!pendentes) {
       resolve({ atualizados: 0 });
       return;
@@ -36,6 +37,7 @@ function migrarStatusDocumentos(db) {
         [canonico, legado],
         function onRun(err) {
           if (err) {
+            if (!primeiraFalha) primeiraFalha = err;
             console.error(`[RC3.7.1] falha migração status ${legado}→${canonico}:`, err.message);
           } else {
             atualizados += this.changes || 0;
@@ -44,7 +46,10 @@ function migrarStatusDocumentos(db) {
             }
           }
           pendentes -= 1;
-          if (pendentes <= 0) resolve({ atualizados });
+          if (pendentes <= 0) {
+            if (primeiraFalha) reject(primeiraFalha);
+            else resolve({ atualizados });
+          }
         }
       );
     });

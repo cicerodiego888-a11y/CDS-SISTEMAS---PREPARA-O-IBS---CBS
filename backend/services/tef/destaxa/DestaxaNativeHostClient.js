@@ -29,6 +29,7 @@ const {
 const ESTADOS_CLIENTE = Object.freeze({
   OFFLINE: 'OFFLINE',
   STARTING: 'STARTING',
+  HOST_READY_ONLY: 'HOST_READY_ONLY',
   READY: 'READY',
   BUSY: 'BUSY',
   CRASHED: 'CRASHED',
@@ -185,8 +186,14 @@ class DestaxaNativeHostClient extends EventEmitter {
     this._spawner = opcoes.spawner || criarSpawnerPadrao();
     this._timeoutPadraoMs = opcoes.timeoutMs || 120000;
     this._timeoutInicioMs = opcoes.timeoutInicioMs || 20000;
+    this._timeoutEncerramentoMs = Number.isFinite(opcoes.timeoutEncerramentoMs)
+      && opcoes.timeoutEncerramentoMs > 0
+      ? opcoes.timeoutEncerramentoMs
+      : 1000;
     this._estado = ESTADOS_CLIENTE.OFFLINE;
     this._processo = null;
+    this._hostReadyOnly = false;
+    this._hostReadyOnlyRetryAllowed = false;
     this._nativeSeq = 0;
     this._reconciliationPublicKey = opcoes.reconciliationPublicKey || null;
     this._securityBootstrapProvider = opcoes.securityBootstrapProvider || null;
@@ -240,7 +247,8 @@ class DestaxaNativeHostClient extends EventEmitter {
       'classification', 'classificacaoEncerramento', 'code', 'exitCode', 'signal',
       'horarioSaida', 'responseReceivedBeforeExit', 'responseReceived', 'sendInvoked',
       'messageType', 'resultCode', 'errorCode', 'hasError', 'previousState',
-      'processType', 'motivo', 'forcado', 'adiado'
+      'processType', 'motivo', 'forcado', 'adiado', 'terminationConfirmed',
+      'killRequested', 'fallback'
     ];
     for (const campo of camposSeguros) {
       if (detalhe[campo] !== undefined) evidencia[campo] = detalhe[campo];
@@ -327,6 +335,7 @@ class DestaxaNativeHostClient extends EventEmitter {
       processType: this._info?.processType || null,
       versions: this._info?.versions || null,
       hostRefAtiva: this._hostRefAtiva === true,
+      hostReadyOnly: this._hostReadyOnly,
       connected: this._processo?.connected !== false,
       emVoo: this._emVoo && this._emVoo.req
         ? {
@@ -343,6 +352,97 @@ class DestaxaNativeHostClient extends EventEmitter {
       respostasTardias: this._respostasTardias.length,
       eventosCiclo: this._eventosCicloCliente.slice(-12)
     };
+  }
+
+  _aguardarSaidaProcesso(processo, timeoutMs) {
+    if (!processo || this._processo !== processo) return Promise.resolve(true);
+    if (typeof processo.aoSair !== 'function') return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let concluido = false;
+      const timer = setTimeout(() => {
+        concluido = true;
+        resolve(false);
+      }, timeoutMs);
+      try {
+        processo.aoSair(() => {
+          if (concluido) return;
+          concluido = true;
+          clearTimeout(timer);
+          resolve(true);
+        });
+      } catch (_) {
+        concluido = true;
+        clearTimeout(timer);
+        resolve(false);
+      }
+    });
+  }
+
+  async _matarEConfirmarSaida(processo, motivo) {
+    if (!processo || this._processo !== processo) return true;
+    let aguardarSaida = this._aguardarSaidaProcesso(processo, this._timeoutEncerramentoMs);
+    let killRequested = true;
+    try {
+      killRequested = processo.matar() !== false;
+    } catch (error) {
+      killRequested = false;
+      this._registrarEventoCliente('host.termination.kill.error', {
+        pidHost: processo.pid || null,
+        motivo,
+        exception: { name: error.name || 'Error', code: error.code || null }
+      });
+    }
+    this._registrarEventoCliente('host.termination.requested', {
+      pidHost: processo.pid || null,
+      motivo,
+      killRequested,
+      forcado: true
+    });
+
+    let terminationConfirmed = await aguardarSaida;
+    if (!terminationConfirmed && this._processo === processo) {
+      this._registrarEventoCliente('host.termination.timeout', {
+        pidHost: processo.pid || null,
+        motivo,
+        terminationConfirmed: false
+      });
+      aguardarSaida = this._aguardarSaidaProcesso(processo, this._timeoutEncerramentoMs);
+      let fallback = false;
+      try {
+        if (typeof processo.desconectarIpc === 'function') {
+          processo.desconectarIpc();
+          fallback = true;
+        }
+      } catch (error) {
+        this._registrarEventoCliente('host.termination.fallback.error', {
+          pidHost: processo.pid || null,
+          motivo,
+          exception: { name: error.name || 'Error', code: error.code || null }
+        });
+      }
+      this._registrarEventoCliente('host.termination.fallback', {
+        pidHost: processo.pid || null,
+        motivo,
+        fallback
+      });
+      terminationConfirmed = await aguardarSaida;
+    }
+
+    if (this._processo !== processo) terminationConfirmed = true;
+    if (!terminationConfirmed && this._processo === processo) {
+      this._ultimaSaida = {
+        ...(this._ultimaSaida || {}),
+        motivo: `encerramento não confirmado: ${motivo}`,
+        terminationConfirmed: false,
+        em: new Date().toISOString()
+      };
+      this._registrarEventoCliente('host.termination.unconfirmed', {
+        pidHost: processo.pid || null,
+        motivo,
+        terminationConfirmed: false
+      });
+    }
+    return terminationConfirmed;
   }
 
   configurarChavePublicaReconciliacao(chavePublica) {
@@ -365,13 +465,47 @@ class DestaxaNativeHostClient extends EventEmitter {
   }
 
   iniciar() {
+    if (this._hostReadyOnlyRetryAllowed) return Promise.resolve(false);
     if (this._estado === ESTADOS_CLIENTE.READY || this._estado === ESTADOS_CLIENTE.BUSY) return Promise.resolve(true);
-    if (this._iniciando) return this._iniciando;
-    if (this._estado === ESTADOS_CLIENTE.CRASHED || this._estado === ESTADOS_CLIENTE.SHUTTING_DOWN) {
+    if (this._estado === ESTADOS_CLIENTE.HOST_READY_ONLY) return Promise.resolve(false);
+    return this._iniciar({ somenteHostReady: false });
+  }
+
+  iniciarSomenteHostReady() {
+    if (this._hostReadyOnly
+        && (this._estado === ESTADOS_CLIENTE.HOST_READY_ONLY || this._estado === ESTADOS_CLIENTE.BUSY)) {
+      return Promise.resolve(true);
+    }
+    if ([ESTADOS_CLIENTE.HOST_READY_ONLY, ESTADOS_CLIENTE.READY, ESTADOS_CLIENTE.BUSY].includes(this._estado)) {
+      const error = new Error(
+        'HOST_READY_ONLY não pode ser aplicado com segurança ao NativeHost já iniciado'
+      );
+      error.code = 'HOST_READY_ONLY_UNAVAILABLE';
+      return Promise.reject(error);
+    }
+    return this._iniciar({ somenteHostReady: true });
+  }
+
+  _iniciar({ somenteHostReady }) {
+    const modo = somenteHostReady ? 'host-ready-only' : 'normal';
+    if (this._iniciando) {
+      return this._modoInicializacao === modo ? this._iniciando : Promise.resolve(false);
+    }
+    const retryHostReadyOnlyConfirmado = somenteHostReady
+      && this._estado === ESTADOS_CLIENTE.CRASHED
+      && this._hostReadyOnlyRetryAllowed
+      && !this._processo;
+    if (this._processo
+        || (this._estado === ESTADOS_CLIENTE.CRASHED && !retryHostReadyOnlyConfirmado)
+        || this._estado === ESTADOS_CLIENTE.SHUTTING_DOWN
+        || (this._hostReadyOnlyRetryAllowed && !somenteHostReady)) {
       return Promise.resolve(false);
     }
 
     this._estado = ESTADOS_CLIENTE.STARTING;
+    this._hostReadyOnly = false;
+    if (somenteHostReady) this._hostReadyOnlyRetryAllowed = true;
+    this._modoInicializacao = modo;
     const geracao = ++this._geracao;
     this._securityBootstrapState = 'SECURITY_BOOTSTRAP_REQUIRED';
     this._securityBootstrapRevision = 0;
@@ -389,14 +523,26 @@ class DestaxaNativeHostClient extends EventEmitter {
         concluido = true;
         clearTimeout(timer);
         this._iniciando = null;
+        this._modoInicializacao = null;
         resolve(ok);
       };
       const timer = setTimeout(() => {
-        this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
+        this._securityBootstrapState = somenteHostReady
+          ? 'SECURITY_BOOTSTRAP_REQUIRED'
+          : 'SECURITY_BOOTSTRAP_FAILED';
         this._estado = ESTADOS_CLIENTE.CRASHED;
-        this._ultimaSaida = { motivo: 'HOST_READY/bootstrap de segurança não confirmado', em: new Date().toISOString() };
-        try { processo?.matar(); } catch (_) { /* já encerrado */ }
-        concluir(false);
+        this._ultimaSaida = {
+          motivo: somenteHostReady
+            ? 'HOST_READY não confirmado'
+            : 'HOST_READY/bootstrap de segurança não confirmado',
+          em: new Date().toISOString()
+        };
+        this._registrarEventoCliente('host.startup.timeout', {
+          pidHost: processo?.pid || null,
+          timeoutMs: this._timeoutInicioMs
+        });
+        this._matarEConfirmarSaida(processo, 'timeout HOST_READY')
+          .then(() => concluir(false));
       }, this._timeoutInicioMs);
 
       try {
@@ -404,6 +550,10 @@ class DestaxaNativeHostClient extends EventEmitter {
       } catch (error) {
         this._estado = ESTADOS_CLIENTE.OFFLINE;
         this._ultimaSaida = { motivo: `spawn falhou: ${error.message}`, em: new Date().toISOString() };
+        this._registrarEventoCliente('host.spawn.failed', {
+          motivo: error.message,
+          exception: { name: error.name || 'Error', code: error.code || null }
+        });
         concluir(false);
         return;
       }
@@ -418,6 +568,28 @@ class DestaxaNativeHostClient extends EventEmitter {
           operation: mensagem?.operation || null
         });
         if (mensagem && mensagem.tipo === 'HOST_READY' && mensagem.protocol === PROTOCOLO) {
+          if (somenteHostReady && (
+            !Number.isSafeInteger(mensagem.pid)
+            || mensagem.pid <= 0
+            || !Number.isSafeInteger(processo.pid)
+            || mensagem.pid !== processo.pid
+            || mensagem.processType !== processo.tipo
+          )) {
+            this._securityBootstrapState = 'SECURITY_BOOTSTRAP_REQUIRED';
+            this._estado = ESTADOS_CLIENTE.CRASHED;
+            this._ultimaSaida = {
+              motivo: 'HOST_READY não corresponde ao PID/tipo do processo spawnado',
+              em: new Date().toISOString()
+            };
+            this._registrarEventoCliente('host.ready.rejected', {
+              pidHost: mensagem.pid || null,
+              processType: mensagem.processType || null,
+              motivo: this._ultimaSaida.motivo
+            });
+            this._matarEConfirmarSaida(processo, 'HOST_READY PID/tipo divergente')
+              .then(() => concluir(false));
+            return;
+          }
           this._info = {
             pid: mensagem.pid,
             processType: mensagem.processType,
@@ -426,11 +598,39 @@ class DestaxaNativeHostClient extends EventEmitter {
             modoTeste: mensagem.modoTeste,
             tripwire: mensagem.tripwire
           };
+          if (somenteHostReady) {
+            if (typeof this._info.hostSessionId !== 'string' || !this._info.hostSessionId.trim()) {
+              this._securityBootstrapState = 'SECURITY_BOOTSTRAP_REQUIRED';
+              this._estado = ESTADOS_CLIENTE.CRASHED;
+              this._ultimaSaida = {
+                motivo: 'HOST_READY sem hostSessionId válido',
+                em: new Date().toISOString()
+              };
+              this._registrarEventoCliente('host.ready.rejected', {
+                pidHost: mensagem.pid,
+                processType: mensagem.processType,
+                motivo: this._ultimaSaida.motivo
+              });
+              this._matarEConfirmarSaida(processo, 'HOST_READY sem hostSessionId')
+                .then(() => concluir(false));
+              return;
+            }
+            this._hostReadyOnly = true;
+            this._estado = ESTADOS_CLIENTE.HOST_READY_ONLY;
+            this._registrarEventoCliente('host.ready', {
+              pidHost: mensagem.pid,
+              processType: mensagem.processType,
+              motivo: 'host-ready-only'
+            });
+            this.emit('host-ready-only', { ...this._info });
+            concluir(true);
+            return;
+          }
           if (!this._info.hostSessionId) {
             this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
             this._estado = ESTADOS_CLIENTE.CRASHED;
-            try { processo?.matar(); } catch (_) { /* já encerrado */ }
-            concluir(false);
+            this._matarEConfirmarSaida(processo, 'HOST_READY sem hostSessionId')
+              .then(() => concluir(false));
             return;
           }
           this._sincronizarBootstrapSeguranca().then((resultado) => {
@@ -439,8 +639,8 @@ class DestaxaNativeHostClient extends EventEmitter {
               this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
               this._estado = ESTADOS_CLIENTE.CRASHED;
               this._ultimaSaida = { motivo: resultado.mensagem || 'Bootstrap de segurança falhou', em: new Date().toISOString() };
-              try { processo?.matar(); } catch (_) { /* já encerrado */ }
-              concluir(false);
+              this._matarEConfirmarSaida(processo, 'bootstrap de segurança falhou')
+                .then(() => concluir(false));
               return;
             }
             this._estado = ESTADOS_CLIENTE.READY;
@@ -451,8 +651,8 @@ class DestaxaNativeHostClient extends EventEmitter {
             this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
             this._estado = ESTADOS_CLIENTE.CRASHED;
             this._ultimaSaida = { motivo: `Bootstrap de segurança falhou: ${error.message}`, em: new Date().toISOString() };
-            try { processo?.matar(); } catch (_) { /* já encerrado */ }
-            concluir(false);
+            this._matarEConfirmarSaida(processo, 'bootstrap de segurança lançou exceção')
+              .then(() => concluir(false));
           });
           return;
         }
@@ -467,6 +667,11 @@ class DestaxaNativeHostClient extends EventEmitter {
         processo.aoErro((error) => {
           if (geracao !== this._geracao) return;
           this._ultimaSaida = { motivo: `erro no processo host: ${error.message}`, em: new Date().toISOString() };
+          this._registrarEventoCliente('host.process.error', {
+            pidHost: processo?.pid || null,
+            motivo: error.message,
+            exception: { name: error.name || 'Error', code: error.code || null }
+          });
         });
       }
       // MRT-26 — NÃO unref automático no start: o pai mantém referência ao Host.
@@ -501,6 +706,13 @@ class DestaxaNativeHostClient extends EventEmitter {
   async enviar(operation, payload = {}, opcoes = {}) {
     const req = criarRequest(operation, payload, opcoes.transactionId ?? null, this._nativeSeq);
 
+    if (this._hostReadyOnly && operation !== OPERACOES_HOST.STATUS) {
+      return this._respostaLocal(
+        ERROS_HOST.HOST_SECURITY_BOOTSTRAP_REQUIRED,
+        req,
+        'NativeHost em modo HOST_READY_ONLY — somente STATUS é permitido'
+      );
+    }
     if (this._encerramentoPendente || this._estado === ESTADOS_CLIENTE.SHUTTING_DOWN) {
       return this._respostaLocal(ERROS_HOST.HOST_SHUTTING_DOWN, req, 'TEF Native Host em encerramento — operação não enviada');
     }
@@ -522,7 +734,7 @@ class DestaxaNativeHostClient extends EventEmitter {
     }
 
     this._emVoo = { req, reservando: true, inicio: Date.now(), expirado: false, resolve: null, timer: null };
-    if (this._estado !== ESTADOS_CLIENTE.READY) {
+    if (this._estado !== ESTADOS_CLIENTE.READY && this._estado !== ESTADOS_CLIENTE.HOST_READY_ONLY) {
       const ok = await this.iniciar();
       if (!ok || this._estado !== ESTADOS_CLIENTE.READY) {
         this._emVoo = null;
@@ -605,7 +817,9 @@ class DestaxaNativeHostClient extends EventEmitter {
         });
         clearTimeout(emVoo.timer);
         this._emVoo = null;
-        this._estado = ESTADOS_CLIENTE.READY;
+        this._estado = this._hostReadyOnly
+          ? ESTADOS_CLIENTE.HOST_READY_ONLY
+          : ESTADOS_CLIENTE.READY;
         resolve(this._respostaLocal(ERROS_HOST.HOST_UNAVAILABLE, req, `IPC falhou: ${error.message}`));
       }
     });
@@ -693,7 +907,9 @@ class DestaxaNativeHostClient extends EventEmitter {
     this._observarResultadoFinanceiro(mensagem, emVoo.req);
     clearTimeout(emVoo.timer);
     this._emVoo = null;
-    this._estado = ESTADOS_CLIENTE.READY;
+    this._estado = this._hostReadyOnly
+      ? ESTADOS_CLIENTE.HOST_READY_ONLY
+      : ESTADOS_CLIENTE.READY;
     if (emVoo.expirado) {
       this._registrarTardia(mensagem, Date.now() - emVoo.inicio);
     } else {
@@ -828,6 +1044,10 @@ class DestaxaNativeHostClient extends EventEmitter {
   _aoSair(code, signal) {
     const estadoAnterior = this._estado;
     const pidHost = this._info?.pid || this._processo?.pid || null;
+    const hostReadyOnlyLifecycle = this._hostReadyOnly
+      || this._modoInicializacao === 'host-ready-only';
+    const requestIdEncerramento = this._shutdownRequestId;
+    const shutdownAcknowledged = this._shutdownAcknowledged;
     if (this._bootstrapEmVoo) {
       const bootstrapEmVoo = this._bootstrapEmVoo;
       clearTimeout(bootstrapEmVoo.timer);
@@ -844,7 +1064,7 @@ class DestaxaNativeHostClient extends EventEmitter {
     this._processo = null;
     const encerramentoLimpo = this._estado === ESTADOS_CLIENTE.SHUTTING_DOWN;
     const antesDePronto = this._estado === ESTADOS_CLIENTE.STARTING || this._estado === ESTADOS_CLIENTE.OFFLINE;
-    const shutdownSolicitado = Boolean(this._shutdownRequestId);
+    const shutdownSolicitado = Boolean(requestIdEncerramento);
     const horarioSaida = new Date().toISOString();
 
     const motivo = encerramentoLimpo
@@ -855,9 +1075,10 @@ class DestaxaNativeHostClient extends EventEmitter {
       signal: signal || null,
       motivo,
       pidHost,
-      requestIdEncerramento: this._shutdownRequestId,
-      shutdownAcknowledged: this._shutdownAcknowledged,
+      requestIdEncerramento,
+      shutdownAcknowledged,
       estadoAnterior,
+      hostReadyOnly: hostReadyOnlyLifecycle,
       horarioSaida,
       motivoIpc: this._perdaIpcDetectada ? 'IPC_DISCONNECT' : null,
       operacaoEmVoo: emVoo?.req?.operation || null,
@@ -869,12 +1090,18 @@ class DestaxaNativeHostClient extends EventEmitter {
     this._ultimaSaida.classificacaoEncerramento = classificarEncerramentoHost(this._ultimaSaida, {
       perdaIpc: this._perdaIpcDetectada === true,
       encerramentoLimpo: encerramentoLimpo === true
-        && this._shutdownAcknowledged === true
+        && shutdownAcknowledged === true
         && Number(code) === 0
         && !signal,
       shutdownSolicitado
     });
     this._hostRefAtiva = false;
+    this._hostReadyOnlyRetryAllowed = hostReadyOnlyLifecycle;
+    this._hostReadyOnly = false;
+    this._info = null;
+    this._encerramentoPendente = false;
+    this._shutdownRequestId = null;
+    this._shutdownAcknowledged = false;
     this._registrarEventoCliente('host.exit', {
       pidHost,
       code: code ?? null,
@@ -908,7 +1135,7 @@ class DestaxaNativeHostClient extends EventEmitter {
     }
     this._registrarEventoCliente('host.terminal_state', {
       pidHost,
-      requestId: this._shutdownRequestId || emVoo?.req?.requestId || null,
+      requestId: requestIdEncerramento || emVoo?.req?.requestId || null,
       terminalState: this._estado,
       stoppedConfirmed: this._estado === ESTADOS_CLIENTE.STOPPED,
       classification: this._ultimaSaida.classificacaoEncerramento,
@@ -975,7 +1202,7 @@ class DestaxaNativeHostClient extends EventEmitter {
        previousState: estadoAnterior,
        requestId: this._emVoo?.req?.requestId || null
      });
-     if (!this._processo || [ESTADOS_CLIENTE.OFFLINE, ESTADOS_CLIENTE.STOPPED, ESTADOS_CLIENTE.CRASHED].includes(this._estado)) {
+     if (!this._processo) {
        const resultado = { encerrado: true, estado: this._estado };
        this._registrarEventoCliente('shutdown.result', {
          pidHost: this._info?.pid || null,
@@ -984,6 +1211,26 @@ class DestaxaNativeHostClient extends EventEmitter {
          resultado
        });
        return resultado;
+    }
+    if ([ESTADOS_CLIENTE.OFFLINE, ESTADOS_CLIENTE.STOPPED, ESTADOS_CLIENTE.CRASHED].includes(this._estado)) {
+      const pidHost = this._processo.pid || null;
+      const terminationConfirmed = await this._matarEConfirmarSaida(
+        this._processo,
+        `cleanup de processo em estado ${this._estado}`
+      );
+      const resultado = {
+        encerrado: terminationConfirmed,
+        forcado: true,
+        terminationConfirmed,
+        estado: this._estado
+      };
+      this._registrarEventoCliente('shutdown.result', {
+        pidHost,
+        terminalState: this._estado,
+        stoppedConfirmed: this._estado === ESTADOS_CLIENTE.STOPPED,
+        resultado
+      });
+      return resultado;
     }
     if (this._emVoo) {
       this._encerramentoPendente = true;
@@ -1005,26 +1252,39 @@ class DestaxaNativeHostClient extends EventEmitter {
       return resultado;
     }
 
-    const saiu = new Promise((resolve) => { this._aguardandoSaida = resolve; });
+    let resolverSaida;
+    const saiu = new Promise((resolve) => {
+      resolverSaida = resolve;
+      this._aguardandoSaida = resolve;
+    });
     this._enviarShutdown();
     const venceu = await Promise.race([
       saiu.then(() => 'saiu'),
       new Promise((resolve) => setTimeout(() => resolve('timeout'), aguardarMs))
     ]);
+    if (this._aguardandoSaida === resolverSaida) this._aguardandoSaida = null;
     if (venceu === 'timeout' && this._processo && !this._emVoo) {
-      try { this._processo.matar(); } catch (_) { /* já encerrado */ }
-      await Promise.race([saiu, new Promise((resolve) => setTimeout(resolve, 1000))]);
-      const resultado = { encerrado: true, forcado: true, estado: this._estado };
+      const pidHost = this._processo.pid || null;
+      const terminationConfirmed = await this._matarEConfirmarSaida(
+        this._processo,
+        'timeout aguardando SHUTDOWN'
+      );
+      const resultado = {
+        encerrado: terminationConfirmed,
+        forcado: true,
+        terminationConfirmed,
+        estado: this._estado
+      };
       this._registrarEventoCliente('shutdown.result', {
         requestId: this._shutdownRequestId,
-        pidHost: this._info?.pid || null,
+        pidHost,
         terminalState: this._estado,
         stoppedConfirmed: this._estado === ESTADOS_CLIENTE.STOPPED,
         resultado
       });
       return resultado;
     }
-    const resultado = { encerrado: true, estado: this._estado };
+    const resultado = { encerrado: this._processo === null, estado: this._estado };
     this._registrarEventoCliente('shutdown.result', {
       requestId: this._shutdownRequestId,
       pidHost: this._info?.pid || null,
@@ -1037,11 +1297,22 @@ class DestaxaNativeHostClient extends EventEmitter {
 
   /** Reinício explícito após queda; nunca libera uma reconciliação pendente. */
   async reiniciar() {
+    if (this._hostReadyOnly) {
+      return {
+        sucesso: false,
+        codigo: ERROS_HOST.HOST_SECURITY_BOOTSTRAP_REQUIRED,
+        estado: ESTADOS_CLIENTE.HOST_READY_ONLY
+      };
+    }
     if (this._reconciliacaoPendente) {
       return { sucesso: false, codigo: ERROS_HOST.HOST_RECONCILIATION_PENDING, reconciliacao: { ...this._reconciliacaoPendente } };
     }
     if (this._emVoo) {
       return { sucesso: false, codigo: ERROS_HOST.HOST_BUSY };
+    }
+    if (this._hostReadyOnlyRetryAllowed) {
+      const ok = await this.iniciarSomenteHostReady();
+      return { sucesso: ok, estado: this._estado };
     }
     if (this._processo) {
       await this.encerrar();
@@ -1079,8 +1350,16 @@ class DestaxaNativeHostClient extends EventEmitter {
       return { sucesso: false, codigo: ERROS_HOST.HOST_BUSY };
     }
     if ([ESTADOS_CLIENTE.CRASHED, ESTADOS_CLIENTE.STOPPED].includes(this._estado)) {
-      this._geracao += 1;
-      this._processo = null;
+      if (this._processo) {
+        const encerramento = await this.encerrar();
+        if (!encerramento.encerrado || this._processo) {
+          return {
+            sucesso: false,
+            codigo: ERROS_HOST.HOST_UNAVAILABLE,
+            terminationConfirmed: encerramento.terminationConfirmed === true
+          };
+        }
+      }
       this._info = null;
       this._estado = ESTADOS_CLIENTE.OFFLINE;
     }

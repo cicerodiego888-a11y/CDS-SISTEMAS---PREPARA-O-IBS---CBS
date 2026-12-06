@@ -177,20 +177,27 @@ function iniciarWorker(role, input) {
 }
 
 function instrumentarAtualizacoes(repository) {
-  const original = repository.atualizarTransacao;
+  const original = repository.atualizarTransacaoComLog;
   return {
     restore() {
-      repository.atualizarTransacao = original;
+      repository.atualizarTransacaoComLog = original;
     },
     changes: [],
     instalar(registro) {
-      repository.atualizarTransacao = function atualizarInstrumentado(id, dados, callback, condicoes) {
-        return original.call(this, id, dados, function callbackInstrumentado(error, resultado) {
-          if (String(id) === String(registro.transactionId)) {
-            registro.changes.push(resultado?.changes ?? null);
-          }
-          callback(error, resultado);
-        }, condicoes);
+      repository.atualizarTransacaoComLog = function atualizarComLogInstrumentado(
+        id,
+        dados,
+        condicoes,
+        eventos,
+        callback
+      ) {
+        return Promise.resolve(original.call(this, id, dados, condicoes, eventos, callback))
+          .then((resultado) => {
+            if (String(id) === String(registro.transactionId)) {
+              registro.changes.push(resultado?.changes ?? null);
+            }
+            return resultado;
+          });
       };
     }
   };

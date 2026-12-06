@@ -3,9 +3,9 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const bcrypt = require('bcryptjs');
-const { validateInsertAlignment, analisarInsertSql, tabelaMonitorada } = require('./lib/validateInsertAlignment');
-const { aplicarCertificacaoSql } = require('./lib/sqlCertification');
-const { normalizarProdutosCategoriaEspecial } = require('./services/categorias/normalizacaoProdutosCategoriaEspecial');
+const { validateInsertAlignment, analisarInsertSql, tabelaMonitorada } = require('./backend/lib/validateInsertAlignment');
+const { aplicarCertificacaoSql } = require('./backend/lib/sqlCertification');
+const { normalizarProdutosCategoriaEspecial } = require('./backend/services/categorias/normalizacaoProdutosCategoriaEspecial');
 
 const DB_DIR_PADRAO_REAL = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'MercantilFiscal', 'dados');
 const EXECUCAO_EM_TESTE = process.argv.includes('--test')
@@ -2779,7 +2779,7 @@ function migrarRecalcularSaldosEstoque() {
 }
 
 function inicializarBanco() {
-  const { migrarDadosCaixaSessoes } = require('./utils/caixaSessaoHelpers');
+  const { migrarDadosCaixaSessoes } = require('./backend/utils/caixaSessaoHelpers');
   const { executarMigracaoF12Policy } = require('./lib/migracaoF12Policy');
 
   db.serialize(() => {

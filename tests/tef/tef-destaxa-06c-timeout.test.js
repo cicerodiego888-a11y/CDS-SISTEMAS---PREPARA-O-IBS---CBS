@@ -50,6 +50,13 @@ repository.criarTransacaoExclusiva = (dados, cb) => {
   }
   return repository.criarTransacao({ ...dados, status: 'pendente' }, cb);
 };
+repository.criarTransacaoExclusivaComLog = (dados, evento, cb) =>
+  repository.criarTransacaoExclusiva(dados, (error, id) => {
+    if (!error && id != null) {
+      repository.registrarLog(id, evento.tipo, evento.mensagem, evento.payload);
+    }
+    cb(error, id);
+  });
 repository.listarTransacoesPendentes = (cb) => {
   const linhas = [...statusEmMemoria.entries()]
     .filter(([, linha]) => linha.status === 'pendente')
@@ -62,6 +69,22 @@ repository.atualizarTransacao = (id, dados, cb) => {
   if (linha && dados.status) linha.status = dados.status;
   setImmediate(() => cb && cb(null));
 };
+repository.atualizarTransacaoComLog = (id, dados, condicoes, eventos = []) =>
+  new Promise((resolve, reject) => {
+    const linha = statusEmMemoria.get(Number(id));
+    if (!linha || (condicoes.statusEsperado && linha.status !== condicoes.statusEsperado)) {
+      const error = new Error(`Atualização TEF concorrente ou registro ausente: ${id}`);
+      error.code = 'TEF_TRANSACAO_CONCORRENTE';
+      return reject(error);
+    }
+    repository.atualizarTransacao(id, dados, (error) => {
+      if (error) return reject(error);
+      for (const evento of eventos) {
+        repository.registrarLog(id, evento.tipo, evento.mensagem, evento.payload);
+      }
+      resolve({ changes: 1, logIds: [] });
+    });
+  });
 repository.registrarLog = (id, tipo, mensagem, payload) => {
   registros.logs.push({ id, tipo, mensagem, payload });
 };

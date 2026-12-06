@@ -461,17 +461,17 @@ async function main() {
     const { id } = await registrarTransacao({}, 'release-write-failure');
     abrirTrava(manager, id);
     const resultado = await manager.reconciliarResultadoTardio(id, dadosReconciliacao());
-    const original = repository.registrarLog;
-    repository.registrarLog = (transacaoId, tipo, mensagem, payload, callback) => {
-      if (tipo === EVENTO_LIBERACAO) {
-        return setImmediate(() => callback(new Error('falha simulada de gravação RELEASE')));
+    const original = repository.atualizarTransacaoComLog;
+    repository.atualizarTransacaoComLog = (transacaoId, dados, condicoes, eventos, callback) => {
+      if ((eventos || []).some((evento) => evento.tipo === EVENTO_LIBERACAO)) {
+        return Promise.reject(new Error('falha simulada de gravação RELEASE'));
       }
-      return original(transacaoId, tipo, mensagem, payload, callback);
+      return original(transacaoId, dados, condicoes, eventos, callback);
     };
     try {
       await assert.rejects(() => manager.reconciliarNativeHost(id, dadosReconciliacao(), resultado), /falha simulada/);
     } finally {
-      repository.registrarLog = original;
+      repository.atualizarTransacaoComLog = original;
     }
     assert.ok(manager._pendencias.has(id));
     assert.strictEqual(client.commitCalls, 0);

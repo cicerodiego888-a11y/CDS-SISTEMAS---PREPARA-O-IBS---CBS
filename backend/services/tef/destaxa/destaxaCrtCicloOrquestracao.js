@@ -326,6 +326,7 @@ async function _confirmarPersistenciaEvidencias00({
   transactionId,
   resultado00,
   evidencias,
+  operacao,
   emitir
 }) {
   emitir('RECEBER_00', {
@@ -367,6 +368,16 @@ async function _confirmarPersistenciaEvidencias00({
       parcial: true
     };
   }
+  const validacaoPix = validarEvidenciasPixParaFinalize(evidencias, operacao);
+  if (!validacaoPix.ok) {
+    return {
+      ok: false,
+      codigo: validacaoPix.codigo,
+      mensagem: validacaoPix.mensagem,
+      evidencias,
+      parcial: true
+    };
+  }
 
   emitir('PERSISTIR_EVIDENCIAS', { transactionId });
   let resultado;
@@ -392,13 +403,20 @@ async function _confirmarPersistenciaEvidencias00({
     && String(resultado.transactionId || '') === txId
     && resultado?.evidencias?.nsu
     && String(resultado.evidencias.nsu) === String(evidencias.nsu);
+  const confirmacaoPixValida = String(operacao || '').toUpperCase() !== OPERACOES.PIX
+    || (
+      resultado?.evidencias?.autorizacao
+      && String(resultado.evidencias.autorizacao) === String(evidencias.autorizacao)
+      && String(resultado?.evidencias?.transacao_autorizacao || '') === String(evidencias.transacao_autorizacao || '')
+    );
+  const confirmadaFinal = confirmada && confirmacaoPixValida;
 
   emitir('CONFIRMAR_PERSISTENCIA', {
-    confirmada,
+    confirmada: confirmadaFinal,
     codigo: resultado?.codigo || null
   });
 
-  if (!confirmada) {
+  if (!confirmadaFinal) {
     return {
       ok: false,
       codigo: resultado?.codigo || CICLO_ERROS.EVIDENCIAS_NAO_PERSISTIDAS,
@@ -415,6 +433,22 @@ async function _confirmarPersistenciaEvidencias00({
     evidencias: resultado.evidencias || evidencias,
     persistencia: resultado
   };
+}
+
+function validarEvidenciasPixParaFinalize(evidencias, operacao) {
+  if (String(operacao || '').toUpperCase() !== OPERACOES.PIX) {
+    return { ok: true, nsu: evidencias?.nsu || null, txid: evidencias?.autorizacao || null };
+  }
+  const nsu = evidencias?.nsu || evidencias?.transacao_nsu || null;
+  const txid = evidencias?.autorizacao || evidencias?.transacao_autorizacao || null;
+  if (!String(nsu || '').trim() || !String(txid || '').trim()) {
+    return {
+      ok: false,
+      codigo: CICLO_ERROS.EVIDENCIAS_NAO_PERSISTIDAS,
+      mensagem: 'FINALIZE(0) bloqueado: PIX exige NSU e TXID/autorização persistidos'
+    };
+  }
+  return { ok: true, nsu: String(nsu).trim(), txid: String(txid).trim() };
 }
 
 /**
@@ -700,7 +734,8 @@ async function executarCicloCrt(deps = {}) {
     txStartExecutado: true,
     persistirRespostaAntesContinue: deps.persistirRespostaAntesContinue,
     persistirEvidenciasAntesFinalize: deps.persistirEvidenciasAntesFinalize,
-    exigirEvidenciasAntesFinalize: deps.exigirEvidenciasAntesFinalize === true
+    exigirEvidenciasAntesFinalize: deps.exigirEvidenciasAntesFinalize === true,
+    operacao
   });
 }
 
@@ -892,7 +927,8 @@ async function continuarCicloCrt(deps = {}) {
     soContinuidade: true,
     persistirRespostaAntesContinue,
     persistirEvidenciasAntesFinalize: deps.persistirEvidenciasAntesFinalize,
-    exigirEvidenciasAntesFinalize: deps.exigirEvidenciasAntesFinalize === true
+    exigirEvidenciasAntesFinalize: deps.exigirEvidenciasAntesFinalize === true,
+    operacao: deps.operacao || null
   });
 }
 
@@ -998,7 +1034,8 @@ async function prosseguirCicloAposResultado(ctx) {
     soContinuidade,
     persistirRespostaAntesContinue,
     persistirEvidenciasAntesFinalize,
-    exigirEvidenciasAntesFinalize
+    exigirEvidenciasAntesFinalize,
+    operacao
   } = ctx;
   let { atual, continues } = ctx;
 
@@ -1198,6 +1235,7 @@ async function prosseguirCicloAposResultado(ctx) {
     transactionId,
     resultado00: resultadoInicio,
     evidencias,
+    operacao,
     emitir
   });
 
@@ -1323,6 +1361,7 @@ module.exports = {
   continuarCicloCrt,
   resolverRespostaContinuidade,
   respostasContinuidadeEquivalentes,
+  validarEvidenciasPixParaFinalize,
   CICLO_ERROS,
   MAX_CONTINUES_PADRAO,
   FINALIZACAO_CONFIRMAR,

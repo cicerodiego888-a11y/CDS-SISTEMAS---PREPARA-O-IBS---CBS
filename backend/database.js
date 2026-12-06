@@ -8,6 +8,13 @@ const bcrypt = require('bcryptjs');
 const { validateInsertAlignment, analisarInsertSql, tabelaMonitorada } = require('./lib/validateInsertAlignment');
 const { aplicarCertificacaoSql } = require('./lib/sqlCertification');
 const { normalizarProdutosCategoriaEspecial } = require('./services/categorias/normalizacaoProdutosCategoriaEspecial');
+const {
+  createDatabaseReadiness,
+  createStartupTaskTracker,
+  completeInitializationWhenIdle,
+  trackRequiredInitializationTask
+} = require('./databaseReadiness');
+const { logStartupEvent, serializeStartupError } = require('./startupDiagnostics');
 
 const DB_DIR_PADRAO_REAL = path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'MercantilFiscal', 'dados');
 const EXECUCAO_EM_TESTE = process.argv.includes('--test')
@@ -41,35 +48,61 @@ if (!fs.existsSync(DB_DIR)) {
 
 const DB_PATH = path.join(DB_DIR, 'mercadao.db');
 
-let bancoPronto = false;
-const filaProntidao = [];
 let inicializacoesPendentes = 2;
+let finalizacaoProntidaoIniciada = false;
+const databaseStartedAt = Date.now();
+let etapaInicializacaoSql = 'database-pragmas';
+const startupTaskTracker = createStartupTaskTracker();
+const readiness = createDatabaseReadiness({
+  expectedSteps: 1,
+  timeoutMs: 15000,
+  onTimeout: (error) => {
+    logStartupEvent('DATABASE_ERROR', {
+      stage: error.stage,
+      databaseDurationMs: Date.now() - databaseStartedAt,
+      ...serializeStartupError(error)
+    });
+  }
+});
 
-function marcarBancoPronto(err) {
-  if (err) {
-    console.error('Erro ao finalizar inicialização do banco:', err.message);
-  } else {
-    console.log('Banco de dados pronto para uso.');
-  }
-  bancoPronto = true;
-  while (filaProntidao.length) {
-    const callback = filaProntidao.shift();
-    try {
-      callback(err || null);
-    } catch (callbackErr) {
-      console.error('Erro em callback de prontidão do banco:', callbackErr);
-    }
-  }
+function reportarFalhaInicializacaoBanco(err, stage = 'database-initialization') {
+  const error = err instanceof Error ? err : new Error(String(err || 'Falha desconhecida no SQLite.'));
+  if (!error.stage) error.stage = stage;
+  if (readiness.getState() === 'ready' || readiness.getState() === 'failed') return false;
+  console.error(`Erro durante inicialização do banco (${stage}):`, error.message);
+  logStartupEvent('DATABASE_ERROR', {
+    stage,
+    databaseDurationMs: Date.now() - databaseStartedAt,
+    ...serializeStartupError(error)
+  });
+  return readiness.fail(error);
 }
 
 function sinalizarInicializacaoParcial(err) {
   if (err) {
-    console.error('Erro durante inicialização do banco:', err.message);
+    reportarFalhaInicializacaoBanco(err, 'database-initialization-checkpoint');
+    return;
   }
   inicializacoesPendentes -= 1;
-  if (inicializacoesPendentes <= 0) {
-    marcarBancoPronto(err);
-  }
+  if (inicializacoesPendentes > 0 || finalizacaoProntidaoIniciada) return;
+
+  finalizacaoProntidaoIniciada = true;
+  completeInitializationWhenIdle(readiness, startupTaskTracker, () => {
+    console.log('Banco de dados pronto para uso.');
+    logStartupEvent('DATABASE_READY', {
+      stage: 'database-initialization',
+      databaseDurationMs: Date.now() - databaseStartedAt
+    });
+  });
+}
+
+function registrarTarefaObrigatoriaInicializacao(nome, tarefa) {
+  return trackRequiredInitializationTask(
+    readiness,
+    startupTaskTracker,
+    Promise.resolve(tarefa),
+    (err) => reportarFalhaInicializacaoBanco(err, `database-${nome}`)
+  );
 }
 
 console.log('======================================');
@@ -77,28 +110,126 @@ console.log('BANCO OFICIAL EM USO:');
 console.log(DB_PATH);
 console.log('======================================');
 
+logStartupEvent('DATABASE_OPENING', {
+  stage: 'sqlite-open',
+  databaseDurationMs: 0
+});
+const databaseOpenStartedAt = Date.now();
 const db = new sqlite3.Database(DB_PATH, (err) => {
   if (err) {
     console.error('Erro ao conectar ao banco:', err.message);
-  } else {
-    console.log('Conectado ao banco de dados SQLite');
-    if (process.env.CDS_DATABASE_PATH_DIAGNOSTIC === '1') {
-      try {
-        const { outputPath } = recordEffectiveDatabasePath({ databasePath: DB_PATH });
-        console.info('Evidência de caminho SQLite efetivamente aberto gravada:', outputPath);
-      } catch (diagnosticError) {
-        console.error('Não foi possível gravar evidência do caminho SQLite aberto:', diagnosticError.message);
-      }
-    }
-    db.run('PRAGMA journal_mode=WAL');
-    db.run('PRAGMA busy_timeout=30000');
-    db.run('PRAGMA foreign_keys=ON');
-    inicializarBanco();
+    reportarFalhaInicializacaoBanco(err, 'sqlite-open');
+    return;
   }
+
+  if (!readiness.markConnectionOpen()) return;
+
+  console.log('Conectado ao banco de dados SQLite');
+  logStartupEvent('DATABASE_CONNECTION_OPENED', {
+    stage: 'sqlite-open',
+    databaseOpenMs: Date.now() - databaseOpenStartedAt
+  });
+  if (process.env.CDS_DATABASE_PATH_DIAGNOSTIC === '1') {
+    try {
+      const { outputPath } = recordEffectiveDatabasePath({ databasePath: DB_PATH });
+      console.info('Evidência de caminho SQLite efetivamente aberto gravada:', outputPath);
+    } catch (diagnosticError) {
+      console.error('Não foi possível gravar evidência do caminho SQLite aberto:', diagnosticError.message);
+    }
+  }
+
+  executarPragmasDeInicializacao();
 });
 
 db.dbDir = DB_DIR;
 db.dbPath = DB_PATH;
+
+function executarPragmasDeInicializacao() {
+  const pragmas = [
+    'PRAGMA journal_mode=WAL',
+    'PRAGMA busy_timeout=30000',
+    'PRAGMA foreign_keys=ON'
+  ];
+
+  function executarProximo(index) {
+    if (readiness.getState() !== 'initializing') return;
+    if (index >= pragmas.length) {
+      etapaInicializacaoSql = 'database-initialization';
+      try {
+        inicializarBanco();
+      } catch (err) {
+        reportarFalhaInicializacaoBanco(err, etapaInicializacaoSql);
+      }
+      return;
+    }
+
+    db.run(pragmas[index], (err) => {
+      if (err) {
+        return;
+      }
+      executarProximo(index + 1);
+    });
+  }
+
+  executarProximo(0);
+}
+
+function instrumentarErrosSqliteDuranteInicializacao() {
+  const metodos = ['run', 'all', 'get'];
+  for (const metodo of metodos) {
+    const metodoOriginal = db[metodo];
+    db[metodo] = function metodoComErroDeInicializacao(...args) {
+      const estado = readiness.getState();
+      if (estado !== 'opening' && estado !== 'initializing') {
+        return metodoOriginal.apply(this, args);
+      }
+
+      const concluirOperacao = startupTaskTracker.beginTask();
+      const indiceCallback = args.length - 1;
+      const callbackOriginal = typeof args[indiceCallback] === 'function'
+        ? args[indiceCallback]
+        : null;
+
+      const callbackInstrumentado = function callbackComErroDeInicializacao(err) {
+        try {
+          const estadoAtual = readiness.getState();
+          const sql = String(args[0] || '');
+          const erroColunaDuplicada =
+            /^\s*ALTER\s+TABLE\b/i.test(sql)
+            && /duplicate column name/i.test(String(err && err.message || ''));
+          if (
+            err
+            && (estadoAtual === 'opening' || estadoAtual === 'initializing')
+            && !erroColunaDuplicada
+          ) {
+            reportarFalhaInicializacaoBanco(err, 'database-initialization');
+          }
+          if (callbackOriginal) {
+            return callbackOriginal.apply(this, arguments);
+          }
+          return undefined;
+        } finally {
+          concluirOperacao();
+        }
+      };
+
+      if (callbackOriginal) {
+        args[indiceCallback] = callbackInstrumentado;
+      } else {
+        args.push(callbackInstrumentado);
+      }
+      try {
+        return metodoOriginal.apply(this, args);
+      } catch (err) {
+        concluirOperacao();
+        reportarFalhaInicializacaoBanco(err, 'database-initialization');
+        throw err;
+      }
+    };
+  }
+}
+
+instrumentarErrosSqliteDuranteInicializacao();
 
 // Helper: insert seguro que só usa colunas existentes na tabela
 db.insertSafe = function(table, data, callback) {
@@ -127,11 +258,10 @@ db.insertSafe = function(table, data, callback) {
 function aplicarAlteracaoSegura(tabela, sql) {
   db.run(sql, (err) => {
     if (err) {
-      const mensagem = err.message || ''
-      if (
-        mensagem.includes('duplicate column name') ||
-        mensagem.includes('already exists')
-      ) {
+      const erroColunaDuplicada =
+        /^\s*ALTER\s+TABLE\b/i.test(sql)
+        && /duplicate column name/i.test(String(err.message || ''));
+      if (erroColunaDuplicada) {
         return;
       }
       console.error(`Erro ao executar alteração em ${tabela}: ${sql}`, err);
@@ -1655,15 +1785,18 @@ function criarTabelas() {
           console.error('Erro ao garantir schema MIB:', mibErr.message);
           return;
         }
-        try {
-          obterMib(db).iniciar().then((info) => {
-            console.log('[MIB] iniciado', info?.catalogo?.produtos ?? 0, 'produtos em memória');
-          }).catch((iniErr) => {
-            console.warn('[MIB] init lazy falhou:', iniErr.message);
-          });
-        } catch (iniReqErr) {
-          console.warn('[MIB] obterMib:', iniReqErr.message);
-        }
+        readiness.whenReady((readinessError) => {
+          if (readinessError) return;
+          try {
+            obterMib(db).iniciar().then((info) => {
+              console.log('[MIB] iniciado', info?.catalogo?.produtos ?? 0, 'produtos em memória');
+            }).catch((iniErr) => {
+              console.warn('[MIB] init lazy falhou:', iniErr.message);
+            });
+          } catch (iniReqErr) {
+            console.warn('[MIB] obterMib:', iniReqErr.message);
+          }
+        });
       });
     } catch (requireErr) {
       console.error('Erro ao carregar schema MIB:', requireErr.message);
@@ -2252,16 +2385,19 @@ function criarTabelas() {
       if (err) console.error('Erro ao criar tabela nfce_notas:', err);
       else {
         console.log('Tabela nfce_notas criada/verificada');
-        const { restaurarStatusAutorizadoNfceRejeitada } = require('./services/fiscal/NfceRejeicaoStatusMigration');
-        restaurarStatusAutorizadoNfceRejeitada(db)
-          .then((atualizados) => {
-            if (atualizados > 0) {
-              console.log(`[NFC-e] ${atualizados} rejeição(ões) de cancelamento restaurada(s) para status autorizada.`);
-            }
-          })
-          .catch((migrationError) => {
-            console.error('[NFC-e] Falha ao restaurar status autorizado após rejeição:', migrationError.message);
-          });
+        try {
+          const { restaurarStatusAutorizadoNfceRejeitada } = require('./services/fiscal/NfceRejeicaoStatusMigration');
+          registrarTarefaObrigatoriaInicializacao(
+            'nfce-status-recovery',
+            restaurarStatusAutorizadoNfceRejeitada(db).then((atualizados) => {
+              if (atualizados > 0) {
+                console.log(`[NFC-e] ${atualizados} rejeição(ões) de cancelamento restaurada(s) para status autorizada.`);
+              }
+            })
+          );
+        } catch (migrationError) {
+          reportarFalhaInicializacaoBanco(migrationError, 'database-nfce-status-recovery');
+        }
       }
       aplicarAlteracaoSegura('nfce_notas', `ALTER TABLE nfce_notas ADD COLUMN fechamento_fiscal_id INTEGER`);
       aplicarAlteracaoSegura('nfce_notas', `ALTER TABLE nfce_notas ADD COLUMN fechamento_documento_id INTEGER`);
@@ -2584,13 +2720,16 @@ function criarTabelas() {
     // RC3.7.1 — migração idempotente de status legados → canônicos
     try {
       const { migrarStatusDocumentos } = require('./motores/central-entradas/services/CentralStatusMigracaoService');
-      migrarStatusDocumentos(db).then((r) => {
-        if (r?.atualizados > 0) {
-          console.log(`[RC3.7.1] Migração de status concluída: ${r.atualizados} documento(s)`);
-        }
-      }).catch((e) => console.error('[RC3.7.1] Migração de status:', e.message));
+      registrarTarefaObrigatoriaInicializacao(
+        'central-status-migration',
+        migrarStatusDocumentos(db).then((r) => {
+          if (r?.atualizados > 0) {
+            console.log(`[RC3.7.1] Migração de status concluída: ${r.atualizados} documento(s)`);
+          }
+        })
+      );
     } catch (e) {
-      console.error('[RC3.7.1] Migração de status indisponível:', e.message);
+      reportarFalhaInicializacaoBanco(e, 'database-central-status-migration');
     }
 
     db.run(`
@@ -2832,24 +2971,21 @@ function inicializarBanco() {
     garantirColunasFinanceiro();
     recuperarItemFiscalComprasItens();
     recuperarQuantidadesFiscaisComprasItens();
-    normalizarProdutosCategoriaEspecial(db)
-      .then((resultado) => {
+    registrarTarefaObrigatoriaInicializacao(
+      'category-normalization',
+      normalizarProdutosCategoriaEspecial(db).then((resultado) => {
         if (resultado?.produtosAlterados > 0) {
           console.log(`[LEGACY] Normalização de categorias especiais aplicada em ${resultado.produtosAlterados} produtos.`);
         }
       })
-      .catch((err) => {
-        console.error('[LEGACY] Erro ao normalizar produtos de categorias especiais no banco legado:', err?.message || err);
-      });
+    );
     
-    // F12 Policy Migration — Adiciona suporte a políticas de F12 por caixa
-    executarMigracaoF12Policy(db, (migErr) => {
-      if (migErr) {
-        console.error('[F12Policy] Erro na migração:', migErr.message);
-      } else {
+    registrarTarefaObrigatoriaInicializacao(
+      'f12-policy-migration',
+      executarMigracaoF12Policy(db).then(() => {
         console.log('[F12Policy] Migração concluída com sucesso');
-      }
-    });
+      })
+    );
     
     db.run('SELECT 1', (readyErr) => sinalizarInicializacaoParcial(readyErr));
   });
@@ -2987,23 +3123,26 @@ function garantirColunasCaixa() {
   aplicarFaltantes('caixa', colunasCaixa);
   aplicarFaltantes('caixa_fechamentos', colunasFechamentos);
 
-  setTimeout(() => {
-    try {
-      const migracao = require('./services/caixa/FechamentoCaixaMigracao');
-      migracao.aplicarIndiceUnicoSeSeguro(db).then((diag) => {
-        if (!diag.pode_criar_indice_unico) {
-          console.error('[FECHAMENTO V2] Diagnóstico de duplicidade:', JSON.stringify({
-            duplicados: diag.duplicados,
-            erros: diag.erros
-          }));
-        }
-      }).catch((err) => {
-        console.error('[FECHAMENTO V2] Diagnóstico de migração falhou:', err.message);
-      });
-    } catch (err) {
-      console.error('[FECHAMENTO V2] Não foi possível carregar migração:', err.message);
-    }
-  }, 800);
+  readiness.whenReady((readinessError) => {
+    if (readinessError) return;
+    setTimeout(() => {
+      try {
+        const migracao = require('./services/caixa/FechamentoCaixaMigracao');
+        migracao.aplicarIndiceUnicoSeSeguro(db).then((diag) => {
+          if (!diag.pode_criar_indice_unico) {
+            console.error('[FECHAMENTO V2] Diagnóstico de duplicidade:', JSON.stringify({
+              duplicados: diag.duplicados,
+              erros: diag.erros
+            }));
+          }
+        }).catch((err) => {
+          console.error('[FECHAMENTO V2] Diagnóstico de migração opcional falhou:', err.message);
+        });
+      } catch (err) {
+        console.error('[FECHAMENTO V2] Não foi possível carregar migração opcional:', err.message);
+      }
+    }, 800);
+  });
 }
 
 function garantirColunasFinanceiro() {
@@ -3229,7 +3368,7 @@ function inserirConfiguracoesPadrao() {
     });
   });
   
-  console.log('Configurações padrão inseridas/verificadas');
+  console.log('Verificação das configurações padrão iniciada');
   try {
     const cfgTransfPdv = require('./services/estoque/pdvTransferenciaNaoFiscalFiscalConfig');
     cfgTransfPdv.hidratar(db);
@@ -3926,16 +4065,11 @@ db.serialize(() => {
 });
 
 db.whenReady = function whenReady(callback) {
-  if (typeof callback !== 'function') return;
-  if (bancoPronto) {
-    callback(null);
-    return;
-  }
-  filaProntidao.push(callback);
+  readiness.whenReady(callback);
 };
 
 db.isReady = function isReady() {
-  return bancoPronto;
+  return readiness.isReady();
 };
 
 module.exports = db;

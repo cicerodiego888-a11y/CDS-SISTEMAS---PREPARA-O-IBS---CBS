@@ -25,47 +25,16 @@ function sleepSync(ms) {
 }
 
 function comLockLedgerGo(fn) {
-  const ledgerPath = tef28.obterCaminhoLedger();
-  const lockPath = `${ledgerPath}.lock`;
-  let fd = null;
-  fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
-  for (let i = 0; i < 40; i += 1) {
-    try {
-      fd = fs.openSync(lockPath, 'wx');
-      fs.writeSync(fd, `${process.pid}:${new Date().toISOString()}`);
-      break;
-    } catch (error) {
-      if (error && (error.code === 'EEXIST' || error.code === 'EPERM')) {
-        sleepSync(25);
-        continue;
-      }
-      throw error;
-    }
-  }
-  if (fd == null) {
-    const erro = new Error('Não foi possível obter lock do ledger TEF-28 (GO TEF-37)');
-    erro.codigo = 'TEF37_LEDGER_LOCK';
-    throw erro;
-  }
-  try {
-    return fn(ledgerPath);
-  } finally {
-    try { fs.closeSync(fd); } catch (_) { /* ok */ }
-    try { fs.unlinkSync(lockPath); } catch (_) { /* ok */ }
-  }
+  return tef28.comLockLedgerTef28Central((ledger, ledgerPath) =>
+    fn(ledgerPath, ledger));
 }
 
 function lerLedger(ledgerPath) {
-  if (!fs.existsSync(ledgerPath)) return { versao: 1, sessao: null, eventos: [], goEstReal: null };
-  return JSON.parse(fs.readFileSync(ledgerPath, 'utf8') || '{}');
+  return tef28.lerLedgerTef28Central(ledgerPath);
 }
 
 function gravarLedger(ledgerPath, ledger) {
-  ledger.atualizadoEm = new Date().toISOString();
-  const tmp = `${ledgerPath}.${process.pid}.${Date.now()}.tmp`;
-  fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
-  fs.writeFileSync(tmp, JSON.stringify(ledger, null, 2), 'utf8');
-  fs.renameSync(tmp, ledgerPath);
+  tef28.gravarLedgerTef28Central(ledgerPath, ledger);
 }
 
 const SPRINT = 'TEF-37';
@@ -274,11 +243,7 @@ function emitirGoEstRealTef37(pedido = {}) {
 }
 
 function lerGoEstRealDoLedger() {
-  try {
-    return lerLedger(tef28.obterCaminhoLedger()).goEstReal || null;
-  } catch (_) {
-    return null;
-  }
+  return lerLedger(tef28.obterCaminhoLedger()).goEstReal || null;
 }
 
 /**

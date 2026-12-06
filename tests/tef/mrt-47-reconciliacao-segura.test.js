@@ -366,13 +366,13 @@ async function main() {
     const { id, identity } = await inserirPendente('write-error');
     const unknown = await iniciarUnknown(harness, id);
     assert.strictEqual(unknown.financialState, FINANCIAL_STATES.UNKNOWN);
-    const original = repository.atualizarTransacao;
-    repository.atualizarTransacao = (_id, _dados, callback) =>
-      setImmediate(() => callback(new Error('falha simulada de escrita')));
+    const original = repository.atualizarTransacaoComLog;
+    repository.atualizarTransacaoComLog = () =>
+      Promise.reject(new Error('falha simulada de escrita'));
     try {
       await assert.rejects(() => persistirRecon(manager, id), /falha simulada de escrita/);
     } finally {
-      repository.atualizarTransacao = original;
+      repository.atualizarTransacaoComLog = original;
     }
     await assertLockedAndIdentity(manager, client, id, identity);
     return { escritaPropagada: true, driverCalls: harness.runtimes[0].testDriverCalls };

@@ -37,6 +37,7 @@ async function criarDbIsolado() {
       CREATE TABLE tef_transacoes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         status TEXT,
+        provedor TEXT,
         nsu TEXT,
         autorizacao TEXT,
         payload_retorno TEXT,
@@ -55,6 +56,11 @@ async function criarDbIsolado() {
         hash_integridade TEXT,
         criado_em TEXT
       );
+      CREATE TABLE tef_configuracao (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provedor TEXT,
+        ambiente TEXT
+      );
     `, (err) => (err ? reject(err) : resolve()));
   });
   return { dir, dbPath, db };
@@ -63,9 +69,11 @@ async function criarDbIsolado() {
 console.log('=== TEF-17 — Política cancelamento Destaxa ===\n');
 
 (async () => {
-  await test('contrato real: EST documentado; campos entrada EST ausentes; finaliza(9) ≠ estorno', () => {
+  await test('contrato real: EST documentado; campos entrada EST oficiais; finaliza(9) ≠ estorno', () => {
     assert.strictEqual(politica.CONTRATO_CANCELAMENTO_DESTAXA.operacaoEstorno, OPERACOES.EST);
-    assert.strictEqual(politica.CONTRATO_CANCELAMENTO_DESTAXA.camposEntradaEstDocumentados, null);
+    assert.ok(politica.CONTRATO_CANCELAMENTO_DESTAXA.camposEntradaEstDocumentados);
+    assert.ok(politica.CONTRATO_CANCELAMENTO_DESTAXA.camposEntradaEstDocumentados.transacao_nsu);
+    assert.ok(politica.CONTRATO_CANCELAMENTO_DESTAXA.camposEntradaEstDocumentados.transacao_valor);
     assert.strictEqual(politica.CONTRATO_CANCELAMENTO_DESTAXA.exportCancelamentoDedicado, false);
     assert.strictEqual(
       politica.CONTRATO_CANCELAMENTO_DESTAXA.abortarTransacaoCorrente.confirmacaoCancelar,
@@ -239,7 +247,23 @@ console.log('=== TEF-17 — Política cancelamento Destaxa ===\n');
       loaded: true,
       exports: {
         obterAdapter: async () => adapterFake,
+        criarAdapter: async () => adapterFake,
+        provedorReconhecido: (provedor) => String(provedor || '').toLowerCase() === 'destaxa',
         resetAdapter: () => {}
+      }
+    };
+
+    const tefAdapterCicloPath = require.resolve('../../backend/services/tef/tefAdapterCiclo');
+    const originalAdapterCiclo = require.cache[tefAdapterCicloPath];
+    require.cache[tefAdapterCicloPath] = {
+      id: tefAdapterCicloPath,
+      filename: tefAdapterCicloPath,
+      loaded: true,
+      exports: {
+        obterAdapterDaTransacao: async () => ({
+          adapter: adapterFake,
+          provedor: 'destaxa'
+        })
       }
     };
 
@@ -250,7 +274,7 @@ console.log('=== TEF-17 — Política cancelamento Destaxa ===\n');
 
     await new Promise((resolve, reject) => {
       fakeDb.run(
-        `INSERT INTO tef_transacoes (id, status, nsu, autorizacao) VALUES (1, 'aprovado', 'N', 'A')`,
+        `INSERT INTO tef_transacoes (id, status, provedor, nsu, autorizacao) VALUES (1, 'aprovado', 'destaxa', 'N', 'A')`,
         (err) => (err ? reject(err) : resolve())
       );
     });
@@ -276,11 +300,13 @@ console.log('=== TEF-17 — Política cancelamento Destaxa ===\n');
     else delete require.cache[databaseModulePath];
     if (originalRepo) require.cache[tefRepositoryPath] = originalRepo;
     else delete require.cache[tefRepositoryPath];
+    if (originalAdapterCiclo) require.cache[tefAdapterCicloPath] = originalAdapterCiclo;
+    else delete require.cache[tefAdapterCicloPath];
     if (originalFactory) require.cache[tefFactoryPath] = originalFactory;
     else delete require.cache[tefFactoryPath];
     delete require.cache[tefManagerPath];
 
-    fakeDb.close();
+    await new Promise((resolve) => fakeDb.close(() => resolve()));
     fs.rmSync(dir, { recursive: true, force: true });
     if (prevDbDir === undefined) delete process.env.DB_DIR; else process.env.DB_DIR = prevDbDir;
     if (prevDbPath === undefined) delete process.env.DB_PATH; else process.env.DB_PATH = prevDbPath;

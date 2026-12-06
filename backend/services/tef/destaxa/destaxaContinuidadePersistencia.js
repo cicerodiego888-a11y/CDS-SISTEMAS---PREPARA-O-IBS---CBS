@@ -265,15 +265,27 @@ async function gravarContinuidade(
   Object.assign(cont, continuidadePatch || {});
   payload.continuidade = cont;
   if (extras.persistencia) payload.persistencia = { ...payload.persistencia, ...extras.persistencia };
-  const atualizacao = await promisifyAtualizar(transacaoId, {
+  const dados = {
     status: status || atual.status || 'pendente',
     payload_retorno: payload,
     codigo_transacao: atual.codigo_transacao || extras.operation_id || null
-  }, {
+  };
+  const condicoes = {
     statusEsperado: atual.status,
-    payloadEsperado: atual._payloadRetornoCriptografado,
+    payloadEsperado: Object.prototype.hasOwnProperty.call(extras, 'payloadEsperado')
+      ? extras.payloadEsperado
+      : atual._payloadRetornoCriptografado,
     exigirUmaLinha: true
-  }, conexao);
+  };
+  let atualizacao;
+  if (extras.evento) {
+    const eventos = [extras.evento];
+    atualizacao = conexao === db
+      ? await repository.atualizarTransacaoComLog(transacaoId, dados, condicoes, eventos)
+      : await repository.atualizarTransacaoComLogNaConexao(conexao, transacaoId, dados, condicoes, eventos);
+  } else {
+    atualizacao = await promisifyAtualizar(transacaoId, dados, condicoes, conexao);
+  }
   if (atualizacao?.changes !== 1) {
     const conflito = new Error(`Atualização TEF não alterou exatamente uma linha: ${transacaoId}`);
     conflito.code = 'TEF_TRANSACAO_CONCORRENTE';
@@ -403,7 +415,18 @@ async function registrarSolicitacao99(transacaoId, {
   cont.identidade = { ...identidade };
   // TX_START já ocorreu antes do 99 no fluxo real; em teste marcamos 1 se ainda 0
   if (!cont.txStartCount) cont.txStartCount = 1;
-  const relida = await gravarContinuidade(transacaoId, 'pendente', cont);
+  const relida = await gravarContinuidade(transacaoId, 'pendente', cont, {
+    payloadEsperado: tx._payloadRetornoCriptografado,
+    evento: {
+      tipo: 'MRT39_SOLICITACAO_99',
+      mensagem: 'Solicitação 99/OPCAO persistida',
+      payload: {
+        chave: acaoN.chave,
+        opcoes: acaoN.opcoes,
+        timeout: acaoN.timeout
+      }
+    }
+  });
   const confirmada = relida
     && relida.status === 'pendente'
     && relida.payload_retorno?.continuidade?.estado === 'AGUARDANDO_RESPOSTA'
@@ -420,11 +443,6 @@ async function registrarSolicitacao99(transacaoId, {
       mensagem: 'Solicitação 99 não foi confirmada após releitura; identidade permanece bloqueada'
     };
   }
-  repository.registrarLog(transacaoId, 'MRT39_SOLICITACAO_99', 'Solicitação 99/OPCAO persistida', {
-    chave: acaoN.chave,
-    opcoes: acaoN.opcoes,
-    timeout: acaoN.timeout
-  });
   return {
     ok: true,
     duravel: true,
@@ -606,7 +624,17 @@ async function reservarDespachoResposta(transacaoId, {
             transacaoId,
             tx.status,
             cont,
-            {},
+            {
+              evento: {
+                tipo: 'MRT39_DESPACHO_CONTINUIDADE_INICIADO',
+                mensagem: 'Resposta de continuidade reservada para despacho de uso único',
+                payload: {
+                  solicitadaEm: recuperada.solicitadaEm,
+                  fingerprint: recuperada.fingerprint,
+                  despachoId
+                }
+              }
+            },
             conexao
           );
           const registroRelido = relida?.payload_retorno?.continuidade?.respostas?.find((item) =>
@@ -833,7 +861,18 @@ async function registrarRespostaOperador(transacaoId, {
   if (incrementarContinue) cont.continueCount = Number(cont.continueCount || 0) + 1;
   // Continuidade ≠ novo TX_START
   cont.ultimoEvento = 'RESPOSTA_OPERADOR';
-  const relida = await gravarContinuidade(transacaoId, 'pendente', cont);
+  const relida = await gravarContinuidade(transacaoId, 'pendente', cont, {
+    payloadEsperado: tx._payloadRetornoCriptografado,
+    evento: {
+      tipo: 'MRT39_RESPOSTA_CONTINUIDADE',
+      mensagem: 'Resposta de continuidade persistida',
+      payload: {
+        fingerprint,
+        continueCount: cont.continueCount,
+        txStartCount: cont.txStartCount
+      }
+    }
+  });
   const confirmada = relida
     && relida.status === 'pendente'
     && relida.payload_retorno?.continuidade?.estado === 'RESPONDIDA'
@@ -866,11 +905,6 @@ async function registrarRespostaOperador(transacaoId, {
       mensagem: 'Resposta não está visível por conexão independente; TX_CONTINUE bloqueado'
     };
   }
-  repository.registrarLog(transacaoId, 'MRT39_RESPOSTA_CONTINUIDADE', 'Resposta OPCAO persistida', {
-    fingerprint,
-    continueCount: cont.continueCount,
-    txStartCount: cont.txStartCount
-  });
   return {
     ok: true,
     duravel: true,

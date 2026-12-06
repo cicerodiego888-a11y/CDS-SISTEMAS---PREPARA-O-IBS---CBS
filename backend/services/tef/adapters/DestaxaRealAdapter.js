@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const BaseAdapter = require('./BaseAdapter');
 const tefContrato = require('../tefContrato');
 const DestaxaNativeBridge = require('../destaxa/DestaxaNativeBridge');
@@ -1483,8 +1484,16 @@ class DestaxaRealAdapter extends BaseAdapter {
       sprint: 'TEF-DESTAXA-51.25'
     };
 
-    const atualizar = () => new Promise((resolve, reject) => {
-      repository.atualizarTransacao(txId, {
+    const evidenciaHash = crypto.createHash('sha256').update(JSON.stringify({
+      transactionId: txId,
+      nsu: String(evid.nsu),
+      autorizacao: String(evid.autorizacao || ''),
+      comprovanteCliente: String(evid.comprovanteCliente || ''),
+      comprovanteLoja: String(evid.comprovanteLoja || '')
+    })).digest('hex');
+
+    try {
+      await repository.atualizarTransacaoComLog(txId, {
         status: atual.status || 'pendente',
         nsu: evid.nsu,
         autorizacao: evid.autorizacao,
@@ -1495,14 +1504,20 @@ class DestaxaRealAdapter extends BaseAdapter {
         comprovante_estabelecimento: evid.comprovanteLoja,
         payload_retorno: payloadAtual,
         venda_id: atual.venda_id || null
-      }, (err, resultado) => (err ? reject(err) : resolve(resultado || null)), {
+      }, {
         statusEsperado: atual.status,
+        payloadEsperado: atual.payload_retorno_criptografado,
         exigirUmaLinha: true
-      });
-    });
-
-    try {
-      await atualizar();
+      }, [{
+        tipo: 'DESTAXA_EVIDENCIAS_00_PERSISTIDAS',
+        mensagem: 'Evidências do retorno 00 persistidas antes do finalize',
+        payload: {
+          transactionId: txId,
+          nsu: String(evid.nsu),
+          evidenceHash: evidenciaHash,
+          fase: 'ANTES_FINALIZE_0'
+        }
+      }]);
     } catch (error) {
       return {
         ok: false,

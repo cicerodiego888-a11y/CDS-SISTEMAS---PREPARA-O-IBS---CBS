@@ -56,9 +56,22 @@ function resetLedger() {
 }
 
 function ativarOk() {
+  const authInicializacao = tef28.emitirAutorizacaoInternaInicializacaoLedgerTef28();
+  if (!fs.existsSync(ledgerTmp)) {
+    const inicializacao = tef28.inicializarLedgerTef28Legitimo({
+      autorizacaoInterna: authInicializacao,
+      confirmacao_operador: true,
+      frase_confirmacao: tef28.FRASE_CONFIRMACAO_ATIVACAO,
+      usuarioId: 1,
+      usuarioNome: 'tester-interno'
+    });
+    assert.strictEqual(inicializacao.ok, true, inicializacao.mensagem || inicializacao.codigo);
+  }
   const r = tef28.ativarSessaoTef28({
     confirmacao_operador: true,
     frase_confirmacao: tef28.FRASE_CONFIRMACAO_ATIVACAO,
+    inicializacaoLegitima: true,
+    fraseInicializacaoLegitima: tef28.FRASE_INICIALIZACAO_LEDGER_AUSENTE,
     usuarioId: 1,
     usuarioNome: 'tester'
   });

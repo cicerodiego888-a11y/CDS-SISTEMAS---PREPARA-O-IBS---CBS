@@ -45,6 +45,27 @@ const autorizarCancelamentoTef = exigirPermissaoOuSenhaAdmin('cancelar_tef', {
   }
 });
 
+const autorizarReconciliacaoInexistente = exigirPermissaoOuSenhaAdmin(
+  'reconciliar_tef_inexistente',
+  {
+    onDecision: ({ req, permitido, motivo }) => gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'autorizar_reconciliacao_inexistente',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number.isSafeInteger(Number(req.params?.id)) ? Number(req.params.id) : null,
+      detalhes: {
+        permissao: 'reconciliar_tef_inexistente',
+        resultado: permitido ? 'PERMITIDO' : 'NEGADO',
+        motivo,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    })
+  }
+);
+
 /** Estado TEF para o PDV (operador autenticado, sem dados sensíveis). */
 router.get('/fluxo-pdv', verificarToken, async (req, res) => {
   try {
@@ -1038,7 +1059,8 @@ router.post('/homologacao-tef28/ativar', autorizarCancelamentoTef, (req, res) =>
       ativarSessaoTef28
     } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
     const out = ativarSessaoTef28({
-      ...(req.body || {}),
+      confirmacao_operador: req.body?.confirmacao_operador,
+      frase_confirmacao: req.body?.frase_confirmacao,
       usuarioId: req.user?.id || req.user?.usuario_id || null,
       usuarioNome: req.user?.username || req.user?.nome || null
     });
@@ -1600,6 +1622,44 @@ router.post('/pendencias/liberar-inconclusiva', async (req, res) => {
   const tefPendenciasService = require('../services/tef/tefPendenciasService');
   const recusa = tefPendenciasService.tentarLiberarInconclusiva();
   return res.status(409).json(recusa);
+});
+
+/**
+ * Reconciliação administrativa INEXISTENT. Não aprova, cancela ou libera
+ * slot/lease/permit; exige evidência externa e confirmação explícita.
+ */
+router.post('/transacao/:id/reconciliar-inexistente', autorizarReconciliacaoInexistente, async (req, res) => {
+  try {
+    const transacaoId = Number(req.params.id);
+    if (!Number.isSafeInteger(transacaoId) || transacaoId <= 0) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'TEF_INEXISTENT_IDENTIDADE_INVALIDA',
+        erro: 'ID de transação inválido.'
+      });
+    }
+
+    const service = require('../services/tef/tefInexistentReconciliationService');
+    service.exigirFonteEvidenciaVerificavel();
+  } catch (error) {
+    const codigo = error.code || 'TEF_INEXISTENT_RECONCILIACAO_FALHOU';
+    const conflito = codigo.includes('ESTADO_INVALIDO')
+      || codigo.includes('DIVERGENTE')
+      || codigo.includes('EVIDENCIA_FINANCEIRA_PRESENTE')
+      || codigo.includes('ESTADO_FINANCEIRO_CONTRADITORIO')
+      || codigo.includes('IDENTIDADE_REUTILIZADA')
+      || codigo.includes('JA_RECONCILIADA')
+      || codigo.includes('EM_EXECUCAO')
+      || codigo.includes('CONCORRENTE');
+    const statusHttp = codigo === 'TEF_INEXISTENT_FONTE_EVIDENCIA_INDISPONIVEL'
+      ? 503
+      : (conflito ? 409 : (codigo.startsWith('TEF_INEXISTENT_') ? 400 : 500));
+    return res.status(statusHttp).json({
+      sucesso: false,
+      codigo,
+      erro: error.message
+    });
+  }
 });
 
 router.get('/monitor-status', async (req, res) => {

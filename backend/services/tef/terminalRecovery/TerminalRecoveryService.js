@@ -35,6 +35,11 @@ function vendaInformada(registro) {
  * sem venda. Pendente, UNKNOWN e inconclusivo não são liberação.
  */
 function exigeBloqueioFinanceiro(registro = {}) {
+  if (registro.operacaoExternaInconclusiva === true
+    || (Array.isArray(registro.operacoesExternasInconclusivas)
+      && registro.operacoesExternasInconclusivas.length > 0)) {
+    return true;
+  }
   if (formalmenteLiberavel(registro)) return false;
   const status = String(registro.status || '').toLowerCase();
   const estado = String(registro.estado || '');
@@ -57,6 +62,11 @@ function exigeBloqueioFinanceiro(registro = {}) {
 }
 
 function formalmenteLiberavel(registro = {}) {
+  if (registro.operacaoExternaInconclusiva === true
+    || (Array.isArray(registro.operacoesExternasInconclusivas)
+      && registro.operacoesExternasInconclusivas.length > 0)) {
+    return false;
+  }
   const status = String(registro.status || '').toLowerCase();
   const reconciliada = registro.reconciliada === true
     || registro.reconciliacaoConcluida === true;
@@ -113,6 +123,18 @@ class TerminalRecoveryService {
    * @returns {object}
    */
   recuperarAposReinicio(opcoes = {}) {
+    if (opcoes.descobertaConfirmada !== true) {
+      return {
+        ok: false,
+        codigo: 'RECUPERACAO_DESCOBERTA_NAO_CONFIRMADA',
+        mensagem: 'Limpeza de leases proibida sem descoberta confirmada das operações externas.',
+        autoAprovacao: false,
+        autoCancelamento: false,
+        autoRetry: false,
+        acoesProibidas: ACOES_PROIBIDAS,
+        holdsAtivos: 0
+      };
+    }
     if (this._recuperacaoEmCurso) {
       return {
         ok: true,
@@ -155,7 +177,9 @@ class TerminalRecoveryService {
     this._recuperacaoEmCurso = true;
     try {
       const allocator = this._getAllocator();
-      const limpeza = allocator.recuperarAposReinicio();
+      const limpeza = opcoes.preservarLeases === true
+        ? { liberados: 0, preservados: 0, leasesAnteriores: allocator.listarLeasesAtivos() }
+        : allocator.recuperarAposReinicio();
       const pendencias = Array.isArray(opcoes.pendenciasCompletas)
         ? opcoes.pendenciasCompletas
         : (this._listarPendencias() || []);

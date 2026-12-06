@@ -5,6 +5,7 @@
  */
 
 const FLAG_CHAVE = 'produto_identidade_enabled';
+const MIP_HYDRATION_TIMEOUT_MS = 3000;
 
 /** Estado em memória (default OFF). */
 let _enabled = false;
@@ -37,32 +38,61 @@ function getFlagChave() {
 }
 
 /**
- * Tenta hidratar da tabela configuracoes (opcional; falha silenciosa).
+ * Tenta hidratar da tabela configuracoes; ausência do registro mantém o default.
  * @param {Object} db
  * @returns {Promise<boolean>}
  */
-function hidratarFlagDoBanco(db) {
-  return new Promise((resolve) => {
+function hidratarFlagDoBanco(db, options = {}) {
+  return new Promise((resolve, reject) => {
     if (!db || typeof db.get !== 'function') {
-      resolve(isProdutoIdentidadeEnabled());
+      reject(new TypeError('Database connection is required to hydrate the product identity flag.'));
       return;
     }
-    db.get(
-      'SELECT valor FROM configuracoes WHERE chave = ? LIMIT 1',
-      [FLAG_CHAVE],
-      (err, row) => {
-        if (!err && row) {
-          const v = String(row.valor || '').toLowerCase();
-          _enabled = v === '1' || v === 'true' || v === 'sim';
-        }
-        resolve(isProdutoIdentidadeEnabled());
+
+    const hydrationOptions = options && typeof options === 'object' ? options : {};
+    const timeoutMs = Number.isFinite(hydrationOptions.timeoutMs) && hydrationOptions.timeoutMs > 0
+      ? hydrationOptions.timeoutMs
+      : MIP_HYDRATION_TIMEOUT_MS;
+    let settled = false;
+    const timer = setTimeout(() => {
+      const error = new Error(`MIP flag hydration timed out after ${timeoutMs} ms.`);
+      error.code = 'MIP_HYDRATION_TIMEOUT';
+      error.stage = 'mip-hydration';
+      error.timeoutMs = timeoutMs;
+      settled = true;
+      reject(error);
+    }, timeoutMs);
+
+    function finish(error, row) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) {
+        reject(error);
+        return;
       }
-    );
+      if (row) {
+        const value = String(row.valor || '').toLowerCase();
+        _enabled = value === '1' || value === 'true' || value === 'sim';
+      }
+      resolve(isProdutoIdentidadeEnabled());
+    }
+
+    try {
+      db.get(
+        'SELECT valor FROM configuracoes WHERE chave = ? LIMIT 1',
+        [FLAG_CHAVE],
+        finish
+      );
+    } catch (error) {
+      finish(error);
+    }
   });
 }
 
 module.exports = {
   FLAG_CHAVE,
+  MIP_HYDRATION_TIMEOUT_MS,
   isProdutoIdentidadeEnabled,
   setProdutoIdentidadeEnabled,
   getFlagChave,

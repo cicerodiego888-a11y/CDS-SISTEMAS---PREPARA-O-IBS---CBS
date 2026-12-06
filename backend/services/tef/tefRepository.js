@@ -1,6 +1,15 @@
-const db = require('../../database');
+const sqlite3 = require('sqlite3').verbose();
 const cryptoService = require('../crypto/cryptoService');
 const { gravarAuditoria } = require('../auditoria');
+const {
+  OPERATION_BY_EVENT,
+  construirRelatorioOperacoesExternas
+} = require('./tefExternalOperationRecovery');
+const SQLITE_BUSY_TIMEOUT_MS = 30000;
+
+function obterDb() {
+  return require('../../database');
+}
 
 function criptografarDadosTransacao(dados) {
   return {
@@ -17,6 +26,7 @@ function criptografarDadosTransacao(dados) {
 }
 
 function criarTransacao(dados, callback) {
+  const db = obterDb();
   let camposCriptografados;
   try {
     camposCriptografados = criptografarDadosTransacao(dados);
@@ -71,6 +81,7 @@ function criarTransacao(dados, callback) {
  * comando SQLite: atômico também entre processos. callback(err, id|null).
  */
 function criarTransacaoExclusiva(dados, callback) {
+  const db = obterDb();
   let payloadRetornoCriptografado;
   try {
     payloadRetornoCriptografado = dados.payload_retorno
@@ -112,6 +123,7 @@ function criarTransacaoExclusiva(dados, callback) {
 }
 
 function listarTransacoesComBloqueioFinanceiro(callback) {
+  const db = obterDb();
   const consultar = () => db.all(`
     SELECT id, status, provedor, venda_id, tipo
     FROM tef_transacoes
@@ -130,6 +142,7 @@ function listarTransacoesComBloqueioFinanceiro(callback) {
 
 /** Transações TEF sem desfecho seguro (status `pendente`), mais antigas primeiro. */
 function listarTransacoesPendentes(callback) {
+  const db = obterDb();
   if (typeof db.whenReady === 'function') {
     return db.whenReady((erro) => (erro ? callback(erro, []) : consultarPendentes(callback)));
   }
@@ -137,6 +150,7 @@ function listarTransacoesPendentes(callback) {
 }
 
 function listarTransacoesFinalizadas(callback) {
+  const db = obterDb();
   const consultar = () => db.all(`
     SELECT id, status, provedor, tipo, valor, venda_id, idempotency_key,
            codigo_transacao, payload_retorno, criado_em, atualizado_em
@@ -154,6 +168,7 @@ function listarTransacoesFinalizadas(callback) {
 }
 
 function listarIdsTransacoesComTentativaReconciliacao(callback) {
+  const db = obterDb();
   const consultar = () => db.all(`
     SELECT DISTINCT transacao_id
     FROM tef_logs
@@ -171,6 +186,7 @@ function listarIdsTransacoesComTentativaReconciliacao(callback) {
 }
 
 function listarEvidenciasReconciliacao(callback) {
+  const db = obterDb();
   const consultar = () => db.all(`
     SELECT id, transacao_id, tipo, payload, criado_em
     FROM tef_logs
@@ -186,7 +202,90 @@ function listarEvidenciasReconciliacao(callback) {
   return consultar();
 }
 
+function listarEventosOperacaoExterna(transacaoId, callback) {
+  const db = obterDb();
+  const tipos = [
+    'CANCELAMENTO_INICIO',
+    'CANCELAMENTO_NAO_CONFIRMADO',
+    'CANCELAMENTO_ERRO',
+    'CANCELAMENTO_RETORNO',
+    'REVERSAO_INICIO',
+    'REVERSAO_NAO_CONFIRMADA',
+    'REVERSAO_ERRO',
+    'REVERSAO_SUCESSO',
+    'TEF_RECONCILIACAO_RELEASE_INICIADO',
+    'TEF_RECONCILIACAO_RELEASE_UNKNOWN',
+    'TEF_RECONCILIACAO_LIBERADA',
+    'TEF_RECONCILIACAO_COMMIT_CONFIRMADO'
+  ];
+  const consultar = () => db.all(`
+      SELECT id, tipo, payload
+      FROM tef_logs
+      WHERE transacao_id = ?
+        AND tipo IN (${tipos.map(() => '?').join(', ')})
+      ORDER BY id ASC
+    `, [transacaoId, ...tipos], (error, rows) => {
+    if (error) return callback(error, []);
+    callback(null, rows || []);
+  });
+  if (typeof db.whenReady === 'function') {
+    return db.whenReady((error) => (error ? callback(error, []) : consultar()));
+  }
+  return consultar();
+}
+
+function listarOperacoesExternasParaRecuperacao(callback) {
+  const db = obterDb();
+  const consultar = () => db.all(`
+    SELECT id, status, provedor, tipo, venda_id, reversao_executada, payload_retorno
+    FROM tef_transacoes
+    ORDER BY id ASC
+  `, [], (error, rows) => {
+    if (error) {
+      error.tefExternalOperationRecoveryError = 'TRANSACTION_QUERY_FAILED';
+      return callback(error);
+    }
+    const transacoes = (rows || []).map((row) => {
+      if (!row.payload_retorno) return { ...row, payload_retorno: null };
+      try {
+        return {
+          ...row,
+          payload_retorno: cryptoService.descriptografarObjeto(row.payload_retorno)
+        };
+      } catch (payloadError) {
+        return {
+          ...row,
+          payload_retorno: null,
+          _payloadError: payloadError.code || payloadError.message || 'TEF_CRYPTO_ERROR'
+        };
+      }
+    });
+    const tipos = Object.keys(OPERATION_BY_EVENT);
+    db.all(`
+      SELECT id, transacao_id, tipo, payload, criado_em
+      FROM tef_logs
+      WHERE tipo IN (${tipos.map(() => '?').join(', ')})
+      ORDER BY id ASC
+    `, tipos, (eventError, eventos) => {
+      if (eventError) {
+        eventError.tefExternalOperationRecoveryError = 'HISTORY_QUERY_FAILED';
+        return callback(eventError);
+      }
+      callback(null, construirRelatorioOperacoesExternas(transacoes, eventos || []));
+    });
+  });
+  if (typeof db.whenReady === 'function') {
+    return db.whenReady((error) => {
+      if (!error) return consultar();
+      error.tefExternalOperationRecoveryError = 'DATABASE_NOT_READY';
+      return callback(error);
+    });
+  }
+  return consultar();
+}
+
 function consultarPendentes(callback) {
+  const db = obterDb();
   db.all(`
     SELECT id, status, provedor, tipo, valor, venda_id, idempotency_key,
            codigo_transacao, payload_retorno, criado_em, atualizado_em
@@ -214,6 +313,7 @@ function decodificarPayloadsTransacao(rows, callback) {
 }
 
 function obterTransacaoPorId(id, callback) {
+  const db = obterDb();
   db.get(`
     SELECT id, status, provedor, tipo, valor, venda_id, idempotency_key,
            codigo_transacao, adquirente, bandeira, nsu, autorizacao,
@@ -237,24 +337,148 @@ function obterTransacaoPorId(id, callback) {
   });
 }
 
-function comTransacao(trabalho) {
+function executarSql(dbExec, sql, parametros = []) {
   return new Promise((resolve, reject) => {
-    db.run('BEGIN IMMEDIATE', (beginErr) => {
-      if (beginErr) return reject(beginErr);
-      Promise.resolve()
-        .then(trabalho)
-        .then((resultado) => {
-          db.run('COMMIT', (commitErr) => (commitErr ? reject(commitErr) : resolve(resultado)));
-        })
-        .catch((error) => {
-          db.run('ROLLBACK', () => reject(error));
-        });
+    dbExec.run(sql, parametros, function (error) {
+      if (error) return reject(error);
+      resolve({ changes: this && this.changes, lastID: this && this.lastID });
     });
   });
 }
 
+function fecharConexao(dbExec) {
+  return new Promise((resolve, reject) => {
+    dbExec.close((error) => (error ? reject(error) : resolve()));
+  });
+}
+
+function erroTransacao(error, fase, outcomeUnknown = false) {
+  const resultado = error instanceof Error ? error : new Error(String(error));
+  const codigo = String(resultado.code || '');
+  resultado.tefTransactionPhase = fase;
+  resultado.tefTransactionOutcomeUnknown = outcomeUnknown;
+  resultado.tefRetryAllowed = false;
+  if (/SQLITE_BUSY/.test(codigo)) resultado.tefSqliteContention = 'SQLITE_BUSY';
+  if (/SQLITE_LOCKED/.test(codigo)) resultado.tefSqliteContention = 'SQLITE_LOCKED';
+  return resultado;
+}
+
+function registrarFalhaTransacao(logger, fase, error) {
+  try {
+    logger(`Falha na transação SQLite TEF (${fase})`, {
+      code: error.code || null,
+      message: error.message,
+      outcomeUnknown: error.tefTransactionOutcomeUnknown === true,
+      commitConfirmed: error.tefCommitConfirmed === true,
+      rollbackConfirmed: error.tefRollbackConfirmed === true
+    });
+  } catch (_) {
+    // O erro original da transação deve permanecer sendo o erro propagado.
+  }
+}
+
+/**
+ * SQLITE_BUSY aguarda busy_timeout; SQLITE_LOCKED é propagado sem retry.
+ * Um retry da unidade SQL não deve repetir a chamada financeira que a precedeu.
+ * Falha no COMMIT é sempre tratada como resultado potencialmente desconhecido.
+ */
+async function executarTransacaoNaConexao(dbExec, trabalho, opcoes = {}) {
+  const logger = opcoes.logger || console.error;
+  let fase = 'BEGIN';
+  let transacaoAberta = false;
+  let commitConfirmado = false;
+  let resultado;
+  let falha;
+
+  try {
+    await executarSql(dbExec, 'BEGIN IMMEDIATE');
+    transacaoAberta = true;
+    fase = 'WORK';
+    resultado = await trabalho(dbExec);
+    fase = 'COMMIT';
+    await executarSql(dbExec, 'COMMIT');
+    transacaoAberta = false;
+    commitConfirmado = true;
+  } catch (error) {
+    falha = erroTransacao(error, fase, fase === 'COMMIT');
+    if (transacaoAberta) {
+      try {
+        await executarSql(dbExec, 'ROLLBACK');
+        transacaoAberta = false;
+        falha.tefRollbackConfirmed = true;
+      } catch (rollbackError) {
+        falha.tefTransactionOutcomeUnknown = true;
+        falha.tefRollbackError = rollbackError;
+        registrarFalhaTransacao(logger, 'ROLLBACK', erroTransacao(rollbackError, 'ROLLBACK', true));
+      }
+    }
+    registrarFalhaTransacao(logger, fase, falha);
+  }
+
+  try {
+    await fecharConexao(dbExec);
+  } catch (closeError) {
+    const falhaFechamento = erroTransacao(closeError, 'CLOSE', falha
+      ? falha.tefTransactionOutcomeUnknown === true
+      : false);
+    falhaFechamento.tefRetryAllowed = false;
+    falhaFechamento.tefCommitConfirmed = commitConfirmado;
+    registrarFalhaTransacao(logger, 'CLOSE', falhaFechamento);
+    if (falha) {
+      falha.tefConnectionCloseError = closeError;
+      falha.tefCommitConfirmed = commitConfirmado;
+    } else {
+      falha = falhaFechamento;
+    }
+  }
+
+  if (falha) throw falha;
+  return resultado;
+}
+
+async function abrirConexaoTransacional() {
+  let conexao;
+  let conexaoTentativa;
+  try {
+    const db = obterDb();
+    if (typeof db.whenReady === 'function') {
+      await new Promise((resolve, reject) => db.whenReady((error) => (error ? reject(error) : resolve())));
+    }
+    if (!db.dbPath) {
+      const error = new Error('Caminho do banco SQLite TEF não foi disponibilizado pela conexão oficial.');
+      error.code = 'TEF_SQLITE_PATH_UNAVAILABLE';
+      throw error;
+    }
+    conexao = await new Promise((resolve, reject) => {
+      conexaoTentativa = new sqlite3.Database(
+        db.dbPath,
+        sqlite3.OPEN_READWRITE,
+        (error) => (error ? reject(error) : resolve(conexaoTentativa))
+      );
+    });
+    await executarSql(conexao, `PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS}`);
+    await executarSql(conexao, 'PRAGMA foreign_keys = ON');
+    return conexao;
+  } catch (error) {
+    const conexaoParaFechar = conexao || conexaoTentativa;
+    if (conexaoParaFechar) {
+      try {
+        await fecharConexao(conexaoParaFechar);
+      } catch (closeError) {
+        error.tefConnectionCloseError = closeError;
+      }
+    }
+    throw erroTransacao(error, 'OPEN');
+  }
+}
+
+async function comTransacao(trabalho) {
+  const conexao = await abrirConexaoTransacional();
+  return executarTransacaoNaConexao(conexao, trabalho);
+}
+
 function atualizarTransacao(id, dados, callback, condicoes = {}) {
-  return atualizarTransacaoNaConexao(db, id, dados, callback, condicoes);
+  return atualizarTransacaoNaConexao(obterDb(), id, dados, callback, condicoes);
 }
 
 const CAMPOS_PRESERVADOS = Object.freeze([
@@ -262,7 +486,10 @@ const CAMPOS_PRESERVADOS = Object.freeze([
   'bandeira',
   'nsu',
   'autorizacao',
-  'codigo_transacao'
+  'codigo_transacao',
+  'reversao_executada',
+  'reversao_motivo',
+  'reversao_data'
 ]);
 
 function limpezaExplicitaAutorizada(dados, campo) {
@@ -331,8 +558,19 @@ function atualizarTransacaoNaConexao(dbExec, id, dados, callback, condicoes = {}
   });
 }
 
-function registrarLog(transacaoId, tipo, mensagem, payload, callback) {
-  // Calcular hash de integridade para imutabilidade
+function atualizarTransacaoNaConexaoPromise(dbExec, id, dados, condicoes = {}) {
+  return new Promise((resolve, reject) => {
+    atualizarTransacaoNaConexao(
+      dbExec,
+      id,
+      dados,
+      (error, resultado) => (error ? reject(error) : resolve(resultado)),
+      condicoes
+    );
+  });
+}
+
+function registrarLogNaConexao(dbExec, transacaoId, tipo, mensagem, payload, callback) {
   const dadosParaHash = {
     transacao_id: transacaoId,
     tipo,
@@ -342,7 +580,7 @@ function registrarLog(transacaoId, tipo, mensagem, payload, callback) {
   };
   const hashIntegridade = cryptoService.gerarHash(JSON.stringify(dadosParaHash));
 
-  db.run(`
+  dbExec.run(`
     INSERT INTO tef_logs (
       transacao_id,
       tipo,
@@ -362,6 +600,95 @@ function registrarLog(transacaoId, tipo, mensagem, payload, callback) {
   });
 }
 
+function registrarLogNaConexaoPromise(dbExec, transacaoId, evento) {
+  return new Promise((resolve, reject) => {
+    registrarLogNaConexao(
+      dbExec,
+      transacaoId,
+      evento.tipo,
+      evento.mensagem,
+      evento.payload,
+      (error, logId) => (error ? reject(error) : resolve(logId))
+    );
+  });
+}
+
+async function atualizarTransacaoComLogNaConexao(dbExec, id, dados, condicoes, eventos) {
+  const resultado = await atualizarTransacaoNaConexaoPromise(
+    dbExec,
+    id,
+    dados,
+    { ...condicoes, exigirUmaLinha: true }
+  );
+  const logIds = [];
+  for (const evento of eventos || []) {
+    logIds.push(await registrarLogNaConexaoPromise(dbExec, id, evento));
+  }
+  return { ...resultado, logIds };
+}
+
+function atualizarTransacaoComLog(id, dados, condicoes, eventos, callback) {
+  const operacao = comTransacao((dbExec) =>
+    atualizarTransacaoComLogNaConexao(dbExec, id, dados, condicoes, eventos));
+  if (typeof callback === 'function') {
+    operacao.then((resultado) => callback(null, resultado), callback);
+  }
+  return operacao;
+}
+
+async function criarTransacaoExclusivaComLogNaConexao(dbExec, dados, evento) {
+  const payloadRetornoCriptografado = dados.payload_retorno
+    ? cryptoService.criptografarObjeto(dados.payload_retorno)
+    : null;
+  const insercao = await executarSql(dbExec, `
+    INSERT INTO tef_transacoes (
+      venda_id,
+      tipo,
+      valor,
+      parcelas,
+      status,
+      provedor,
+      idempotency_key,
+      codigo_transacao,
+      payload_retorno,
+      criado_em,
+      atualizado_em
+    )
+    SELECT ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, datetime('now'), datetime('now')
+    WHERE NOT EXISTS (SELECT 1 FROM tef_transacoes WHERE status = 'pendente')
+  `, [
+    dados.venda_id || null,
+    dados.tipo,
+    dados.valor,
+    dados.parcelas || 1,
+    dados.provedor || 'SITEF',
+    dados.idempotency_key || null,
+    dados.codigo_transacao || dados.operation_id || null,
+    payloadRetornoCriptografado
+  ]);
+  if (insercao.changes === 0) return null;
+  if (insercao.changes !== 1) {
+    const error = new Error('Inserção TEF exclusiva alterou quantidade inesperada de registros.');
+    error.code = 'TEF_TRANSACAO_CONCORRENTE';
+    throw error;
+  }
+  await registrarLogNaConexaoPromise(dbExec, insercao.lastID, evento);
+  return insercao.lastID;
+}
+
+function criarTransacaoExclusivaComLog(dados, evento, callback) {
+  const operacao = comTransacao((dbExec) =>
+    criarTransacaoExclusivaComLogNaConexao(dbExec, dados, evento));
+  if (typeof callback === 'function') {
+    operacao.then((id) => callback(null, id), (error) => callback(error, null));
+  }
+  return operacao;
+}
+
+function registrarLog(transacaoId, tipo, mensagem, payload, callback) {
+  return registrarLogNaConexao(obterDb(), transacaoId, tipo, mensagem, payload, callback);
+}
+
 module.exports = {
   criarTransacao,
   criarTransacaoExclusiva,
@@ -370,15 +697,23 @@ module.exports = {
   listarTransacoesFinalizadas,
   listarIdsTransacoesComTentativaReconciliacao,
   listarEvidenciasReconciliacao,
+  listarEventosOperacaoExterna,
+  listarOperacoesExternasParaRecuperacao,
   obterTransacaoPorId,
   atualizarTransacao,
   atualizarTransacaoNaConexao,
+  atualizarTransacaoComLog,
+  atualizarTransacaoComLogNaConexao,
   comTransacao,
+  executarTransacaoNaConexao,
+  criarTransacaoExclusivaComLogNaConexao,
+  criarTransacaoExclusivaComLog,
   registrarLog,
   registrarAcesso
 };
 
 function registrarAcesso(transacaoId, dadosAcesso) {
+  const db = obterDb();
   const {
     usuario_id,
     usuario_nome,

@@ -6,16 +6,19 @@
  * Bloqueio global de nova autorização permanece enquanto houver pendente (provider/instalação).
  */
 
-const tefManager = require('./TefManager');
 const repository = require('./tefRepository');
 const { FINANCIAL_STATES } = require('./tefFinancialSafetyPolicy');
+const {
+  agruparPendenciasOperacoesExternas
+} = require('./tefExternalOperationRecovery');
 
 const ESTADOS_OPERACIONAIS = Object.freeze({
   AGUARDANDO_RESULTADO_TARDIO: 'AGUARDANDO_RESULTADO_TARDIO',
   RECONCILIACAO_PENDENTE: 'RECONCILIACAO_PENDENTE',
   PENDENTE_SEM_TRAVA_MEMORIA: 'PENDENTE_SEM_TRAVA_MEMORIA',
   ORFA_SEM_VENDA: 'ORFA_SEM_VENDA',
-  TIMEOUT_DESCONHECIDO: 'TIMEOUT_DESCONHECIDO'
+  TIMEOUT_DESCONHECIDO: 'TIMEOUT_DESCONHECIDO',
+  OPERACAO_EXTERNA_INCONCLUSIVA: 'OPERACAO_EXTERNA_INCONCLUSIVA'
 });
 
 const ESTADOS_FINANCEIROS_RECONCILIACAO = Object.freeze({
@@ -120,6 +123,35 @@ function listarPendenciasDoBanco(db) {
   });
 }
 
+function listarRelatorioOperacoesExternas(opcoes) {
+  if (opcoes.relatorioOperacoesExternas) {
+    return Promise.resolve(opcoes.relatorioOperacoesExternas);
+  }
+  const listar = opcoes.listarOperacoesExternas
+    || repository.listarOperacoesExternasParaRecuperacao;
+  if (typeof listar !== 'function') {
+    const error = new Error('Consulta de marcadores externos indisponível');
+    error.code = 'TEF_EXTERNAL_OPERATION_RECOVERY_UNAVAILABLE';
+    return Promise.reject(error);
+  }
+  return new Promise((resolve, reject) => {
+    listar((error, report) => (error ? reject(error) : resolve(report)));
+  });
+}
+
+function validarRelatorioOperacoesExternas(report) {
+  if (report
+    && Array.isArray(report.marcadores)
+    && Array.isArray(report.legados)
+    && Array.isArray(report.inconsistencias)
+    && Array.isArray(report.pendencias)) {
+    return report;
+  }
+  const error = new Error('Relatório de recuperação externa inválido');
+  error.code = 'TEF_EXTERNAL_OPERATION_RECOVERY_REPORT_INVALID';
+  throw error;
+}
+
 function descriptografarPayloadSeNecessario(row, cryptoService) {
   if (!row || row.payload_retorno == null) return row;
   if (typeof row.payload_retorno === 'object') return row;
@@ -138,9 +170,7 @@ function descriptografarPayloadSeNecessario(row, cryptoService) {
  * Lista operacional: banco (fonte da verdade) + trava em memória.
  */
 async function listarPendenciasOperacionais(opcoes = {}) {
-  const manager = opcoes.tefManager || tefManager;
-  const db = opcoes.db || require('../../database');
-  const cryptoService = opcoes.cryptoService || require('../crypto/cryptoService');
+  const manager = opcoes.tefManager || require('./TefManager');
 
   if (typeof manager.garantirRecuperacao === 'function') {
     await manager.garantirRecuperacao();
@@ -152,8 +182,15 @@ async function listarPendenciasOperacionais(opcoes = {}) {
   } else if (opcoes.linhasPendentes) {
     rows = opcoes.linhasPendentes;
   } else {
-    rows = await listarPendenciasDoBanco(db);
+    rows = await listarPendenciasDoBanco(opcoes.db || require('../../database'));
   }
+  const cryptoService = opcoes.cryptoService
+    || (rows.some((row) => typeof row.payload_retorno === 'string')
+      ? require('../crypto/cryptoService')
+      : null);
+  const relatorioOperacoesExternas = validarRelatorioOperacoesExternas(
+    await listarRelatorioOperacoesExternas(opcoes)
+  );
 
   const travaAtual = typeof manager.obterTravaResultadoTardio === 'function'
     ? manager.obterTravaResultadoTardio()
@@ -171,11 +208,60 @@ async function listarPendenciasOperacionais(opcoes = {}) {
     const trava = mapaTrava.get(String(row.id)) || null;
     return classificarPendencia(row, trava);
   });
+  const itensPorId = new Map(
+    itens.filter((item) => item.id != null).map((item) => [String(item.id), item])
+  );
+  const pendenciasExternasPorId = agruparPendenciasOperacoesExternas(
+    relatorioOperacoesExternas.pendencias
+  );
+  for (const { transacaoId: id, operacoes } of pendenciasExternasPorId) {
+    const existente = itensPorId.get(id);
+    if (existente) {
+      existente.operacoesExternasInconclusivas = operacoes;
+      existente.operacaoExternaInconclusiva = true;
+      existente.financialState = 'UNKNOWN';
+      existente.terminalTefId = operacoes[0].terminalTefId || existente.terminalTefId || null;
+      existente.pdvId = operacoes[0].pdvId || existente.pdvId || null;
+      existente.tags.push(ESTADOS_OPERACIONAIS.OPERACAO_EXTERNA_INCONCLUSIVA);
+      existente.bloqueiaNovasAutorizacoes = true;
+      existente.liberacaoAutomaticaProibida = true;
+      continue;
+    }
+    const primeira = operacoes[0];
+    const item = {
+      id: id === '__TEF_EXTERNAL_OPERATION_RECOVERY_BLOCK__' ? null : id,
+      venda_id: primeira.vendaId == null ? null : primeira.vendaId,
+      tipo: primeira.tipoTransacao || primeira.operacao || null,
+      valor: null,
+      status: primeira.status || 'pendente',
+      provedor: primeira.provedor || null,
+      idempotency_key: null,
+      criado_em: primeira.iniciadoEm || null,
+      atualizado_em: primeira.atualizadoEm || null,
+      terminalTefId: primeira.terminalTefId || null,
+      pdvId: primeira.pdvId || null,
+      estadoOperacional: ESTADOS_OPERACIONAIS.OPERACAO_EXTERNA_INCONCLUSIVA,
+      tags: [ESTADOS_OPERACIONAIS.OPERACAO_EXTERNA_INCONCLUSIVA],
+      orfaSemVenda: primeira.vendaId == null,
+      podeReconciliarExplicitamente: false,
+      bloqueiaNovasAutorizacoes: true,
+      liberacaoAutomaticaProibida: true,
+      timeoutNaoECancelamento: true,
+      financialState: 'UNKNOWN',
+      operacaoExternaInconclusiva: true,
+      operacoesExternasInconclusivas: operacoes,
+      marcadorLegado: operacoes.some((item) => item.tipo === 'LEGADO'),
+      inconsistencias: operacoes.filter((item) => item.tipo === 'INCONSISTENTE')
+    };
+    itens.push(item);
+    itensPorId.set(id, item);
+  }
 
   return {
     sucesso: true,
     quantidade: itens.length,
-    bloqueioGlobalAtivo: itens.length > 0,
+    bloqueioGlobalAtivo: itens.length > 0
+      || (relatorioOperacoesExternas.pendencias || []).some((item) => item.transacaoId == null),
     politicaBloqueio: POLITICA_BLOQUEIO,
     travaResumo: travaAtual
       ? {
@@ -185,6 +271,9 @@ async function listarPendenciasOperacionais(opcoes = {}) {
       }
       : null,
     pendencias: itens,
+    marcadoresOperacoesExternas: relatorioOperacoesExternas.marcadores || [],
+    marcadoresLegados: relatorioOperacoesExternas.legados || [],
+    inconsistenciasOperacoesExternas: relatorioOperacoesExternas.inconsistencias || [],
     regras: {
       nuncaAprovarAutomaticamente: true,
       timeoutNaoECancelamento: true,

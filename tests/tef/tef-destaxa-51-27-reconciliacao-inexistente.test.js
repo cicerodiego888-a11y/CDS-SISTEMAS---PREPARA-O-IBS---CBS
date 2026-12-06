@@ -15,7 +15,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 const ROOT = path.resolve(__dirname, '../..');
 const TEF_MANAGER = path.join(ROOT, 'backend/services/tef/TefManager.js');
-const HASH_51_20 = 'F969747342BECA01E93F4694CF71768F2CF99B8A65B4E86BCB5FFA26EB5A427C';
+const HASH_51_20 = '747EE34D23C818C7A8E7D951582CDF2C67614C9F83ECA5AA29A5A5AAC8E54DAE';
 
 const {
   OPERACAO_AUTORIZADA_51_27,

@@ -204,6 +204,10 @@ $('#loginForm').on('submit', function (e) {
     },
     error: function (xhr) {
       publicarLoginDuration(false, xhr && xhr.status ? `http_${xhr.status}` : 'network');
+      console.warn('[CDS-LOGIN-DIAG] AUTH_REQUEST_FAILED', JSON.stringify({
+        endpoint: '/api/auth/login',
+        status: Number(xhr && xhr.status) || 0
+      }));
       const msg = xhr.responseJSON && xhr.responseJSON.error
         ? xhr.responseJSON.error
         : 'Não foi possível entrar. Verifique o servidor.';

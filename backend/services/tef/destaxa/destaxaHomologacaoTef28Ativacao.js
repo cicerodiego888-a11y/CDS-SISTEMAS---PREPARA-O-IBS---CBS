@@ -75,6 +75,18 @@ const LOCK_TENTATIVAS = 40;
 const LOCK_ESPERA_MS = 25;
 
 let caminhoLedgerOverride = null;
+const LEDGER_FORMAT_VERSION = 1;
+const LEDGER_STATES = Object.freeze({
+  NOT_FOUND: 'LEDGER_NOT_FOUND',
+  EMPTY: 'LEDGER_EMPTY',
+  CORRUPT: 'LEDGER_CORRUPT',
+  INVALID_STRUCTURE: 'LEDGER_INVALID_STRUCTURE',
+  VERSION_UNSUPPORTED: 'LEDGER_VERSION_UNSUPPORTED',
+  VALID: 'LEDGER_VALID'
+});
+const FRASE_INICIALIZACAO_LEDGER_AUSENTE =
+  'CONFIRMO INICIALIZACAO LEGITIMA LEDGER TEF28 AUSENTE';
+const autorizacoesInternasInicializacaoLedger = new Set();
 
 function caminhoLedgerPadrao() {
   const base = process.env.LOCALAPPDATA || process.env.APPDATA || os.homedir();
@@ -155,24 +167,166 @@ function ledgerVazio() {
   };
 }
 
-function lerLedgerUnlocked(ledgerPath) {
-  if (!fs.existsSync(ledgerPath)) return ledgerVazio();
-  try {
-    const bruto = fs.readFileSync(ledgerPath, 'utf8');
-    if (!bruto.trim()) return ledgerVazio();
-    const parsed = JSON.parse(bruto);
-    if (!parsed || typeof parsed !== 'object') return ledgerVazio();
-    return {
-      versao: Number(parsed.versao) || 1,
-      atualizadoEm: parsed.atualizadoEm || null,
-      sessao: parsed.sessao && typeof parsed.sessao === 'object' ? parsed.sessao : null,
-      eventos: Array.isArray(parsed.eventos) ? parsed.eventos : [],
-      // Sem isto, consumir permit EST apagava GO ISSUED → TEF37_GO_INDISPONIVEL.
-      goEstReal: parsed.goEstReal && typeof parsed.goEstReal === 'object' ? parsed.goEstReal : null
-    };
-  } catch (_) {
-    return ledgerVazio();
+function criarErroIntegridadeLedger(state, detalhe = null) {
+  const codigos = Object.freeze({
+    [LEDGER_STATES.NOT_FOUND]: 'TEF28_LEDGER_NAO_ENCONTRADO',
+    [LEDGER_STATES.EMPTY]: 'TEF28_LEDGER_VAZIO',
+    [LEDGER_STATES.CORRUPT]: 'TEF28_LEDGER_JSON_INVALIDO',
+    [LEDGER_STATES.INVALID_STRUCTURE]: 'TEF28_LEDGER_ESTRUTURA_INVALIDA',
+    [LEDGER_STATES.VERSION_UNSUPPORTED]: 'TEF28_LEDGER_VERSAO_NAO_SUPORTADA'
+  });
+  const error = new Error(
+    detalhe || `Integridade do ledger TEF-28 não comprovada: ${state}`
+  );
+  error.codigo = codigos[state] || 'TEF28_LEDGER_INTEGRIDADE_INVALIDA';
+  error.ledgerState = state;
+  return error;
+}
+
+function validarEstruturaLedger(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
   }
+  if (!Object.prototype.hasOwnProperty.call(parsed, 'versao')) {
+    return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+  }
+  if (typeof parsed.versao !== 'number'
+    || !Number.isInteger(parsed.versao)
+    || parsed.versao !== LEDGER_FORMAT_VERSION) {
+    return { ok: false, state: LEDGER_STATES.VERSION_UNSUPPORTED };
+  }
+  if (!Array.isArray(parsed.eventos)) {
+    return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+  }
+  if (parsed.sessao != null) {
+    if (typeof parsed.sessao !== 'object' || Array.isArray(parsed.sessao)) {
+      return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+    }
+    if (!Object.values(ESTADOS_SESSAO).includes(String(parsed.sessao.status || ''))) {
+      return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+    }
+    if (parsed.sessao.status === ESTADOS_SESSAO.ATIVA
+      && !Number.isFinite(Number(parsed.sessao.expiraEmMs))) {
+      return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+    }
+    if (!parsed.sessao.slots || typeof parsed.sessao.slots !== 'object'
+      || Array.isArray(parsed.sessao.slots)) {
+      return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+    }
+    if (!Object.prototype.hasOwnProperty.call(parsed.sessao, 'id')
+      || typeof parsed.sessao.id !== 'string'
+      || parsed.sessao.id.trim() === '') {
+      return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+    }
+    const slotsEsperados = SLOTS_TEF27.map((item) => item.id);
+    for (const slotId of slotsEsperados) {
+      const slot = parsed.sessao.slots[slotId];
+      if (!slot || typeof slot !== 'object' || Array.isArray(slot)) {
+        return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+      }
+      if (slot.slotId !== slotId
+        || !Object.values(ESTADOS_SLOT).includes(String(slot.estado || ''))) {
+        return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+      }
+      if (!slot.fases || typeof slot.fases !== 'object'
+        || Array.isArray(slot.fases)) {
+        return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+      }
+      if (!slot.modalidade || !Number.isSafeInteger(Number(slot.valorCentavos))
+        || Number(slot.valorCentavos) <= 0) {
+        return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+      }
+      for (const [faseNome, fase] of Object.entries(slot.fases)) {
+        if (!Object.values(FASES).includes(faseNome)
+          || !fase || typeof fase !== 'object' || Array.isArray(fase)) {
+          return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+        }
+        if (typeof fase.permitId !== 'string'
+          || fase.permitId.trim() === ''
+          || typeof fase.slotId !== 'string'
+          || fase.slotId !== slotId
+          || fase.fase !== faseNome
+          || !Object.values(ESTADOS_PERMIT).includes(String(fase.status || ''))
+          || fase.status === ESTADOS_PERMIT.CONSUMED
+            && (typeof fase.consumidoEm !== 'string' || !fase.consumidoEm.trim())) {
+          return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+        }
+      }
+      const slotDef = SLOTS_TEF27.find((item) => item.id === slotId);
+      const pagamento = slot.fases[FASES.PAGAMENTO];
+      if (!pagamento || !slotDef
+        || pagamento.operacao !== slotDef.operacaoPagamento) {
+        return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+      }
+    }
+  }
+  if (parsed.goEstReal != null
+    && (typeof parsed.goEstReal !== 'object' || Array.isArray(parsed.goEstReal))) {
+    return { ok: false, state: LEDGER_STATES.INVALID_STRUCTURE };
+  }
+  return { ok: true, state: LEDGER_STATES.VALID };
+}
+
+function inspecionarConteudoLedger(conteudo) {
+  if (typeof conteudo !== 'string') {
+    return { state: LEDGER_STATES.CORRUPT, ledger: null };
+  }
+  if (conteudo.trim() === '') {
+    return { state: LEDGER_STATES.EMPTY, ledger: null };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(conteudo);
+  } catch (_) {
+    return { state: LEDGER_STATES.CORRUPT, ledger: null };
+  }
+  const validacao = validarEstruturaLedger(parsed);
+  if (!validacao.ok) {
+    return { state: validacao.state, ledger: null };
+  }
+  return {
+    state: LEDGER_STATES.VALID,
+    ledger: {
+      versao: parsed.versao,
+      atualizadoEm: parsed.atualizadoEm || null,
+      sessao: parsed.sessao && typeof parsed.sessao === 'object'
+        ? parsed.sessao
+        : null,
+      eventos: parsed.eventos,
+      goEstReal: parsed.goEstReal && typeof parsed.goEstReal === 'object'
+        ? parsed.goEstReal
+        : null
+    }
+  };
+}
+
+function lerLedgerUnlocked(ledgerPath) {
+  let existe;
+  try {
+    existe = fs.existsSync(ledgerPath);
+  } catch (error) {
+    const falha = criarErroIntegridadeLedger(
+      LEDGER_STATES.CORRUPT,
+      `Falha ao verificar o ledger TEF-28: ${error.code || error.message}`
+    );
+    throw falha;
+  }
+  if (!existe) throw criarErroIntegridadeLedger(LEDGER_STATES.NOT_FOUND);
+  let bruto;
+  try {
+    bruto = fs.readFileSync(ledgerPath, 'utf8');
+  } catch (error) {
+    const falha = criarErroIntegridadeLedger(
+      LEDGER_STATES.CORRUPT,
+      `Falha ao ler o ledger TEF-28: ${error.code || error.message}`
+    );
+    throw falha;
+  }
+  const inspecao = inspecionarConteudoLedger(bruto);
+  if (inspecao.state !== LEDGER_STATES.VALID) {
+    throw criarErroIntegridadeLedger(inspecao.state);
+  }
+  return inspecao.ledger;
 }
 
 function gravarLedgerUnlocked(ledgerPath, ledger) {
@@ -187,6 +341,24 @@ function gravarLedgerUnlocked(ledgerPath, ledger) {
   fs.mkdirSync(path.dirname(ledgerPath), { recursive: true });
   fs.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   fs.renameSync(tmp, ledgerPath);
+}
+
+function lerLedgerTef28Central(ledgerPath = obterCaminhoLedger()) {
+  return lerLedgerUnlocked(ledgerPath);
+}
+
+function gravarLedgerTef28Central(ledgerPath, ledger) {
+  if (ledgerPath == null) {
+    throw new TypeError('Caminho do ledger TEF-28 obrigatório');
+  }
+  gravarLedgerUnlocked(ledgerPath, ledger);
+}
+
+function comLockLedgerTef28Central(fn) {
+  if (typeof fn !== 'function') {
+    throw new TypeError('Operação central do ledger TEF-28 obrigatória');
+  }
+  return comLockLedger(fn);
 }
 
 function comLockLedger(fn) {
@@ -421,7 +593,9 @@ function ativarSessaoTef28(opcoes = {}) {
     };
   }
 
-  return comLockLedger((ledger, ledgerPath) => {
+  let resultado;
+  try {
+    resultado = comLockLedger((ledger, ledgerPath) => {
     marcarExpiracaoSeNecessario(ledger);
     if (ledger.sessao && ledger.sessao.status === ESTADOS_SESSAO.ATIVA) {
       return {
@@ -467,7 +641,126 @@ function ativarSessaoTef28(opcoes = {}) {
       dll_chamada: false,
       sefaz_acionada: false
     };
+    });
+  } catch (error) {
+    if (error.ledgerState) {
+      return {
+        ok: false,
+        codigo: error.codigo,
+        ledgerState: error.ledgerState,
+        mensagem: error.message,
+        dll_chamada: false,
+        sefaz_acionada: false
+      };
+    }
+    throw error;
+  }
+  return resultado;
+}
+
+function emitirAutorizacaoInternaInicializacaoLedgerTef28() {
+  const nonce = novoId('ledger_init');
+  autorizacoesInternasInicializacaoLedger.add(nonce);
+  return Object.freeze({
+    operacao: 'INICIALIZAR_LEDGER_TEF28',
+    nonce,
+    frase: FRASE_INICIALIZACAO_LEDGER_AUSENTE
   });
+}
+
+function inicializarLedgerTef28Legitimo({
+  autorizacaoInterna,
+  confirmacao_operador,
+  frase_confirmacao,
+  usuarioId = null,
+  usuarioNome = null
+} = {}) {
+  if (!autorizacaoInterna
+    || autorizacaoInterna.operacao !== 'INICIALIZAR_LEDGER_TEF28'
+    || typeof autorizacaoInterna.nonce !== 'string'
+    || !autorizacoesInternasInicializacaoLedger.has(autorizacaoInterna.nonce)) {
+    return {
+      ok: false,
+      codigo: 'TEF28_INICIALIZACAO_SEM_AUTORIZACAO_INTERNA',
+      ledgerState: LEDGER_STATES.NOT_FOUND,
+      mensagem: 'Inicialização de ledger exige autorização interna one-shot.',
+      dll_chamada: false
+    };
+  }
+  if (confirmacao_operador !== true
+    || String(frase_confirmacao || '').trim() !== FRASE_CONFIRMACAO_ATIVACAO
+    || String(autorizacaoInterna.frase || '').trim()
+      !== FRASE_INICIALIZACAO_LEDGER_AUSENTE) {
+    return {
+      ok: false,
+      codigo: 'TEF28_INICIALIZACAO_LEDGER_CONFIRMACAO_INVALIDA',
+      ledgerState: LEDGER_STATES.NOT_FOUND,
+      mensagem: 'Inicialização legítima exige confirmação e frase internas válidas.',
+      dll_chamada: false
+    };
+  }
+
+  autorizacoesInternasInicializacaoLedger.delete(autorizacaoInterna.nonce);
+  const ledgerPath = obterCaminhoLedger();
+  const fd = adquirirLock(ledgerPath);
+  try {
+    try {
+      lerLedgerUnlocked(ledgerPath);
+      return {
+        ok: false,
+        codigo: 'TEF28_INICIALIZACAO_LEDGER_JA_EXISTENTE',
+        ledgerState: LEDGER_STATES.VALID,
+        mensagem: 'Inicialização recusada: o ledger já existe e é verificável.',
+        dll_chamada: false
+      };
+    } catch (error) {
+      if (error.ledgerState !== LEDGER_STATES.NOT_FOUND) {
+        return {
+          ok: false,
+          codigo: error.codigo,
+          ledgerState: error.ledgerState,
+          mensagem: error.message,
+          dll_chamada: false
+        };
+      }
+    }
+    const ledger = ledgerVazio();
+    const agora = agoraMs();
+    ledger.sessao = {
+      id: novoId('sessao'),
+      status: ESTADOS_SESSAO.ATIVA,
+      ativadoEm: new Date(agora).toISOString(),
+      ativadoPor: {
+        usuarioId: usuarioId != null ? Number(usuarioId) : null,
+        usuarioNome: String(usuarioNome || 'inicializacao-interna').slice(0, 80)
+      },
+      confirmacaoOperador: true,
+      fraseConfirmacao: FRASE_CONFIRMACAO_ATIVACAO,
+      expiraEmMs: agora + TTL_SESSAO_MS,
+      expiraEm: new Date(agora + TTL_SESSAO_MS).toISOString(),
+      encerradoEm: null,
+      motivoEncerramento: null,
+      habilitarDestaxaRealTransactionEnabled: false,
+      habilitarEstornoComercialGlobal: false,
+      slots: criarSlotsIniciais()
+    };
+    auditar(ledger, 'sessao.inicializada_legitimamente', {
+      sessaoId: ledger.sessao.id,
+      operadorInterno: true,
+      slots: Object.keys(ledger.sessao.slots)
+    });
+    gravarLedgerUnlocked(ledgerPath, ledger);
+    return {
+      ok: true,
+      codigo: null,
+      ledgerState: LEDGER_STATES.VALID,
+      sessao: projetarSessao(ledger.sessao),
+      gates: assertGatesGlobaisOff(),
+      dll_chamada: false
+    };
+  } finally {
+    liberarLock(fd, ledgerPath);
+  }
 }
 
 function encerrarSessaoTef28(opcoes = {}) {
@@ -536,28 +829,19 @@ function lerLedgerSnapshotReadOnly() {
   try {
     conteudo = fs.readFileSync(obterCaminhoLedger(), 'utf8');
   } catch (error) {
-    if (error && error.code === 'ENOENT') return null;
-    const falha = new Error(
+    if (error && error.code === 'ENOENT') {
+      throw criarErroIntegridadeLedger(LEDGER_STATES.NOT_FOUND);
+    }
+    throw criarErroIntegridadeLedger(
+      LEDGER_STATES.CORRUPT,
       `Falha ao ler o ledger TEF-28 (${error && error.code ? error.code : 'ERRO_IO'}).`
     );
-    falha.codigo = 'TEF28_LEDGER_LEITURA_FALHOU';
-    throw falha;
   }
-
-  let ledger;
-  try {
-    ledger = JSON.parse(conteudo);
-  } catch (_) {
-    const falha = new Error('O ledger TEF-28 contém JSON inválido.');
-    falha.codigo = 'TEF28_LEDGER_JSON_INVALIDO';
-    throw falha;
+  const inspecao = inspecionarConteudoLedger(conteudo);
+  if (inspecao.state !== LEDGER_STATES.VALID) {
+    throw criarErroIntegridadeLedger(inspecao.state);
   }
-  if (!ledger || typeof ledger !== 'object' || Array.isArray(ledger)) {
-    const falha = new Error('A estrutura do ledger TEF-28 é inválida.');
-    falha.codigo = 'TEF28_LEDGER_ESTRUTURA_INVALIDA';
-    throw falha;
-  }
-  return ledger;
+  return inspecao.ledger;
 }
 
 /**
@@ -3155,6 +3439,16 @@ module.exports = {
   ESTADOS_PERMIT,
   ESTADOS_SLOT,
   FASES,
+  LEDGER_FORMAT_VERSION,
+  LEDGER_STATES,
+  FRASE_INICIALIZACAO_LEDGER_AUSENTE,
+  inspecionarConteudoLedger,
+  criarErroIntegridadeLedger,
+  lerLedgerTef28Central,
+  gravarLedgerTef28Central,
+  comLockLedgerTef28Central,
+  emitirAutorizacaoInternaInicializacaoLedgerTef28,
+  inicializarLedgerTef28Legitimo,
   IDS_PROIBIDOS,
   ativarSessaoTef28,
   encerrarSessaoTef28,

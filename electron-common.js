@@ -1,5 +1,15 @@
 const path = require('path');
 const { app, BrowserWindow, ipcMain, dialog, safeStorage } = require('electron');
+const {
+  logStartupEvent,
+  sanitizeStartupUrl,
+  serializeStartupError,
+  startupId
+} = require('./backend/startupDiagnostics');
+const {
+  aguardarBackendPronto,
+  carregarJanelaComDiagnostico
+} = require('./electron-load-lifecycle');
 
 const MODULO_ELECTRON = process.env.CDS_APP_MODULO;
 if (!['erp', 'pdv'].includes(MODULO_ELECTRON)) {
@@ -94,6 +104,8 @@ process.env.DB_DIR = process.env.DB_DIR || path.join(
 
 let mainWindow;
 let appModuloAtual = 'erp';
+let appShutdownRequested = false;
+const servidoresMonitorados = new WeakSet();
 
 // Registrar handlers IPC globalmente (antes de criar a janela)
 ipcMain.removeHandler('listar-impressoras');
@@ -254,74 +266,32 @@ async function encontrarPortaDisponivel(portaInicial, tentativas = 20) {
   throw new Error(`Nenhuma porta disponível encontrada a partir de ${portaInicial}.`);
 }
 
-function carregarJanelaComRobustez(window, url, timeout = 20000) {
-  return new Promise((resolve, reject) => {
-    let finalizado = false;
-    const timer = setTimeout(() => finalizarComErro(new Error(`Timeout ao carregar ${url}`)), timeout);
-
-    function cleanup() {
-      clearTimeout(timer);
-      window.webContents.off('did-finish-load', onFinish);
-      window.webContents.off('did-fail-load', onFail);
-    }
-
-    function finalizarComSucesso() {
-      if (finalizado) return;
-      finalizado = true;
-      cleanup();
-      resolve();
-    }
-
-    function finalizarComErro(error) {
-      if (finalizado) return;
-      finalizado = true;
-      cleanup();
-      reject(error);
-    }
-
-    function onFinish() { finalizarComSucesso(); }
-
-    function onFail(event, errorCode, errorDescription, validatedURL, isMainFrame) {
-      if (!isMainFrame || errorCode === -3) return;
-      finalizarComErro(new Error(`${errorDescription || 'Falha ao carregar página'} (${errorCode}) em ${validatedURL || url}`));
-    }
-
-    window.webContents.on('did-finish-load', onFinish);
-    window.webContents.on('did-fail-load', onFail);
-    window.loadURL(url).catch((error) => {
-      const mensagem = String(error && error.message ? error.message : error);
-      if (!mensagem.includes('ERR_ABORTED')) finalizarComErro(error);
+function selecionarPortaBackend(portaPreferida) {
+  return encontrarPortaDisponivel(portaPreferida).catch((cause) => {
+    const error = new Error(cause.message || 'Nenhuma porta disponível para o backend.');
+    error.code = 'PORT_UNAVAILABLE';
+    error.stage = 'port-selection';
+    error.cause = cause;
+    logStartupEvent('BACKEND_STARTUP_FAILED', {
+      stage: error.stage,
+      preferredPort: portaPreferida,
+      ...serializeStartupError(error)
     });
+    throw error;
+  });
+}
+
+function carregarJanelaComRobustez(window, url, timeout = 20000) {
+  return carregarJanelaComDiagnostico(window, url, {
+    timeoutMs: timeout,
+    log: logStartupEvent
   });
 }
 
 function aguardarListening(server, timeout = 15000) {
-  return new Promise((resolve, reject) => {
-    if (!server) {
-      reject(new Error('Servidor backend não foi inicializado.'));
-      return;
-    }
-    if (server.listening) {
-      resolve();
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error('Servidor não entrou em listening a tempo.'));
-    }, timeout);
-
-    function cleanup() {
-      clearTimeout(timer);
-      server.off('listening', onListening);
-      server.off('error', onError);
-    }
-
-    function onListening() { cleanup(); resolve(); }
-    function onError(error) { cleanup(); reject(error); }
-
-    server.once('listening', onListening);
-    server.once('error', onError);
+  return aguardarBackendPronto(server, {
+    timeoutMs: timeout,
+    log: logStartupEvent
   });
 }
 
@@ -499,16 +469,33 @@ function agendarInitClientErpOficialSeAutorizado() {
 function iniciarBackendLocal(tituloJanela) {
   aplicarRecuperacaoModoLocal();
   const portaPreferida = obterPortaServidor();
-  return encontrarPortaDisponivel(portaPreferida)
+  logStartupEvent('PORT_SELECTION_STARTED', {
+    stage: 'port-selection',
+    preferredPort: portaPreferida,
+    startupId
+  });
+  return selecionarPortaBackend(portaPreferida)
     .then(async (portaLivre) => {
       process.env.PORT = String(portaLivre);
-      await exigirChaveCriptograficaTef();
+      logStartupEvent('PORT_SELECTED', { stage: 'port-selection', port: portaLivre });
+      try {
+        await exigirChaveCriptograficaTef();
+      } catch (error) {
+        error.stage = error.stage || 'tef-key-validation';
+        throw error;
+      }
       const server = require('./backend/server');
+      monitorarEncerramentoBackend(server);
       return aguardarListening(server).then(() => server);
     })
     .then((server) => {
       const address = server.address();
       const portaReal = address && typeof address === 'object' ? address.port : obterPortaServidor();
+      logStartupEvent('BACKEND_READY', {
+        stage: 'backend-readiness',
+        port: portaReal,
+        address: address && typeof address === 'object' ? address.address : String(address || '')
+      });
       const janela = createWindow(portaReal, tituloJanela);
       agendarInitClientErpOficialSeAutorizado();
       return janela;
@@ -652,6 +639,11 @@ function abrirJanelaApp(url, tituloErro, mensagemErro, tituloJanela, opcoes = {}
 
   // RC3.16.4 — evidência de loadURL + snapshot de origin/CONFIG no renderer
   console.log('[RC3.16.4] loadURL (não loadFile):', url);
+  logStartupEvent('WINDOW_URL_SELECTED', {
+    stage: 'page-load',
+    url: sanitizeStartupUrl(url),
+    backendReady: true
+  });
   anexarAuditoriaNaJanela(mainWindow, url, metadadosPacote());
 
   return carregarJanelaComRobustez(mainWindow, url)
@@ -660,6 +652,10 @@ function abrirJanelaApp(url, tituloErro, mensagemErro, tituloJanela, opcoes = {}
       mainWindow.show();
     })
     .catch(async (error) => {
+      logStartupEvent('WINDOW_LOAD_ABORTED', {
+        stage: error.stage || 'page-load',
+        ...serializeStartupError(error)
+      });
       if (opcoes.modoClienteRemoto) {
         const acao = await tratarFalhaConexaoRemota({
           error,
@@ -704,12 +700,31 @@ function abrirJanelaApp(url, tituloErro, mensagemErro, tituloJanela, opcoes = {}
 
 function createWindow(serverPort, tituloJanela) {
   definirSessaoClienteRemoto(null);
+  const url = montarUrlLogin(`http://127.0.0.1:${serverPort}`);
   return abrirJanelaApp(
-    montarUrlLogin(`http://127.0.0.1:${serverPort}`),
-    'Erro ao iniciar servidor',
-    (error) => `O backend do sistema não respondeu.\n\n${error.message}\n\nDB_DIR: ${process.env.DB_DIR}`,
+    url,
+    'Erro ao carregar a página de entrada',
+    (error) => {
+      if (error.code === 'ELECTRON_LOAD_TIMEOUT') {
+        const timeoutSeconds = Math.round((error.timeoutMs || 20000) / 1000);
+        return `O backend foi confirmado pronto, mas a página não carregou em ${timeoutSeconds} segundos.\nURL: ${sanitizeStartupUrl(url)}\nErro: ${error.message}`;
+      }
+      return `O backend foi confirmado pronto, mas o Chromium falhou ao carregar a página.\nURL: ${sanitizeStartupUrl(error.url || url)}\nCódigo: ${error.errorCode !== undefined ? error.errorCode : error.code || 'desconhecido'}\nDescrição: ${error.errorDescription || error.message}`;
+    },
     tituloJanela
   );
+}
+
+function monitorarEncerramentoBackend(server) {
+  if (!server || servidoresMonitorados.has(server)) return;
+  servidoresMonitorados.add(server);
+  server.once('close', () => {
+    logStartupEvent('BACKEND_CLOSED', {
+      stage: 'http-server-close',
+      unexpected: !appShutdownRequested,
+      wasListening: server.listening === false
+    });
+  });
 }
 
 function createWindowRemote(remoteUrl, tituloJanela, configServidor = {}) {
@@ -740,6 +755,16 @@ function iniciarAplicacaoElectron(options = {}) {
     throw error;
   }
   appModuloAtual = modulo;
+  appShutdownRequested = false;
+  app.once('before-quit', () => {
+    appShutdownRequested = true;
+    logStartupEvent('ELECTRON_SHUTDOWN_REQUESTED', { stage: 'app-shutdown' });
+  });
+  logStartupEvent('ELECTRON_STARTING', {
+    stage: 'entrypoint',
+    module: modulo,
+    preferredPort: obterPortaServidor()
+  });
 
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch('disable-gpu');
@@ -811,24 +836,53 @@ function iniciarAplicacaoElectron(options = {}) {
       }
 
       const portaPreferida = obterPortaServidor();
-      encontrarPortaDisponivel(portaPreferida)
+      logStartupEvent('PORT_SELECTION_STARTED', {
+        stage: 'port-selection',
+        preferredPort: portaPreferida
+      });
+      selecionarPortaBackend(portaPreferida)
         .then(async (portaLivre) => {
           process.env.PORT = String(portaLivre);
-          await exigirChaveCriptograficaTef();
+          logStartupEvent('PORT_SELECTED', { stage: 'port-selection', port: portaLivre });
+          try {
+            await exigirChaveCriptograficaTef();
+          } catch (error) {
+            error.stage = error.stage || 'tef-key-validation';
+            throw error;
+          }
           const server = require('./backend/server');
+          monitorarEncerramentoBackend(server);
           return aguardarListening(server).then(() => server);
         })
         .then((server) => {
           const address = server.address();
           const portaReal = address && typeof address === 'object' ? address.port : obterPortaServidor();
+          logStartupEvent('BACKEND_READY', {
+            stage: 'backend-readiness',
+            port: portaReal,
+            address: address && typeof address === 'object' ? address.address : String(address || '')
+          });
           createWindow(portaReal, tituloJanela);
           agendarInitClientErpOficialSeAutorizado();
         })
         .catch((error) => {
-          dialog.showErrorBox('Erro ao iniciar servidor', `${error.message}\n\nDB_DIR: ${process.env.DB_DIR}`);
+          const stage = error.stage || 'backend-startup';
+          logStartupEvent('BACKEND_STARTUP_FAILED', {
+            stage,
+            port: Number(process.env.PORT) || null,
+            ...serializeStartupError(error)
+          });
+          dialog.showErrorBox(
+            'Erro ao iniciar o backend',
+            `Falha na etapa: ${stage}\nCódigo: ${error.code || 'desconhecido'}\nDetalhe: ${error.message || String(error)}`
+          );
           app.quit();
         });
     } catch (error) {
+      logStartupEvent('ELECTRON_STARTUP_FAILED', {
+        stage: error.stage || 'electron-bootstrap',
+        ...serializeStartupError(error)
+      });
       dialog.showErrorBox('Erro ao iniciar o sistema', error.stack || String(error));
       app.quit();
     }

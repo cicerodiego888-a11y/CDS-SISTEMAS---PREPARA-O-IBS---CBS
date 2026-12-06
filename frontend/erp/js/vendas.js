@@ -1,8 +1,11 @@
 let vendasList = [];
 let termoBuscaVendas = '';
 let verTodasVendas = true;
+let vendasListRequestSequence = 0;
+let vendaDetailRequestSequence = 0;
 
 function loadVendas() {
+    const requestSequence = ++vendasListRequestSequence;
     let url = `${API_URL}/vendas`;
     const params = [];
 
@@ -13,7 +16,6 @@ function loadVendas() {
         params.push('todas=1');
     }
 
-    // Histórico sempre comercial — não filtra por F12/modo fiscal.
     if (params.length) {
         url += '?' + params.join('&');
     }
@@ -22,6 +24,7 @@ function loadVendas() {
     const loadOp = Perf?.start?.('vendas:list-load', { todas: !!verTodasVendas });
     $.ajax({ url, method: 'GET' })
         .done(function(vendas) {
+            if (requestSequence !== vendasListRequestSequence) return;
             vendasList = vendas || [];
             if (loadOp) {
                 Perf.end(loadOp, {
@@ -31,10 +34,20 @@ function loadVendas() {
             }
             renderVendas(vendasList);
         })
-        .fail(function() {
+        .fail(function(xhr) {
+            if (requestSequence !== vendasListRequestSequence) return;
             if (loadOp) Perf.end(loadOp, { outcome: 'error' });
-            $('#page-content').html('<div class="alert alert-danger">Erro ao carregar histórico de vendas.</div>');
+            const mensagem = xhr && xhr.status === 503
+                ? 'Não foi possível confirmar o estado global do F12.'
+                : 'Erro ao carregar histórico de vendas.';
+            $('#page-content').html(`<div class="alert alert-danger">${mensagem}</div>`);
         });
+}
+
+if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('cds:modo-fiscal-alterado', () => {
+        if (document.querySelector('#buscaHistoricoVendas')) loadVendas();
+    });
 }
 
 function buscarVendasHistorico() {
@@ -56,6 +69,8 @@ function toggleVerTodasVendas() {
 function renderVendas(vendas) {
     const Perf = window.PerformanceMonitor;
     const renderOp = Perf?.start?.('vendas:render-total', { records: vendas.length });
+    const modoFiscalAtivo = typeof historicoVendaModoFiscalAtivo === 'function'
+        && historicoVendaModoFiscalAtivo(vendas[0]);
     const shell = (typeof CdsPageShell !== 'undefined' && CdsPageShell.renderHeader)
         ? CdsPageShell.renderHeader({
             page: 'vendas',
@@ -77,7 +92,7 @@ function renderVendas(vendas) {
             </div>
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                    <small class="text-muted">${vendas.length} venda(s) encontrada(s) — totais comerciais</small>
+                    <small class="text-muted">${vendas.length} venda(s) encontrada(s) — ${modoFiscalAtivo ? 'totais fiscais' : 'totais comerciais'}</small>
                     ${!verTodasVendas ? '<small class="text-warning"><i class="fas fa-filter"></i> Exibindo apenas vendas de hoje</small>' : ''}
                 </div>
                 <div class="row mb-3">
@@ -144,11 +159,14 @@ function renderVendas(vendas) {
 }
 
 function viewVenda(id) {
+    const requestSequence = ++vendaDetailRequestSequence;
     $.ajax({ url: `${API_URL}/vendas/${id}`, method: 'GET' })
         .done(function(venda) {
+            if (requestSequence !== vendaDetailRequestSequence) return;
             showVendaModal(venda);
         })
         .fail(function() {
+            if (requestSequence !== vendaDetailRequestSequence) return;
             showNotification('Erro ao carregar detalhes da venda.', 'danger');
         });
 }
@@ -176,13 +194,13 @@ function formatarQuantidadeEstoqueKg(item) {
 }
 
 function showVendaModal(venda) {
-    const f12Fiscal = typeof modoFiscalAtivoSistema === 'function'
-        ? modoFiscalAtivoSistema() === true
-        : (typeof localStorage !== 'undefined' && localStorage.getItem('pdv_modo_fiscal_ativo') === '1');
-    // Visão comercial completa — NF-e não substitui itens/totais.
+    const f12Fiscal = historicoVendaModoFiscalAtivo(venda);
     const itens = filtrarItensHistoricoVenda(venda);
     const totalExibido = obterTotalExibicaoHistoricoVenda(venda, itens);
     const mostrarNaoFiscal = !f12Fiscal && exibirCupomNaoFiscalHistorico(venda);
+    const blocoDevolucoes = typeof montarHtmlDevolucoesHistoricoVenda === 'function'
+        ? montarHtmlDevolucoesHistoricoVenda(venda, itens)
+        : '';
     const blocoNfe = typeof montarHtmlNfeVinculadaHistorico === 'function'
         ? montarHtmlNfeVinculadaHistorico(venda)
         : '';
@@ -219,8 +237,8 @@ function showVendaModal(venda) {
                             <div class="col-sm-4"><strong>Cliente:</strong> ${escapeHtml(venda.cliente_nome || 'Não informado')}</div>
                         </div>
                         <div class="row mb-3">
-                            <div class="col-sm-4"><strong>Total:</strong> ${formatCurrency(totalExibido)}</div>
-                            <div class="col-sm-4"><strong>Desconto:</strong> ${formatCurrency(venda.desconto)}</div>
+                            <div class="col-sm-4"><strong>Total:</strong> ${typeof montarHtmlTotalHistoricoVenda === 'function' ? montarHtmlTotalHistoricoVenda(venda, totalExibido) : formatCurrency(totalExibido)}</div>
+                            ${f12Fiscal ? '' : `<div class="col-sm-4"><strong>Desconto:</strong> ${formatCurrency(venda.desconto)}</div>`}
                             <div class="col-sm-4"><strong>Status:</strong> ${rotuloStatusVenda(venda.status)}</div>
                         </div>
                         <div class="row mb-3">
@@ -229,6 +247,7 @@ function showVendaModal(venda) {
                                 <div id="vendaDetalhePagamentos">${typeof montarHtmlPagamentosHistoricoVenda === 'function' ? montarHtmlPagamentosHistoricoVenda(venda) : rotuloFormaPagamento(venda.forma_pagamento)}</div>
                             </div>
                         </div>
+                        ${blocoDevolucoes}
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Documento:</strong> ${escapeHtml(venda.documento || '-')}</div>
                             <div class="col-sm-4"><strong>Número de itens:</strong> ${itens.length}</div>

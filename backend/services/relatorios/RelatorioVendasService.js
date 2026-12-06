@@ -16,9 +16,9 @@ function normalizarTipo(tipo) {
   return 'A';
 }
 
-async function colunaExiste(tabela, coluna) {
+async function colunaExiste(database, tabela, coluna) {
   return new Promise((resolve) => {
-    db.all(`PRAGMA table_info(${tabela})`, (err, rows) => {
+    database.all(`PRAGMA table_info(${tabela})`, (err, rows) => {
       if (err || !Array.isArray(rows)) {
         resolve(false);
         return;
@@ -28,7 +28,7 @@ async function colunaExiste(tabela, coluna) {
   });
 }
 
-async function montarEmpresaFiltroSegura({ empresa_id, company_id, tenant_id }) {
+async function montarEmpresaFiltroSegura(database, { empresa_id, company_id, tenant_id }) {
   const ids = [
     { valor: empresa_id, campo: 'empresa_id' },
     { valor: company_id, campo: 'company_id' },
@@ -40,7 +40,7 @@ async function montarEmpresaFiltroSegura({ empresa_id, company_id, tenant_id }) 
   }
 
   for (const item of ids) {
-    const existe = await colunaExiste('vendas', item.campo);
+    const existe = await colunaExiste(database, 'vendas', item.campo);
     if (existe) {
       return {
         where: ` AND v.${item.campo} = ?`,
@@ -52,8 +52,12 @@ async function montarEmpresaFiltroSegura({ empresa_id, company_id, tenant_id }) 
   return { where: '', params: [] };
 }
 
-async function gerarRelatorioFiscal({ tipo, dataInicio, dataFim, empresa_id, company_id, tenant_id } = {}) {
-  const tipoRelatorio = normalizarTipo(tipo);
+async function gerarRelatorioFiscal(
+  { tipo, dataInicio, dataFim, empresa_id, company_id, tenant_id, modoFiscalGlobal = false } = {},
+  dependencias = {}
+) {
+  const database = dependencias.db || db;
+  const tipoRelatorio = modoFiscalGlobal ? 'A' : normalizarTipo(tipo);
   const inicio = String(dataInicio || '').trim();
   const fim = String(dataFim || '').trim();
 
@@ -68,17 +72,21 @@ async function gerarRelatorioFiscal({ tipo, dataInicio, dataFim, empresa_id, com
     ? getExprQuantidadeItemFiscal('vi')
     : getExprQuantidadeItemNaoFiscal('vi');
 
-  const empresaFiltro = await montarEmpresaFiltroSegura({ empresa_id, company_id, tenant_id });
+  const empresaFiltro = await montarEmpresaFiltroSegura(database, { empresa_id, company_id, tenant_id });
+  const filtroValorFiscal = modoFiscalGlobal
+    ? `AND ${getExprValorVendaFiscal('v')} > 0`
+    : '';
 
   const resumoSql = `
     SELECT
-      COUNT(DISTINCT v.id) AS vendas,
+      COUNT(DISTINCT CASE WHEN ${valorExpr} > 0 THEN v.id END) AS vendas,
       COALESCE(SUM(${qtdExpr}), 0) AS itens,
       COALESCE(SUM(${valorExpr}), 0) AS valor_periodo
     FROM vendas v
     LEFT JOIN vendas_itens vi ON vi.venda_id = v.id
     WHERE ${FILTRO_VENDA_VALIDA}
       AND date(v.data_venda) BETWEEN date(?) AND date(?)
+      ${filtroValorFiscal}
       ${empresaFiltro.where}
   `;
 
@@ -87,39 +95,38 @@ async function gerarRelatorioFiscal({ tipo, dataInicio, dataFim, empresa_id, com
       v.id,
       v.codigo,
       v.data_venda,
-      v.total,
+      ${modoFiscalGlobal ? `${getExprValorVendaFiscal('v')} AS total` : 'v.total'},
       v.valor_fiscal,
       v.valor_nao_fiscal,
       v.forma_pagamento,
       v.status,
       COALESCE(c.nome, 'Cliente não informado') AS cliente_nome,
       COALESCE(u.nome, 'Operador não informado') AS operador_nome,
-      CASE
-        WHEN ? = 'A' THEN COALESCE(v.valor_fiscal, 0)
-        ELSE COALESCE(v.valor_nao_fiscal, 0)
-      END AS valor_relatorio,
+      ${valorExpr} AS valor_relatorio,
       COALESCE((
         SELECT COUNT(*)
         FROM vendas_itens vi2
         WHERE vi2.venda_id = v.id
+          ${modoFiscalGlobal ? 'AND COALESCE(vi2.quantidade_fiscal, 0) > 0' : ''}
       ), 0) AS quantidade_itens,
-      CASE
+      ${modoFiscalGlobal ? "'FISCAL'" : `CASE
         WHEN COALESCE(v.valor_fiscal, 0) > 0 AND COALESCE(v.valor_nao_fiscal, 0) > 0 THEN 'MIXTA'
         WHEN COALESCE(v.valor_fiscal, 0) > 0 THEN 'FISCAL'
         WHEN COALESCE(v.valor_nao_fiscal, 0) > 0 THEN 'NAO_FISCAL'
         ELSE 'OUTROS'
-      END AS classificacao_venda
+      END`} AS classificacao_venda
     FROM vendas v
     LEFT JOIN clientes c ON c.id = v.cliente_id
     LEFT JOIN usuarios u ON u.id = v.operador_id
     WHERE ${FILTRO_VENDA_VALIDA}
       AND date(v.data_venda) BETWEEN date(?) AND date(?)
+      ${filtroValorFiscal}
       ${empresaFiltro.where}
     ORDER BY v.data_venda DESC, v.id DESC
   `;
 
   const resumo = await new Promise((resolve, reject) => {
-    db.get(resumoSql, [inicio, fim, ...empresaFiltro.params], (err, row) => {
+    database.get(resumoSql, [inicio, fim, ...empresaFiltro.params], (err, row) => {
       if (err) return reject(err);
       const dados = row || {};
       resolve({
@@ -131,7 +138,7 @@ async function gerarRelatorioFiscal({ tipo, dataInicio, dataFim, empresa_id, com
   });
 
   const vendasRows = await new Promise((resolve, reject) => {
-    db.all(vendasSql, [tipoRelatorio, inicio, fim, ...empresaFiltro.params], (err, rows) => {
+    database.all(vendasSql, [inicio, fim, ...empresaFiltro.params], (err, rows) => {
       if (err) return reject(err);
       resolve(rows || []);
     });
@@ -151,7 +158,7 @@ async function gerarRelatorioFiscal({ tipo, dataInicio, dataFim, empresa_id, com
       data_venda: venda.data_venda,
       total: Number(venda.total || 0),
       valor_fiscal: Number(venda.valor_fiscal || 0),
-      valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+      ...(!modoFiscalGlobal ? { valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0) } : {}),
       valor_relatorio: Number(venda.valor_relatorio || 0),
       forma_pagamento: venda.forma_pagamento,
       cliente_nome: venda.cliente_nome,

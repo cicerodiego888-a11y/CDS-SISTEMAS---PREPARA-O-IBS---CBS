@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const test = require('node:test');
 const {
+  STARTUP_READINESS_TIMEOUT_MS,
   createDatabaseReadiness,
   createStartupTaskTracker,
   completeInitializationWhenIdle,
@@ -82,6 +83,10 @@ test('readiness settles once and times out instead of waiting indefinitely', asy
   assert.equal(timeoutError.stage, 'database-startup');
   assert.equal(readiness.fail(new Error('late error')), false);
   assert.equal(readiness.markConnectionOpen(), false);
+});
+
+test('database and Electron startup barriers allow SQLite busy timeout to finish', () => {
+  assert.ok(STARTUP_READINESS_TIMEOUT_MS > 30000);
 });
 
 test('HTTP startup must not listen when database readiness fails', async () => {

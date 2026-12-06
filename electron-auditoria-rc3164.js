@@ -101,11 +101,13 @@ async function invalidarCachesSessao() {
 
   try {
     if (typeof sess.clearCodeCaches === 'function') {
-      await sess.clearCodeCaches();
+      await sess.clearCodeCaches({ urls: [] });
       resultado.clearCodeCaches = true;
+    } else {
+      console.warn(TAG, 'clearCodeCaches indisponível nesta sessão Electron.');
     }
   } catch (err) {
-    console.warn(TAG, 'clearCodeCaches falhou:', err && err.message ? err.message : err);
+    console.error(TAG, 'clearCodeCaches falhou:', err);
   }
 
   // Não limpa localStorage/token automaticamente (evita logout forçado).

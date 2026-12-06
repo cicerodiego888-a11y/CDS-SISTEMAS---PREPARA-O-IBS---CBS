@@ -1455,7 +1455,7 @@ db.all(`
       db.run(`
         INSERT INTO vendas (codigo, data_venda, cliente_id, total, desconto, forma_pagamento, status, caixa_sessao_id, caixa_id, terminal_id, operador_id, valor_fiscal, valor_nao_fiscal, status_pagamento, tef_transacao_id, mpfc_politica_snapshot, idempotency_key, idempotency_fingerprint)
           VALUES (?, ?, ?, ?, ?, ?, 'concluida', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `, [codigo, data_venda, cliente_id || null, totalNum, desconto || 0, formaPagamentoFinal, req.caixaSessaoId || null, req.caixaId || null, req.terminalId || null, req.operadorId || null, totalFiscal, totalNaoFiscal, statusPagamento, resultadoFiscal?.transacoes?.[0] || null, snapshotJson, req.__vendaIdempotencia?.chave || null, req.__vendaIdempotencia?.fingerprint || null], function(err) {
+        `, [codigo, data_venda, cliente_id || null, totalNum, desconto || 0, formaPagamentoFinal, req.caixaSessaoId || null, req.caixaId || null, req.terminalId || null, req.operadorId || null, politicaRecebimentos.valorFiscalStatus, politicaRecebimentos.valorNaoFiscalStatus, statusPagamento, resultadoFiscal?.transacoes?.[0] || null, snapshotJson, req.__vendaIdempotencia?.chave || null, req.__vendaIdempotencia?.fingerprint || null], function(err) {
         if (err) {
           if (tratarColisaoIdempotenciaVenda(req, res, err, 'insert_vendas_prazo')) return;
           db.run('ROLLBACK');
@@ -1816,8 +1816,8 @@ const executarVenda = async () => {
       req.terminalId || null,
       emitir_fiscal ? cpfCnpjNotaLimpo || null : null,
       req.operadorId,
-      totalFiscal,
-      totalNaoFiscal,
+      politicaRecebimentos.valorFiscalStatus,
+      politicaRecebimentos.valorNaoFiscalStatus,
       statusPagamento,
       resultadoFiscal?.transacoes?.[0] || null,
       snapshotJson,

@@ -7,6 +7,7 @@ const {
   FILTRO_VENDA_VALIDA,
   isModoFiscalRelatorio,
   getExprValorVenda,
+  getExprValorVendaFiscal,
   getExprValorItem,
   getExprValorItemFiscal,
   getExprValorItemNaoFiscal,
@@ -25,6 +26,7 @@ const VendaCancelamentoService = require('../services/vendas/VendaCancelamentoSe
 const {
   classificarSituacoesFiscaisPorVenda
 } = require('../services/fechamento-fiscal/NfceSituacaoFiscalService');
+const F12PolicyService = require('../services/F12PolicyService');
 
 const { agoraLocalBrasil } = VendaFinanceiroService;
 const { criarVenda } = VendaApplicationService;
@@ -79,6 +81,89 @@ function anexarPagamentosNasVendas(rows, done) {
   );
 }
 
+function obterModoFiscalGlobal() {
+  return new Promise((resolve, reject) => {
+    F12PolicyService.obterEstadoGlobal((err, ativo) => {
+      if (err) {
+        const falha = new Error('Não foi possível confirmar o estado global do F12.');
+        falha.code = 'F12_UNAVAILABLE';
+        falha.cause = err;
+        return reject(falha);
+      }
+      resolve(Boolean(ativo));
+    });
+  });
+}
+
+function resolverIntencaoFiscalPersistida(venda) {
+  if (!venda || !venda.idempotency_response_json) return null;
+  try {
+    const snapshot = JSON.parse(venda.idempotency_response_json);
+    const fluxo = snapshot.fluxo_venda ?? snapshot.fluxoVenda;
+    if (typeof fluxo === 'string') {
+      const normalizado = fluxo.trim().toLowerCase();
+      if (['fiscal', 'a', 'recebimento_a'].includes(normalizado)) return true;
+      if (['nao_fiscal', 'não_fiscal', 'b', 'recebimento_b'].includes(normalizado)) return false;
+    }
+    const emitirFiscal = snapshot.emitir_fiscal ?? snapshot.emitirFiscal;
+    if (typeof emitirFiscal === 'boolean') return emitirFiscal;
+    if (emitirFiscal === 0 || emitirFiscal === 1) return emitirFiscal === 1;
+    if (emitirFiscal === '0' || emitirFiscal === '1') return emitirFiscal === '1';
+  } catch (error) {
+    console.warn('[Vendas] Intenção fiscal persistida inválida:', error.message);
+  }
+  return null;
+}
+
+function ehPagamentoFiscal(pagamento) {
+  return pagamento && (
+    pagamento.grupo_recebimento === 'A'
+    || ['fiscal', 'a', 'recebimento_a'].includes(
+      String(pagamento.tipo_recebimento || '').trim().toLowerCase()
+    )
+  );
+}
+
+function resolverVendaFiscal(venda, pagamentos = []) {
+  const intencao = resolverIntencaoFiscalPersistida(venda);
+  const status = String(venda && (venda.status_pagamento || venda.status) || '').toLowerCase();
+  const pendente = ['aguardando_pagamento', 'pendente'].includes(status);
+  if (pendente && intencao !== null) return intencao;
+  if (Number(venda && venda.tem_recebimento_fiscal) === 1) return true;
+  if (Number(venda && venda.tem_recebimento_nao_fiscal) === 1) return false;
+  if (pagamentos.some(ehPagamentoFiscal)) return true;
+  if (pagamentos.some((pagamento) => pagamento && (
+    pagamento.grupo_recebimento === 'B'
+    || ['nao_fiscal', 'não_fiscal', 'b', 'recebimento_b'].includes(
+      String(pagamento.tipo_recebimento || '').trim().toLowerCase()
+    )
+  ))) return false;
+  if (intencao !== null) return intencao;
+  return Number(venda && venda.valor_fiscal) > 0;
+}
+
+function aplicarVisaoFiscalVenda(venda, pagamentos = []) {
+  const fiscal = { ...venda };
+  fiscal.total = Number(venda.valor_fiscal || 0);
+  fiscal.modo_fiscal_ativo = true;
+  if (Number(venda.cancelada) === 1) fiscal.status = 'cancelada';
+  delete fiscal.valor_nao_fiscal;
+  delete fiscal.desconto;
+  delete fiscal.idempotency_response_json;
+  if (Array.isArray(pagamentos)) fiscal.pagamentos = pagamentos.filter(ehPagamentoFiscal);
+  return fiscal;
+}
+
+function aplicarVisaoFiscalItem(item) {
+  if (Number(item.quantidade_fiscal || 0) <= 0) return null;
+  const fiscal = { ...item };
+  fiscal.quantidade = Number(item.quantidade_fiscal || 0);
+  fiscal.subtotal = Number(item.valor_fiscal || 0);
+  delete fiscal.quantidade_nao_fiscal;
+  delete fiscal.valor_nao_fiscal;
+  return fiscal;
+}
+
 function anexarClassificacaoFiscalNfce(rows, done) {
   const lista = rows || [];
   if (!lista.length) return done(null, lista);
@@ -116,7 +201,15 @@ const {
 } = require('../services/fiscal/nfeDevolucaoVenda');
 
 // Listar vendas com busca
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
+  let modoFiscalAtivo;
+  try {
+    modoFiscalAtivo = await obterModoFiscalGlobal();
+  } catch (error) {
+    console.error('Erro ao confirmar o F12 global na listagem de vendas:', error);
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
+
   const busca = String(req.query.busca || '').trim();
   const todas = req.query.todas === '1';
   const somenteFiscal = String(req.query.modo || '').toLowerCase() === 'fiscal';
@@ -166,7 +259,9 @@ router.get('/', (req, res) => {
       v.forma_pagamento,
       v.tef_transacao_id,
       v.status,
+      v.cancelada,
       v.pedido_id,
+      v.idempotency_response_json,
       n.id AS nfce_id,
       n.numero AS nfce_numero,
       n.status AS nfce_status,
@@ -182,6 +277,7 @@ router.get('/', (req, res) => {
         SELECT COUNT(*)
         FROM vendas_itens vi
         WHERE vi.venda_id = v.id
+          ${modoFiscalAtivo ? 'AND COALESCE(vi.quantidade_fiscal, 0) > 0' : ''}
       ) AS total_itens
     FROM vendas v
     LEFT JOIN clientes c ON c.id = v.cliente_id
@@ -219,15 +315,31 @@ router.get('/', (req, res) => {
           console.error('Erro ao anexar pagamentos na listagem de vendas:', pagErr);
           return res.status(500).json({ error: pagErr.message });
         }
-        res.json(comPagamentos);
+        const comModo = (comPagamentos || []).map((venda) => ({
+          ...venda,
+          modo_fiscal_ativo: modoFiscalAtivo
+        }));
+        const resultado = modoFiscalAtivo
+          ? comModo
+            .filter((venda) => resolverVendaFiscal(venda, venda.pagamentos))
+            .map((venda) => aplicarVisaoFiscalVenda(venda, venda.pagamentos))
+          : comModo;
+        res.json(resultado);
       });
     });
   });
 });
 
 // Buscar venda por ID
-router.get('/:id', (req, res) => {
+router.get('/:id', async (req, res) => {
   const { id } = req.params;
+  let modoFiscalAtivo;
+  try {
+    modoFiscalAtivo = await obterModoFiscalGlobal();
+  } catch (error) {
+    console.error('Erro ao confirmar o F12 global nos detalhes da venda:', error);
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
 
   db.get(`
     SELECT
@@ -298,17 +410,49 @@ router.get('/:id', (req, res) => {
           return;
         }
         const concluir = (pagamentos) => {
+          const pagamentosApi = (pagamentos || []).map(mapearPagamentoRespostaApi);
+          if (modoFiscalAtivo && !resolverVendaFiscal(venda, pagamentosApi)) {
+            return res.status(404).json({ error: `Venda #${id} não encontrada.` });
+          }
+          db.all(
+            `SELECT * FROM vendas_devolucoes WHERE venda_id = ? ORDER BY id`,
+            [id],
+            (devErr, devolucoes) => {
+              if (devErr) return res.status(500).json({ error: devErr.message });
           anexarClassificacaoFiscalNfce([venda], (classErr, classificadas) => {
             if (classErr) {
               res.status(500).json({ error: classErr.message });
               return;
             }
+            const vendaResposta = modoFiscalAtivo
+              ? aplicarVisaoFiscalVenda(classificadas[0], pagamentosApi)
+              : { ...classificadas[0], modo_fiscal_ativo: false };
+            const itensResposta = modoFiscalAtivo
+              ? itens.map(aplicarVisaoFiscalItem).filter(Boolean)
+              : itens;
+            const devolucoesResposta = modoFiscalAtivo
+              ? (devolucoes || [])
+                .filter((d) => Number(d.quantidade_fiscal || 0) > 0)
+                .map((d) => ({
+                  id: d.id,
+                  venda_id: d.venda_id,
+                  venda_item_id: d.venda_item_id,
+                  produto_id: d.produto_id,
+                  quantidade: Number(d.quantidade_fiscal || 0),
+                  valor_devolvido: Number(d.valor_unitario || 0) * Number(d.quantidade_fiscal || 0)
+                }))
+              : devolucoes || [];
             res.json({
-              ...classificadas[0],
-              itens,
-              pagamentos: (pagamentos || []).map(mapearPagamentoRespostaApi)
+              ...vendaResposta,
+              itens: itensResposta,
+              pagamentos: modoFiscalAtivo
+                ? pagamentosApi.filter(ehPagamentoFiscal)
+                : pagamentosApi,
+              devolucoes: devolucoesResposta
             });
           });
+            }
+          );
         };
         if (Array.isArray(recebimentos) && recebimentos.length > 0) {
           return concluir(recebimentos);
@@ -335,8 +479,15 @@ router.get('/:id', (req, res) => {
 });
 
 // Buscar detalhes completos da venda para emissão de NFC-e
-router.get('/:id/detalhes', (req, res) => {
+router.get('/:id/detalhes', async (req, res) => {
   const vendaId = req.params.id;
+  let modoFiscalAtivo;
+  try {
+    modoFiscalAtivo = await obterModoFiscalGlobal();
+  } catch (error) {
+    console.error('Erro ao confirmar o F12 global nos detalhes completos:', error);
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
 
   db.get(`
     SELECT v.*, c.nome as cliente_nome
@@ -358,9 +509,21 @@ router.get('/:id/detalhes', (req, res) => {
     `, [vendaId], (errItens, itens) => {
       if (errItens) return res.status(500).json({ error: errItens.message });
 
-      res.json({
-        venda,
-        itens
+      anexarPagamentosNasVendas([venda], (pagErr, rows) => {
+        if (pagErr) return res.status(500).json({ error: pagErr.message });
+        const pagamentos = rows[0].pagamentos || [];
+        if (modoFiscalAtivo && !resolverVendaFiscal(venda, pagamentos)) {
+          return res.status(404).json({ error: 'Venda não encontrada' });
+        }
+
+        res.json({
+          venda: modoFiscalAtivo
+            ? aplicarVisaoFiscalVenda(venda, pagamentos)
+            : { ...venda, modo_fiscal_ativo: false },
+          itens: modoFiscalAtivo
+            ? itens.map(aplicarVisaoFiscalItem).filter(Boolean)
+            : itens
+        });
       });
     });
   });
@@ -403,7 +566,19 @@ router.post('/:id/cancelar-aguardando-tef', validarCaixaSeOrigemPdv, cancelarAgu
 // Libera forma/tentativa TEF sem cancelar a venda (após cancelamento/recusa confirmados).
 router.post('/:id/liberar-forma-tef', validarCaixaSeOrigemPdv, liberarFormaPagamentoTef);
 
-router.get('/:id/pagamento-nao-fiscal', consultarPagamentoNaoFiscal);
+router.get('/:id/pagamento-nao-fiscal', async (req, res) => {
+  let modoFiscalAtivo;
+  try {
+    modoFiscalAtivo = await obterModoFiscalGlobal();
+  } catch (error) {
+    console.error('Erro ao confirmar o F12 no pagamento não fiscal:', error);
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
+  if (modoFiscalAtivo) {
+    return res.status(403).json({ error: 'Pagamentos não fiscais não estão disponíveis no modo fiscal.' });
+  }
+  return consultarPagamentoNaoFiscal(req, res);
+});
 
 router.post('/:id/pagamento-nao-fiscal', validarCaixaAberto, registrarPagamentoNaoFiscal);
 
@@ -417,10 +592,36 @@ router.post('/:id/devolver', validarCaixaAbertoDevolucaoVenda, exigirSenhaAdmin,
 
 router.get('/:id/cancelamento/avaliacao', async (req, res) => {
   try {
+    const modoFiscalAtivo = await obterModoFiscalGlobal();
+    if (modoFiscalAtivo) {
+      const venda = await new Promise((resolve, reject) => {
+        db.get(`
+          SELECT v.*,
+            EXISTS (
+              SELECT 1 FROM venda_recebimentos vr
+              WHERE vr.venda_id = v.id
+                AND LOWER(TRIM(COALESCE(vr.tipo_recebimento, ''))) IN ('fiscal', 'a', 'recebimento_a')
+            ) AS tem_recebimento_fiscal,
+            EXISTS (
+              SELECT 1 FROM venda_recebimentos vr
+              WHERE vr.venda_id = v.id
+                AND LOWER(TRIM(COALESCE(vr.tipo_recebimento, ''))) IN ('nao_fiscal', 'não_fiscal', 'b', 'recebimento_b')
+            ) AS tem_recebimento_nao_fiscal
+          FROM vendas v
+          WHERE v.id = ?
+        `, [Number(req.params.id)], (err, row) => (err ? reject(err) : resolve(row)));
+      });
+      if (!venda || !resolverVendaFiscal(venda)) {
+        return res.status(404).json({ sucesso: false, mensagem: 'Venda não encontrada' });
+      }
+    }
     const { avaliarCancelamentoVenda } = require('../services/vendas/VendaCancelamentoAvaliacaoService');
     res.json(await avaliarCancelamentoVenda(Number(req.params.id)));
   } catch (err) {
-    res.status(err.statusCode || 500).json({ sucesso: false, mensagem: err.message });
+    const status = err.code === 'F12_UNAVAILABLE' ? 503 : (err.statusCode || 500);
+    res.status(status).json({ sucesso: false, mensagem: status === 503
+      ? 'Não foi possível confirmar o estado global do F12.'
+      : err.message });
   }
 });
 
@@ -481,15 +682,21 @@ router.delete('/:id', (req, res) => {
   });
 });
 
-router.get('/relatorio/fechamento-caixa', (req, res) => {
-  const { data_inicio, data_fim, modo_fiscal } = req.query;
+router.get('/relatorio/fechamento-caixa', async (req, res) => {
+  const { data_inicio, data_fim } = req.query;
 
   if (!data_inicio || !data_fim) {
     return res.status(400).json({ error: 'data_inicio e data_fim são obrigatórios' });
   }
 
-  const modoFiscal = modo_fiscal || '0';
+  let modoFiscal;
+  try {
+    modoFiscal = (await obterModoFiscalGlobal()) ? '1' : '0';
+  } catch (error) {
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
   const exprValor = getExprValorVenda(modoFiscal);
+  const exprValorFiscal = getExprValorVendaFiscal();
 
   db.all(`
     SELECT
@@ -499,6 +706,7 @@ router.get('/relatorio/fechamento-caixa', (req, res) => {
     FROM vendas v
     WHERE ${FILTRO_VENDA_VALIDA}
       AND date(v.data_venda) BETWEEN date(?) AND date(?)
+      ${isModoFiscalRelatorio(modoFiscal) ? `AND ${exprValorFiscal} > 0` : ''}
     GROUP BY forma_pagamento
     ORDER BY total DESC
   `, [data_inicio, data_fim], (err, pagamentos) => {
@@ -506,12 +714,16 @@ router.get('/relatorio/fechamento-caixa', (req, res) => {
       return res.status(500).json({ error: err.message });
     }
 
+    const camposResumo = isModoFiscalRelatorio(modoFiscal)
+      ? `COUNT(CASE WHEN ${exprValorFiscal} > 0 THEN 1 END) as quantidade_vendas,
+         SUM(${exprValor}) as total_vendido,
+         AVG(CASE WHEN ${exprValorFiscal} > 0 THEN ${exprValor} END) as ticket_medio`
+      : `COUNT(*) as quantidade_vendas,
+         SUM(${exprValor}) as total_vendido,
+         SUM(desconto) as total_descontos,
+         AVG(${exprValor}) as ticket_medio`;
     db.get(`
-      SELECT
-        COUNT(*) as quantidade_vendas,
-        SUM(${exprValor}) as total_vendido,
-        SUM(desconto) as total_descontos,
-        AVG(${exprValor}) as ticket_medio
+      SELECT ${camposResumo}
       FROM vendas v
       WHERE ${FILTRO_VENDA_VALIDA}
         AND date(v.data_venda) BETWEEN date(?) AND date(?)
@@ -534,14 +746,19 @@ router.get('/relatorio/fechamento-caixa', (req, res) => {
   });
 });
 
-router.get('/relatorio/produtos-mais-vendidos', (req, res) => {
-  const { data_inicio, data_fim, modo_fiscal, limite } = req.query;
+router.get('/relatorio/produtos-mais-vendidos', async (req, res) => {
+  const { data_inicio, data_fim, limite } = req.query;
 
   if (!data_inicio || !data_fim) {
     return res.status(400).json({ error: 'data_inicio e data_fim são obrigatórios' });
   }
 
-  const modoFiscal = modo_fiscal || '0';
+  let modoFiscal;
+  try {
+    modoFiscal = (await obterModoFiscalGlobal()) ? '1' : '0';
+  } catch (error) {
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
   const rawOrdenarPor = String(req.query.ordenar_por || req.query.ordenarPor || 'faturamento').trim().toLowerCase();
   const mapOrdenacao = {
     faturamento: 'total_vendido DESC',
@@ -559,6 +776,13 @@ router.get('/relatorio/produtos-mais-vendidos', (req, res) => {
   const filtroItens = getFiltroItensFiscal(modoFiscal);
   const limit = Math.min(Math.max(parseInt(limite, 10) || 100, 1), 500);
 
+  const camposFiscais = isModoFiscalRelatorio(modoFiscal)
+    ? `SUM(${exprQtdFiscal}) as quantidade_fiscal,
+       SUM(${exprValorFiscal}) as total_vendido_fiscal`
+    : `SUM(${exprQtdFiscal}) as quantidade_fiscal,
+       SUM(${exprQtdNaoFiscal}) as quantidade_nao_fiscal,
+       SUM(${exprValorFiscal}) as total_vendido_fiscal,
+       SUM(${exprValorNaoFiscal}) as total_vendido_nao_fiscal`;
   db.all(`
     SELECT
       p.id,
@@ -566,11 +790,8 @@ router.get('/relatorio/produtos-mais-vendidos', (req, res) => {
       p.nome,
       p.unidade,
       SUM(${exprQtd}) as quantidade_vendida,
-      SUM(${exprQtdFiscal}) as quantidade_fiscal,
-      SUM(${exprQtdNaoFiscal}) as quantidade_nao_fiscal,
+      ${camposFiscais},
       SUM(${exprValor}) as total_vendido,
-      SUM(${exprValorFiscal}) as total_vendido_fiscal,
-      SUM(${exprValorNaoFiscal}) as total_vendido_nao_fiscal,
       CASE
         WHEN SUM(${exprQtd}) > 0 THEN SUM(${exprValor}) / SUM(${exprQtd})
         ELSE AVG(vi.preco_unitario)
@@ -598,21 +819,30 @@ router.get('/relatorio/produtos-mais-vendidos', (req, res) => {
   });
 });
 
-router.get('/relatorio/periodo', (req, res) => {
-  const { data_inicio, data_fim, modo_fiscal } = req.query;
-  const modoFiscal = modo_fiscal || '0';
+router.get('/relatorio/periodo', async (req, res) => {
+  const { data_inicio, data_fim } = req.query;
+  let modoFiscal;
+  try {
+    modoFiscal = (await obterModoFiscalGlobal()) ? '1' : '0';
+  } catch (error) {
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
   const exprValor = getExprValorVenda(modoFiscal);
+  const exprValorFiscal = getExprValorVendaFiscal();
 
   db.all(`
     SELECT
       DATE(v.data_venda) as data,
-      COUNT(*) as total_vendas,
+      ${isModoFiscalRelatorio(modoFiscal)
+        ? `COUNT(CASE WHEN ${exprValorFiscal} > 0 THEN 1 END)`
+        : 'COUNT(*)'} as total_vendas,
       SUM(${exprValor}) as valor_total,
       AVG(${exprValor}) as valor_medio,
       SUM(CASE WHEN v.cliente_id IS NOT NULL THEN 1 ELSE 0 END) as vendas_com_cliente
     FROM vendas v
     WHERE ${FILTRO_VENDA_VALIDA}
       AND date(v.data_venda) BETWEEN date(?) AND date(?)
+      ${isModoFiscalRelatorio(modoFiscal) ? `AND ${exprValorFiscal} > 0` : ''}
     GROUP BY DATE(v.data_venda)
     ORDER BY data DESC
   `, [data_inicio, data_fim], (err, rows) => {
@@ -629,12 +859,14 @@ router.get('/relatorio/periodo', (req, res) => {
 
 router.get('/relatorio/fiscal', async (req, res) => {
   try {
+    const modoFiscalGlobal = await obterModoFiscalGlobal();
     const tipo = req.query.tipo || req.query.relatorio || 'A';
     const dataInicio = req.query.data_inicio || req.query.dataInicio || req.query.inicio;
     const dataFim = req.query.data_fim || req.query.dataFim || req.query.fim;
 
     const resultado = await gerarRelatorioFiscal({
       tipo,
+      modoFiscalGlobal,
       dataInicio,
       dataFim,
       empresa_id: req.query.empresa_id ?? req.query.empresa ?? req.user?.empresa_id ?? null,
@@ -642,8 +874,28 @@ router.get('/relatorio/fiscal', async (req, res) => {
       tenant_id: req.query.tenant_id ?? req.query.tenant ?? null
     });
 
+    if (modoFiscalGlobal) {
+      const vendasFiscais = (resultado.vendas || []).map((venda) => {
+        const fiscal = { ...venda };
+        delete fiscal.valor_nao_fiscal;
+        delete fiscal.total_vendido_nao_fiscal;
+        delete fiscal.quantidade_nao_fiscal;
+        return fiscal;
+      });
+      resultado.tipo = 'A';
+      resultado.vendas = vendasFiscais;
+      if (resultado.resumo && typeof resultado.resumo === 'object') {
+        delete resultado.resumo.valor_nao_fiscal;
+        delete resultado.resumo.total_vendido_nao_fiscal;
+        delete resultado.resumo.quantidade_nao_fiscal;
+        delete resultado.resumo.total_descontos;
+      }
+    }
     res.json(resultado);
   } catch (error) {
+    if (error && error.message && error.message.includes('F12')) {
+      return res.status(503).json({ success: false, error: 'Não foi possível confirmar o estado global do F12.' });
+    }
     res.status(400).json({ success: false, error: error.message || 'Erro ao gerar relatório fiscal' });
   }
 });

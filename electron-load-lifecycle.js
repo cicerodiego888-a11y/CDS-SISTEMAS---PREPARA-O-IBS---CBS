@@ -1,11 +1,12 @@
 'use strict';
 
 const { sanitizeStartupUrl, serializeStartupError } = require('./backend/startupDiagnostics');
+const { STARTUP_READINESS_TIMEOUT_MS } = require('./backend/databaseReadiness');
 
 function aguardarBackendPronto(server, options = {}) {
   const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
     ? options.timeoutMs
-    : 15000;
+    : STARTUP_READINESS_TIMEOUT_MS;
   const log = typeof options.log === 'function' ? options.log : () => {};
 
   return new Promise((resolve, reject) => {

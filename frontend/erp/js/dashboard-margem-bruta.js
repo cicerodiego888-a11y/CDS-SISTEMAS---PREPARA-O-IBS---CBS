@@ -73,12 +73,12 @@
     el.textContent = `Atualizado: há ${segundos}s`;
   }
 
-  async function carregarResumoMargemBruta() {
+  async function carregarResumoMargemBruta(opcoes = {}) {
     if (!document.getElementById('ccMargemBrutaDashboardKpi')) {
       pararPollMargemBruta();
       return null;
     }
-    if (global[INFLIGHT_KEY]) return global[INFLIGHT_KEY];
+    if (global[INFLIGHT_KEY] && !opcoes.force) return global[INFLIGHT_KEY];
 
     const seq = (Number(global[SEQ_KEY] || 0) + 1);
     global[SEQ_KEY] = seq;

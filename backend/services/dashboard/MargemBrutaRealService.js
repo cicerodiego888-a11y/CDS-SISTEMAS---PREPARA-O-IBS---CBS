@@ -4,7 +4,10 @@
  */
 'use strict';
 
-const { FILTRO_VENDA_VALIDA } = require('../reportFiscalHelpers');
+const {
+  FILTRO_VENDA_VALIDA,
+  getExprValorVendaFiscal
+} = require('../reportFiscalHelpers');
 
 function moeda2(valor) {
   return Math.round((Number(valor) || 0) * 100) / 100;
@@ -97,24 +100,32 @@ function sqlFiltroEmpresa(empresaId) {
  * Quantidade líquida da venda (núcleo comercial) menos devoluções.
  * Não usa custo atual do cadastro.
  */
-function sqlAgregacaoMargemBruta() {
+function sqlAgregacaoMargemBruta(modoFiscalAtivo = false) {
+  const quantidadeBase = modoFiscalAtivo
+    ? 'COALESCE(vi.quantidade_fiscal, 0)'
+    : `COALESCE(
+        NULLIF(COALESCE(vi.quantidade_fiscal, 0) + COALESCE(vi.quantidade_nao_fiscal, 0), 0),
+        vi.quantidade
+      )`;
+  const valorUnitario = modoFiscalAtivo
+    ? 'CASE WHEN COALESCE(vi.quantidade_fiscal, 0) > 0 THEN COALESCE(vi.valor_fiscal, 0) / vi.quantidade_fiscal ELSE 0 END'
+    : 'vi.preco_unitario';
+  const filtroFiscal = modoFiscalAtivo
+    ? `AND ${getExprValorVendaFiscal('v')} > 0
+       AND COALESCE(vi.quantidade_fiscal, 0) > 0`
+    : '';
+
   return `
     SELECT
       COALESCE(SUM(liq.quantidade_liquida * liq.preco_unitario), 0) AS faturamento_bruto,
       COALESCE(SUM(liq.quantidade_liquida * liq.custo_historico), 0) AS custo_mercadoria
     FROM (
       SELECT
-        vi.preco_unitario,
+        ${valorUnitario} AS preco_unitario,
         COALESCE(vi.custo_unitario, 0) AS custo_historico,
         MAX(
           0,
-          COALESCE(
-            NULLIF(
-              COALESCE(vi.quantidade_fiscal, 0) + COALESCE(vi.quantidade_nao_fiscal, 0),
-              0
-            ),
-            vi.quantidade
-          ) - COALESCE(dev.quantidade_devolvida, 0)
+          ${quantidadeBase} - COALESCE(dev.quantidade_devolvida, 0)
         ) AS quantidade_liquida
       FROM vendas_itens vi
       INNER JOIN vendas v ON v.id = vi.venda_id
@@ -126,6 +137,7 @@ function sqlAgregacaoMargemBruta() {
       WHERE date(v.data_venda) BETWEEN date(?) AND date(?)
         AND ${FILTRO_VENDA_VALIDA}
         AND COALESCE(v.cancelada, 0) = 0
+        ${filtroFiscal}
         __EMPRESA__
     ) liq
   `;
@@ -134,7 +146,8 @@ function sqlAgregacaoMargemBruta() {
 function calcularResumoMargemBruta(db, opcoes, callback) {
   const periodo = resolverPeriodoOperacional(opcoes || {});
   const empresa = sqlFiltroEmpresa(opcoes && opcoes.empresa_id);
-  const sql = sqlAgregacaoMargemBruta().replace('__EMPRESA__', empresa.sql);
+  const sql = sqlAgregacaoMargemBruta(Boolean(opcoes && opcoes.modoFiscalAtivo))
+    .replace('__EMPRESA__', empresa.sql);
   const params = [periodo.inicio, periodo.fim, ...empresa.params];
 
   db.get(sql, params, (err, row) => {

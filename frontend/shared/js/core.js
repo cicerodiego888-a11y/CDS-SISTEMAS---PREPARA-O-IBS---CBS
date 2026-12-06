@@ -711,6 +711,21 @@ async function carregarModoFiscalInicial() {
         }
     }
 
+    if (moduloAtualEhErp() && typeof F12PolicyResolver !== 'undefined') {
+        const ativo = await F12PolicyResolver.obterEstadoGlobal();
+        if (typeof ativo !== 'boolean') {
+            console.error('[F12] Não foi possível confirmar o estado global inicial.');
+            return;
+        }
+        aplicarModoFiscalLocal(ativo ? '1' : '0', {
+            recarregar: false,
+            origemF12: true,
+            forcar: true
+        });
+        window.__cdsF12EstadoEfetivo = ativo;
+        return;
+    }
+
     // Fallback legado: usado fora do PDV Express (dashboard/ERP).
     // F12 pode desligar na sessão; na próxima abertura volta ao padrão (aberto).
     aplicarModoFiscalLocal(MODO_FISCAL_PADRAO, { recarregar: false, forcar: true });
@@ -775,9 +790,42 @@ async function sincronizarEstadoF12Pdv(opcoes = {}) {
     }
 }
 
+async function sincronizarEstadoF12Global(opcoes = {}) {
+    if (!implantacaoPermiteFiscal() || typeof F12PolicyResolver === 'undefined') {
+        return null;
+    }
+
+    const ativo = await F12PolicyResolver.obterEstadoGlobal();
+    if (typeof ativo !== 'boolean') {
+        return null;
+    }
+
+    const anterior = localStorage.getItem('pdv_modo_fiscal_ativo');
+    const mudou = anterior !== (ativo ? '1' : '0');
+    window.__cdsF12EstadoEfetivo = ativo;
+    aplicarModoFiscalLocal(ativo ? '1' : '0', {
+        recarregar: mudou && opcoes.recarregar !== false,
+        origemF12: true,
+        forcar: mudou
+    });
+
+    if (mudou && opcoes.notificar) {
+        showNotification(
+            ativo
+                ? 'Modo fiscal ativado. Exibindo somente informações fiscais.'
+                : 'Modo completo ativado. Exibindo fiscal, não fiscal e total.',
+            'info'
+        );
+    }
+    return ativo;
+}
+
 async function sincronizarModoFiscalServidor(opcoes = {}) {
     if (typeof pdvUsaF12PolicyComoFonteOficial === 'function' && pdvUsaF12PolicyComoFonteOficial()) {
         return sincronizarEstadoF12Pdv(opcoes);
+    }
+    if (moduloAtualEhErp()) {
+        return sincronizarEstadoF12Global(opcoes);
     }
 
     if (!implantacaoPermiteFiscal() || modoFiscalSalvandoServidor) {
@@ -840,7 +888,40 @@ function iniciarSincronizacaoModoFiscalServidor() {
     }, intervaloMs);
 }
 
-function alternarModoFiscalLegadoSessao() {
+async function alternarModoFiscalLegadoSessao() {
+    if (moduloAtualEhErp() && typeof F12PolicyResolver !== 'undefined') {
+        const atual = await F12PolicyResolver.obterEstadoGlobal();
+        if (typeof atual !== 'boolean') {
+            showNotification('Não foi possível confirmar o estado global do F12.', 'danger');
+            return;
+        }
+
+        const resultado = await F12PolicyResolver.definirEstadoGlobal(!atual);
+        if (!resultado.success) {
+            showNotification(resultado.error || 'Não foi possível alterar o estado global do F12.', 'danger');
+            return;
+        }
+
+        const novoValor = resultado.ativo ? '1' : '0';
+        aplicarModoFiscalLocal(novoValor, {
+            recarregar: false,
+            origemF12: true,
+            forcar: true
+        });
+        window.__cdsF12EstadoEfetivo = resultado.ativo;
+        await salvarModoFiscalServidor(novoValor);
+        if (typeof recarregarModulosModoFiscal === 'function') {
+            recarregarModulosModoFiscal();
+        }
+        showNotification(
+            novoValor === '1'
+                ? 'Modo fiscal ativado. Exibindo somente informações fiscais.'
+                : 'Modo completo ativado. Exibindo fiscal, não fiscal e total.',
+            novoValor === '1' ? 'success' : 'info'
+        );
+        return;
+    }
+
     const novoValor = modoFiscalAtivoSistema() ? '0' : '1';
     window.__cdsModoFiscalEstadoConfirmado = novoValor === '1';
     localStorage.setItem('pdv_modo_fiscal_ativo', novoValor);

@@ -9,6 +9,7 @@ const { validateInsertAlignment, analisarInsertSql, tabelaMonitorada } = require
 const { aplicarCertificacaoSql } = require('./lib/sqlCertification');
 const { normalizarProdutosCategoriaEspecial } = require('./services/categorias/normalizacaoProdutosCategoriaEspecial');
 const {
+  STARTUP_READINESS_TIMEOUT_MS,
   createDatabaseReadiness,
   createStartupTaskTracker,
   completeInitializationWhenIdle,
@@ -55,11 +56,13 @@ let etapaInicializacaoSql = 'database-pragmas';
 const startupTaskTracker = createStartupTaskTracker();
 const readiness = createDatabaseReadiness({
   expectedSteps: 1,
-  timeoutMs: 15000,
+  timeoutMs: STARTUP_READINESS_TIMEOUT_MS,
   onTimeout: (error) => {
     logStartupEvent('DATABASE_ERROR', {
       stage: error.stage,
       databaseDurationMs: Date.now() - databaseStartedAt,
+      initializationStage: etapaInicializacaoSql,
+      pendingSqlOperations: startupTaskTracker.getPendingCount(),
       ...serializeStartupError(error)
     });
   }

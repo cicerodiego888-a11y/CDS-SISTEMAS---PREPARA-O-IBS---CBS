@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../database');
 const { listarHistoricoBackups } = require('../services/backupManual');
 const { verificarPermissaoEspecifica } = require('../middleware/auth');
+const F12PolicyService = require('../services/F12PolicyService');
 const PerformanceMonitor = require('../observabilidade/performance/PerformanceMonitor');
 const {
   FILTRO_VENDA_VALIDA,
@@ -59,6 +60,20 @@ function dbAll(sql, params = []) {
   });
 }
 
+function obterEstadoF12Global() {
+  return new Promise((resolve, reject) => {
+    F12PolicyService.obterEstadoGlobal((err, ativo) => {
+      if (err) {
+        const falha = new Error('Não foi possível confirmar o estado global do F12.');
+        falha.code = 'F12_UNAVAILABLE';
+        falha.cause = err;
+        return reject(falha);
+      }
+      resolve(Boolean(ativo));
+    });
+  });
+}
+
 function exprEstoqueDashboard(modoFiscal) {
   return isModoFiscalRelatorio(modoFiscal)
     ? 'COALESCE(saldo_fiscal, 0)'
@@ -73,26 +88,42 @@ function filtroProdutoFiscalDashboard(modoFiscal) {
 
 router.get('/margem-bruta/resumo', verificarPermissaoEspecifica('relatorios'), async (req, res) => {
   try {
+    const modoFiscalAtivo = await obterEstadoF12Global();
     const periodo = resolverPeriodoOperacional(req.query || {});
     const resumo = await calcularResumoMargemBrutaAsync(db, {
       inicio: periodo.inicio,
       fim: periodo.fim,
+      modoFiscalAtivo,
       empresa_id: req.user && Object.prototype.hasOwnProperty.call(req.user, 'empresa_id')
         ? req.user.empresa_id
         : undefined
     });
+    if (await obterEstadoF12Global() !== modoFiscalAtivo) {
+      return res.status(409).json({ error: 'O estado global do F12 mudou durante a consulta.' });
+    }
     res.json(resumo);
   } catch (err) {
+    if (err.code === 'F12_UNAVAILABLE') {
+      return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+    }
     const semColunaEmpresa = /no such column:\s*v?\.?empresa_id/i.test(String(err.message || ''));
     if (semColunaEmpresa) {
       try {
+        const modoFiscalAtivo = await obterEstadoF12Global();
         const periodo = resolverPeriodoOperacional(req.query || {});
         const resumo = await calcularResumoMargemBrutaAsync(db, {
           inicio: periodo.inicio,
-          fim: periodo.fim
+          fim: periodo.fim,
+          modoFiscalAtivo
         });
+        if (await obterEstadoF12Global() !== modoFiscalAtivo) {
+          return res.status(409).json({ error: 'O estado global do F12 mudou durante a consulta.' });
+        }
         return res.json(resumo);
       } catch (retryErr) {
+        if (retryErr.code === 'F12_UNAVAILABLE') {
+          return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+        }
         return res.status(500).json({ error: retryErr.message });
       }
     }
@@ -109,12 +140,23 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
     const dataInicio = req.query.inicio || seteDiasAtras.toISOString().slice(0, 10);
     const dataFim = req.query.fim || hoje.toISOString().slice(0, 10);
     const dataHoje = dataHojeBrasil();
-    const modoFiscal = req.query.modo_fiscal || '0';
-    const modoFiscalAtivo = isModoFiscalRelatorio(modoFiscal);
+    let modoFiscalAtivo;
+    try {
+      modoFiscalAtivo = await obterEstadoF12Global();
+    } catch (err) {
+      return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+    }
+    const modoFiscal = modoFiscalAtivo ? '1' : '0';
 
     const exprValor = getExprValorVenda(modoFiscal);
     const exprValorFiscal = getExprValorVendaFiscal();
     const exprValorNaoFiscal = getExprValorVendaNaoFiscal();
+    const exprContagemVenda = modoFiscalAtivo
+      ? `COUNT(CASE WHEN ${exprValorFiscal} > 0 THEN 1 END)`
+      : 'COUNT(id)';
+    const exprTicketMedio = modoFiscalAtivo
+      ? `AVG(CASE WHEN ${exprValorFiscal} > 0 THEN ${exprValorFiscal} END)`
+      : `AVG(${exprValor})`;
     const exprQuantidade = getExprQuantidadeItem(modoFiscal);
     const filtroItensFiscal = getFiltroItensFiscal(modoFiscal);
     const exprLucro = getExprLucroItem(modoFiscal);
@@ -143,8 +185,8 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
       dbGet(`
         SELECT
           COALESCE(SUM(${exprValor}), 0) AS faturamento,
-          COUNT(id) AS total_vendas,
-          COALESCE(AVG(${exprValor}), 0) AS ticket_medio
+          ${exprContagemVenda} AS total_vendas,
+          COALESCE(${exprTicketMedio}, 0) AS ticket_medio
         FROM vendas v
         WHERE date(v.data_venda) BETWEEN date(?) AND date(?)
           AND ${FILTRO_VENDA_VALIDA}
@@ -162,8 +204,8 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
       dbGet(`
         SELECT
           COALESCE(SUM(${exprValor}), 0) AS faturamento_hoje,
-          COUNT(id) AS vendas_hoje,
-          COALESCE(AVG(${exprValor}), 0) AS ticket_medio_hoje
+          ${exprContagemVenda} AS vendas_hoje,
+          COALESCE(${exprTicketMedio}, 0) AS ticket_medio_hoje
         FROM vendas v
         WHERE date(v.data_venda) = date(?)
           AND ${FILTRO_VENDA_VALIDA}
@@ -267,22 +309,29 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
         FROM vendas v
         WHERE date(v.data_venda) BETWEEN date(?) AND date(?)
           AND ${FILTRO_VENDA_VALIDA}
+          ${modoFiscalAtivo ? `AND ${exprValorFiscal} > 0` : ''}
         GROUP BY COALESCE(NULLIF(TRIM(LOWER(forma_pagamento)), ''), 'nao_informado')
         ORDER BY total DESC
       `, [dataInicio, dataFim]),
 
       dbAll(`
         SELECT
-          vr.tipo_recebimento,
+          CASE
+            WHEN LOWER(TRIM(COALESCE(vr.tipo_recebimento, ''))) IN ('fiscal', 'a', 'recebimento_a') THEN 'fiscal'
+            ELSE 'nao_fiscal'
+          END AS tipo_recebimento,
           COALESCE(SUM(vr.valor), 0) AS total,
           COUNT(*) AS quantidade
         FROM venda_recebimentos vr
         INNER JOIN vendas v ON v.id = vr.venda_id
         WHERE date(v.data_venda) BETWEEN date(?) AND date(?)
           AND ${FILTRO_VENDA_VALIDA}
-          AND COALESCE(vr.status, 'aprovado') != 'cancelado'
-          ${modoFiscalAtivo ? "AND vr.tipo_recebimento = 'fiscal'" : ''}
-        GROUP BY vr.tipo_recebimento
+          AND LOWER(TRIM(COALESCE(vr.status, 'aprovado'))) NOT IN ('cancelado', 'cancelada', 'estornado', 'estornada')
+          ${modoFiscalAtivo ? "AND LOWER(TRIM(COALESCE(vr.tipo_recebimento, ''))) IN ('fiscal', 'a', 'recebimento_a')" : ''}
+        GROUP BY CASE
+          WHEN LOWER(TRIM(COALESCE(vr.tipo_recebimento, ''))) IN ('fiscal', 'a', 'recebimento_a') THEN 'fiscal'
+          ELSE 'nao_fiscal'
+        END
       `, [dataInicio, dataFim]),
 
       dbAll(`
@@ -420,6 +469,16 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
       return acc;
     }, {});
 
+    let estadoF12Final;
+    try {
+      estadoF12Final = await obterEstadoF12Global();
+    } catch (err) {
+      return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+    }
+    if (estadoF12Final !== modoFiscalAtivo) {
+      return res.status(409).json({ error: 'O estado global do F12 mudou durante a consulta.' });
+    }
+
     res.json({
       periodo: {
         inicio: dataInicio,
@@ -429,8 +488,10 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
       modo_fiscal_ativo: modoFiscalAtivo,
 
       faturamento: parseNumber(resumoPeriodo.faturamento),
-      faturamento_fiscal: faturamentoFiscalPeriodo,
-      faturamento_nao_fiscal: faturamentoNaoFiscalPeriodo,
+      ...(!modoFiscalAtivo ? {
+        faturamento_fiscal: faturamentoFiscalPeriodo,
+        faturamento_nao_fiscal: faturamentoNaoFiscalPeriodo
+      } : {}),
       total_vendas: parseNumber(resumoPeriodo.total_vendas),
       ticket_medio: parseNumber(resumoPeriodo.ticket_medio),
       produtos_vendidos: parseNumber(produtosVendidos.produtos_vendidos),
@@ -438,8 +499,10 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
 
       vendas_hoje: parseNumber(resumoHoje.vendas_hoje),
       faturamento_hoje: parseNumber(resumoHoje.faturamento_hoje),
-      faturamento_hoje_fiscal: faturamentoFiscalHoje,
-      faturamento_hoje_nao_fiscal: faturamentoNaoFiscalHoje,
+      ...(!modoFiscalAtivo ? {
+        faturamento_hoje_fiscal: faturamentoFiscalHoje,
+        faturamento_hoje_nao_fiscal: faturamentoNaoFiscalHoje
+      } : {}),
       ticket_medio_hoje: parseNumber(resumoHoje.ticket_medio_hoje),
       lucro_estimado_hoje: parseNumber(lucroHoje.lucro_estimado),
 
@@ -453,12 +516,12 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
         nome: p.nome,
         estoque_atual: parseNumber(p.estoque_atual),
         saldo_fiscal: parseNumber(p.saldo_fiscal),
-        saldo_nao_fiscal: parseNumber(p.saldo_nao_fiscal),
+        ...(!modoFiscalAtivo ? { saldo_nao_fiscal: parseNumber(p.saldo_nao_fiscal) } : {}),
         estoque_minimo: parseNumber(p.estoque_minimo),
         unidade: p.unidade || ''
       })),
 
-      contas_receber: {
+      ...(!modoFiscalAtivo ? { contas_receber: {
         total: totalReceberCr + totalReceberFin,
         quantidade: qtdReceberCr + qtdReceberFin,
         parcelas_clientes: {
@@ -469,16 +532,17 @@ router.get('/resumo', verificarPermissaoEspecifica('relatorios'), async (req, re
           total: totalReceberFin,
           quantidade: qtdReceberFin
         }
-      },
+      } } : {}),
+      ...(!modoFiscalAtivo ? {
       contas_pagar: {
         total: parseNumber(contasPagar.total),
         quantidade: parseNumber(contasPagar.quantidade)
-      },
+      } } : {}),
 
-      recebimentos_venda: {
+      ...(!modoFiscalAtivo ? { recebimentos_venda: {
         fiscal: recebimentosMap.fiscal || { total: 0, quantidade: 0 },
         nao_fiscal: recebimentosMap.nao_fiscal || { total: 0, quantidade: 0 }
-      },
+      } } : {}),
 
       vendas_por_forma_pagamento: vendasPorForma.map((row) => ({
         forma_pagamento: row.forma_pagamento,

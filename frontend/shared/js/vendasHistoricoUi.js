@@ -1,9 +1,5 @@
 /**
- * Histórico de Vendas — visão comercial (Hotfix pós NF-e).
- *
- * Regra: a Venda = operação comercial completa.
- * A NF-e / NFC-e = documentos fiscais vinculados — nunca substituem a Venda.
- * F12 (modo fiscal) NÃO altera itens/totais do histórico.
+ * Histórico de Vendas — mostra o recorte fiscal do fluxo da venda quando F12 está ativo.
  */
 
 function escapeHtmlHistoricoVenda(text) {
@@ -21,22 +17,38 @@ const CDS_TEF65_TEF_ALVO = 18;
 const CDS_TEF65_FRASE_CONFIRMACAO =
     'CONFIRMO RECONCILIACAO TEF65 TEF18 VENDA102 CREDITO';
 
-/** @deprecated Histórico é sempre comercial; mantido para compatibilidade. */
-function historicoVendaModoFiscalAtivo() {
-    return false;
+function historicoVendaModoFiscalAtivo(venda) {
+    if (venda && typeof venda.modo_fiscal_ativo === 'boolean') {
+        return venda.modo_fiscal_ativo;
+    }
+    if (typeof modoFiscalAtivoSistema === 'function') {
+        return modoFiscalAtivoSistema() === true;
+    }
+    return typeof localStorage !== 'undefined'
+        && localStorage.getItem('pdv_modo_fiscal_ativo') === '1';
 }
 
 function itemPossuiParteFiscalHistorico(item) {
     return Number(item?.quantidade_fiscal ?? 0) > 0 || Number(item?.valor_fiscal ?? 0) > 0;
 }
 
-/** Sempre todos os itens comerciais da venda. */
 function filtrarItensHistoricoVenda(venda) {
-    return Array.isArray(venda?.itens) ? venda.itens : [];
+    const itens = Array.isArray(venda?.itens) ? venda.itens : [];
+    if (!historicoVendaModoFiscalAtivo(venda)) return itens;
+    return itens.filter(itemPossuiParteFiscalHistorico).map((item) => {
+        const fiscal = { ...item };
+        if (item.quantidade_fiscal != null) fiscal.quantidade = Number(item.quantidade_fiscal || 0);
+        if (item.valor_fiscal != null) fiscal.subtotal = Number(item.valor_fiscal || 0);
+        delete fiscal.quantidade_nao_fiscal;
+        delete fiscal.valor_nao_fiscal;
+        return fiscal;
+    });
 }
 
-/** Sempre o total comercial da negociação. */
 function obterTotalExibicaoHistoricoVenda(venda) {
+    if (historicoVendaModoFiscalAtivo(venda)) {
+        return Number(venda?.valor_fiscal ?? venda?.total ?? 0);
+    }
     return Number(venda?.total || 0);
 }
 
@@ -80,7 +92,15 @@ function textoLinhaPagamentoHistorico(p, rotuloForma, fmt) {
 }
 
 function montarHtmlPagamentosHistoricoVenda(venda) {
-    const pags = Array.isArray(venda?.pagamentos) ? venda.pagamentos : [];
+    const modoFiscalAtivo = historicoVendaModoFiscalAtivo(venda);
+    const pagamentos = Array.isArray(venda?.pagamentos) ? venda.pagamentos : [];
+    const pags = pagamentos.filter((pagamento) => {
+        const status = String(pagamento.status || 'aprovado').toLowerCase().trim();
+        if (['cancelado', 'cancelada', 'estornado', 'estornada'].includes(status)) return false;
+        if (!modoFiscalAtivo) return true;
+        const grupo = String(pagamento.grupo_recebimento || pagamento.tipo_recebimento || '').toLowerCase().trim();
+        return ['a', 'fiscal', 'recebimento_a'].includes(grupo);
+    });
     const fmt = formatarMoedaPagamentoHistorico;
     const rotuloForma = typeof rotuloFormaPagamento === 'function'
         ? rotuloFormaPagamento
@@ -88,7 +108,7 @@ function montarHtmlPagamentosHistoricoVenda(venda) {
     if (!pags.length) {
         const forma = escapeHtmlHistoricoVenda(rotuloForma(venda && venda.forma_pagamento));
         if (venda && venda.total != null && venda.total !== '') {
-            return `<div class="venda-pagamentos-exibicao">${forma}: ${fmt(venda.total)}</div>`;
+            return `<div class="venda-pagamentos-exibicao">${forma}: ${fmt(obterTotalExibicaoHistoricoVenda(venda))}</div>`;
         }
         return `<div class="venda-pagamentos-exibicao">${forma}</div>`;
     }
@@ -104,7 +124,47 @@ function montarHtmlPagamentosHistoricoVenda(venda) {
     const linhas = ordenados.map((p) => (
         `<div class="venda-pagamento-linha">${textoLinhaPagamentoHistorico(p, rotuloForma, fmt)}</div>`
     )).join('');
-    return `<div class="venda-pagamentos-exibicao" id="${venda && venda.id != null ? `vendaPagamentosExibicao${venda.id}` : ''}">${linhas}</div>`;
+    const total = pags.reduce((soma, pagamento) => soma + Number(pagamento.valor || 0), 0);
+    const avisoCancelada = vendaHistoricoCancelada(venda)
+        ? '<div class="text-warning">venda cancelada</div>'
+        : '';
+    return `<div class="venda-pagamentos-exibicao" id="${venda && venda.id != null ? `vendaPagamentosExibicao${venda.id}` : ''}">${avisoCancelada}${linhas}<div class="small text-muted">Total de recebimentos ativos: ${fmt(total)}</div></div>`;
+}
+
+function vendaHistoricoCancelada(venda) {
+    return String(venda?.status || '').toLowerCase() === 'cancelada'
+        || Number(venda?.cancelada || 0) === 1;
+}
+
+function montarHtmlTotalHistoricoVenda(venda, total = obterTotalExibicaoHistoricoVenda(venda)) {
+    if (vendaHistoricoCancelada(venda)) {
+        return '<span class="text-muted">Cancelada — não realizada</span>';
+    }
+    return formatarMoedaPagamentoHistorico(total);
+}
+
+function montarHtmlDevolucoesHistoricoVenda(venda, itens = []) {
+    const devolucoes = Array.isArray(venda?.devolucoes) ? venda.devolucoes : [];
+    const modoFiscalAtivo = historicoVendaModoFiscalAtivo(venda);
+    const devolucoesExibidas = devolucoes
+        .filter((d) => !modoFiscalAtivo || Number(d.quantidade_fiscal || 0) > 0)
+        .map((d) => {
+            const quantidade = modoFiscalAtivo
+                ? Number(d.quantidade_fiscal || 0)
+                : Number(d.quantidade || 0);
+            const valor = modoFiscalAtivo
+                ? Number(d.valor_devolvido ?? (Number(d.valor_unitario || 0) * quantidade))
+                : Number(d.valor_total ?? d.valor_devolvido ?? 0);
+            return { quantidade, valor };
+        });
+    if (!devolucoesExibidas.length) return '';
+    const linhas = devolucoesExibidas.map(({ quantidade, valor }) => (
+        `<li>${quantidade} item(ns) — ${formatarMoedaPagamentoHistorico(valor)}</li>`
+    ));
+    const totalDevolvido = devolucoesExibidas.reduce((soma, devolucao) => soma + devolucao.valor, 0);
+    const quantidadeOriginal = (itens || []).reduce((soma, item) => soma + Number(item.quantidade || 0), 0);
+    const unidade = (itens || []).find((item) => item.unidade)?.unidade || 'UN';
+    return `<div class="venda-devolucoes-historico"><strong>Devoluções</strong><div>Quantidade original: ${quantidadeOriginal} ${escapeHtmlHistoricoVenda(unidade)}</div><ul>${linhas.join('')}</ul><div class="small text-muted">Total devolvido: ${formatarMoedaPagamentoHistorico(totalDevolvido)}</div></div>`;
 }
 
 function exibirCupomNaoFiscalHistorico(venda) {
@@ -725,6 +785,9 @@ window.montarHtmlAcoesHistoricoVenda = montarHtmlAcoesHistoricoVenda;
 window.historicoVendaModoFiscalAtivo = historicoVendaModoFiscalAtivo;
 window.filtrarItensHistoricoVenda = filtrarItensHistoricoVenda;
 window.obterTotalExibicaoHistoricoVenda = obterTotalExibicaoHistoricoVenda;
+window.vendaHistoricoCancelada = vendaHistoricoCancelada;
+window.montarHtmlTotalHistoricoVenda = montarHtmlTotalHistoricoVenda;
+window.montarHtmlDevolucoesHistoricoVenda = montarHtmlDevolucoesHistoricoVenda;
 window.exibirCupomNaoFiscalHistorico = exibirCupomNaoFiscalHistorico;
 window.moduloFiscalDisponivelHistorico = moduloFiscalDisponivelHistorico;
 window.vendaHistoricoTemNfe = vendaHistoricoTemNfe;

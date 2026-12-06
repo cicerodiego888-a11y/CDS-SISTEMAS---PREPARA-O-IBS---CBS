@@ -218,6 +218,8 @@ async function resolverAlerta(id) {
     }
 }
 
+let dashboardRequestSequence = 0;
+
 function preencherDashboard(data) {
     const periodo = data.periodo || {};
     const modoFiscalAtivo = Boolean(data.modo_fiscal_ativo);
@@ -311,6 +313,20 @@ function preencherDashboard(data) {
 function mostrarErroDashboard(mensagem) {
     const msg = `<div class="text-danger">${escapeHtmlDashboard(mensagem)}</div>`;
     [
+        'dashboardFaturamento',
+        'dashboardFaturamentoHoje',
+        'dashboardVendas',
+        'dashboardVendasHoje',
+        'dashboardTicket',
+        'dashboardTicketHoje',
+        'dashboardProdutos',
+        'dashboardLucro',
+        'dashboardLucroHoje'
+    ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '—';
+    });
+    [
         'dashboardMaisVendidos',
         'dashboardMenosVendidos',
         'dashboardEstoqueBaixo',
@@ -392,46 +408,19 @@ function alternarModoDashboardFiscal() {
     carregarDashboardComFiltro();
 }
 
-async function carregarModoDashboardFiscalPadrao(apiUrl) {
-    if (localStorage.getItem('pdv_modo_fiscal_ativo') !== null) {
-        localStorage.setItem(
-            'modo_dashboard_fiscal',
-            localStorage.getItem('pdv_modo_fiscal_ativo') === '1' ? '1' : '0'
-        );
-        return;
+async function carregarModoDashboardFiscalPadrao() {
+    if (typeof sincronizarEstadoF12Global === 'function') {
+        return sincronizarEstadoF12Global();
     }
-
-    if (localStorage.getItem('modo_dashboard_fiscal') !== null) {
-        localStorage.setItem(
-            'pdv_modo_fiscal_ativo',
-            localStorage.getItem('modo_dashboard_fiscal') === '1' ? '1' : '0'
-        );
-        return;
+    if (window.F12PolicyResolver && typeof window.F12PolicyResolver.obterEstadoGlobal === 'function') {
+        return window.F12PolicyResolver.obterEstadoGlobal();
     }
-
-    try {
-        const response = await fetch(`${apiUrl}/configuracoes/modo_dashboard_fiscal`, {
-            headers: {
-                Authorization: 'Bearer ' + (localStorage.getItem('token') || '')
-            }
-        });
-
-        if (response.ok) {
-            const data = await response.json();
-            const valor = data.valor === '1' ? '1' : '0';
-            localStorage.setItem('modo_dashboard_fiscal', valor);
-            localStorage.setItem('pdv_modo_fiscal_ativo', valor);
-            return;
-        }
-    } catch (error) {
-        console.error('Erro ao carregar modo_dashboard_fiscal:', error);
-    }
-
-    localStorage.setItem('modo_dashboard_fiscal', '1');
-    localStorage.setItem('pdv_modo_fiscal_ativo', '1');
+    console.error('Não foi possível confirmar o estado global do F12.');
+    return null;
 }
 
 async function carregarDashboard(inicio = null, fim = null) {
+    const requestId = ++dashboardRequestSequence;
     const root = document.getElementById('page-content');
     if (root) root.dataset.dashboardLoading = '1';
     const Perf = window.PerformanceMonitor;
@@ -442,15 +431,18 @@ async function carregarDashboard(inicio = null, fim = null) {
             ? API_URL
             : `${window.location.origin}/api`;
 
-        await carregarModoDashboardFiscalPadrao(apiUrl);
+        const estadoF12Confirmado = await carregarModoDashboardFiscalPadrao();
+        if (typeof estadoF12Confirmado !== 'boolean') {
+            throw new Error('Não foi possível confirmar o estado global do F12.');
+        }
 
         const dataInicio = inicio || dataDiasAtrasDashboard(7);
         const dataFim = fim || dataHojeDashboard();
 
-        const modoFiscalAtivo = modoDashboardFiscalAtivo();
+        const modoFiscalAtivo = estadoF12Confirmado;
 
         requestOp = Perf?.start?.('dashboard:resumo-request');
-        const response = await fetch(`${apiUrl}/dashboard/resumo?inicio=${dataInicio}&fim=${dataFim}&modo_fiscal=${modoFiscalAtivo ? '1' : '0'}`, {
+        const response = await fetch(`${apiUrl}/dashboard/resumo?inicio=${dataInicio}&fim=${dataFim}`, {
             headers: {
                 Authorization: 'Bearer ' + (localStorage.getItem('token') || '')
             }
@@ -473,6 +465,7 @@ async function carregarDashboard(inicio = null, fim = null) {
         if (!response.ok) {
             throw new Error(data.error || 'Erro ao carregar dashboard.');
         }
+        if (requestId !== dashboardRequestSequence) return;
 
         const renderOp = Perf?.start?.('dashboard:render');
         preencherDashboard(data);
@@ -483,10 +476,11 @@ async function carregarDashboard(inicio = null, fim = null) {
         console.log('Dashboard carregado.');
     } catch (error) {
         if (requestOp) Perf?.end?.(requestOp, { outcome: 'error' });
+        if (requestId !== dashboardRequestSequence) return;
         console.error('Erro dashboard:', error);
         mostrarErroDashboard(error.message || 'Erro ao carregar dashboard.');
     } finally {
-        if (root) {
+        if (root && requestId === dashboardRequestSequence) {
             root.dataset.dashboardLoading = '0';
             root.classList.remove('is-loading');
         }

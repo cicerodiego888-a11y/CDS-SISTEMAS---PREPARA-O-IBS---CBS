@@ -10,6 +10,7 @@ const {
   aguardarBackendPronto,
   carregarJanelaComDiagnostico
 } = require('./electron-load-lifecycle');
+const { STARTUP_READINESS_TIMEOUT_MS } = require('./backend/databaseReadiness');
 
 const MODULO_ELECTRON = process.env.CDS_APP_MODULO;
 if (!['erp', 'pdv'].includes(MODULO_ELECTRON)) {
@@ -288,7 +289,7 @@ function carregarJanelaComRobustez(window, url, timeout = 20000) {
   });
 }
 
-function aguardarListening(server, timeout = 15000) {
+function aguardarListening(server, timeout = STARTUP_READINESS_TIMEOUT_MS) {
   return aguardarBackendPronto(server, {
     timeoutMs: timeout,
     log: logStartupEvent

@@ -95,6 +95,33 @@ window.F12PolicyResolver = {
     return contexto.ativo === true;
   },
 
+  async obterEstadoGlobal() {
+    try {
+      const response = await fetch(`${API_URL}/f12/estado-global`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
+        }
+      });
+
+      if (!response.ok) {
+        console.error('[F12] Failed to get global estado:', response.status);
+        return null;
+      }
+
+      const data = await response.json();
+      if (typeof data.ativo !== 'boolean') {
+        console.error('[F12] Invalid global estado response.');
+        return null;
+      }
+      this.cache.estadoGlobal = data.ativo;
+      this.cache.ultimaAtualizacao = Date.now();
+      return data.ativo;
+    } catch (error) {
+      console.error('[F12] Error getting global estado:', error);
+      return null;
+    }
+  },
+
   /**
    * Compatibilidade: devolve a política legada derivada do modelo oficial.
    * O frontend novo deve usar obterInfo()/obterContexto().
@@ -185,7 +212,7 @@ window.F12PolicyResolver = {
       this.cache.estadosCaixa[caixaId] = data.ativo;
       this.cache.ultimaAtualizacao = 0; // Invalidate cache
 
-      return { success: true };
+      return { success: true, novoEstado: data.novoEstado };
     } catch (error) {
       console.error('[F12] Error setting estado:', error);
       return { 
@@ -198,7 +225,7 @@ window.F12PolicyResolver = {
   /**
    * Set global F12 state (admin only, when policy = GLOBAL)
    * @param {boolean} ativo
-   * @returns {Promise<{success: boolean}>}
+   * @returns {Promise<{success: boolean, ativo?: boolean, error?: string}>}
    */
   async definirEstadoGlobal(ativo) {
     try {
@@ -224,7 +251,7 @@ window.F12PolicyResolver = {
       this.cache.estadoGlobal = data.ativo;
       this.cache.ultimaAtualizacao = 0; // Invalidate cache
 
-      return { success: true };
+      return { success: true, ativo: data.ativo };
     } catch (error) {
       console.error('[F12] Error setting estado global:', error);
       return { 

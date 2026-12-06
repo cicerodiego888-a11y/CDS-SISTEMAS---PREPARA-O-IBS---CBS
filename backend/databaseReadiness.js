@@ -1,12 +1,14 @@
 'use strict';
 
+const STARTUP_READINESS_TIMEOUT_MS = 60000;
+
 function createDatabaseReadiness(options = {}) {
   const expectedSteps = Number.isInteger(options.expectedSteps) && options.expectedSteps > 0
     ? options.expectedSteps
     : 1;
   const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
     ? options.timeoutMs
-    : 15000;
+    : STARTUP_READINESS_TIMEOUT_MS;
   const onTimeout = typeof options.onTimeout === 'function' ? options.onTimeout : () => {};
   let state = 'opening';
   let error = null;
@@ -211,6 +213,7 @@ async function runOptionalStartupStep(task) {
 }
 
 module.exports = {
+  STARTUP_READINESS_TIMEOUT_MS,
   createDatabaseReadiness,
   createStartupTaskTracker,
   completeInitializationWhenIdle,

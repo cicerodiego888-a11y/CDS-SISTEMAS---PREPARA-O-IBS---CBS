@@ -1,0 +1,832 @@
+{
+  "sprint": "TEF-13",
+  "geradoEm": "2026-12-01T13:50:37.558Z",
+  "janela": "2026-12-01 10:28–10:30 BRT (TEF 12)",
+  "timezone": {
+    "jvmClient": "America/Recife (cmdline -Duser.timezone)",
+    "windowsOs": "America/Sao_Paulo",
+    "agoraRecife": "2026-12-01, 10:50:37",
+    "agoraSaoPaulo": "2026-12-01, 10:50:37",
+    "nota": "Brasil sem horário de verão desde 2019; offsets atuais iguais (UTC-3). Divergência de zona ainda é risco operacional/config Destaxa."
+  },
+  "timeSync": "{\"Type\":\"NTP\",\"NtpServer\":\"time.windows.com,0x9\"}\r\nOcorreu o seguinte erro: O servi�o n�o foi iniciado. (0x80070426)\n2026-12-01T10:50:37.5457870-03:00\r\n",
+  "connectDisconnectPairs": [
+    {
+      "connect": "2026-12-01 10:28:46.517",
+      "disconnect": "2026-12-01 10:28:46.610",
+      "duracaoMs": 93,
+      "disconnectText": "[main] Desconectado do V$PagueServer 2",
+      "connectText": "[main] VBIComm(app-partner.destaxa.cloud:60410(0)<>2/2026-12-01 10:28:46.350/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131726407|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+    },
+    {
+      "connect": "2026-12-01 10:28:46.981",
+      "disconnect": "2026-12-01 10:28:47.439",
+      "duracaoMs": 458,
+      "disconnectText": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Desconectado do V$PagueServer 4",
+      "connectText": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>4/2026-12-01 10:28:46.861/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131726918|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+    },
+    {
+      "connect": "2026-12-01 10:29:49.921",
+      "disconnect": "2026-12-01 10:29:49.992",
+      "duracaoMs": 71,
+      "disconnectText": "[Cart�o Vender-vspg-id-9ef6b013] Desconectado do V$PagueServer 6",
+      "connectText": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>6/2026-12-01 10:29:49.800/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131789855|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+    },
+    {
+      "connect": "2026-12-01 10:29:56.793",
+      "disconnect": "2026-12-01 10:30:11.797",
+      "duracaoMs": 15004,
+      "disconnectText": "[Cart�o Vender-vspg-id-9ef6b013] Desconectado do V$PagueServer 8",
+      "connectText": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>8/2026-12-01 10:29:56.675/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131796732|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+    }
+  ],
+  "tliCountInWindow": 226,
+  "tliSample": [
+    "2026-12-01 10:29:25,322 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'GTS'}",
+    "2026-12-01 10:29:25,412 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'GTS', statusCode='000', isSuccess='true'}",
+    "2026-12-01 10:29:25,426 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLI'}",
+    "2026-12-01 10:29:26,018 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLI', statusCode='020', isSuccess='false', display='TABELA EXPIRADA'}",
+    "2026-12-01 10:29:26,020 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLE'}",
+    "2026-12-01 10:29:26,117 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLE', statusCode='000', isSuccess='true'}",
+    "2026-12-01 10:29:26,119 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLI'}",
+    "2026-12-01 10:29:26,520 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLI', statusCode='020', isSuccess='false', display='TABELA EXPIRADA'}",
+    "2026-12-01 10:29:26,522 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}",
+    "2026-12-01 10:29:26,721 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}",
+    "2026-12-01 10:29:26,723 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}",
+    "2026-12-01 10:29:26,924 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}",
+    "2026-12-01 10:29:26,926 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}",
+    "2026-12-01 10:29:27,124 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}",
+    "2026-12-01 10:29:27,127 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+  ],
+  "events": [
+    {
+      "ts": "2026-12-01 10:28:46.247",
+      "level": "INFO",
+      "logger": "lib.comm.VeSCommSocket",
+      "text": "[main] Trying with certificate not self signed: false"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.517",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[main] VBIComm(app-partner.destaxa.cloud:60410(0)<>2/2026-12-01 10:28:46.350/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131726407|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.518",
+      "level": "INFO",
+      "logger": "lib.comm.VeSCommSocket",
+      "text": "[main] Tryied with certificate not self signed: true"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.519",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[main] VBIComm(app-partner.destaxa.cloud:60410(0)) - Connection procedure started"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.522",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer",
+      "text": "[main] enviando servico [V&SCommService/V&SPagueServer/Identificar]"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.609",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer$1",
+      "text": "[ThreadReceive-vspg-id-9ef6b013] servico recebido [V&SCommService/V&SPagueServer/Identificar]"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.610",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientTransactionManager",
+      "text": "[main] Desconectado do V$PagueServer 2"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.675",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer",
+      "text": "[main] enviando servico [V&SCommService/V&SPagueServer/Ativar]"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.676",
+      "level": "INFO",
+      "logger": "lib.comm.VeSCommSocket$1",
+      "text": "[VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@65f05c2b"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.799",
+      "level": "INFO",
+      "logger": "lib.comm.VeSCommSocket",
+      "text": "[VBICommSocket.Connect] Trying with certificate not self signed: false"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.981",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>4/2026-12-01 10:28:46.861/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131726918|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+    },
+    {
+      "ts": "2026-12-01 10:28:46.982",
+      "level": "INFO",
+      "logger": "lib.comm.VeSCommSocket",
+      "text": "[VBICommSocket.Connect] Tryied with certificate not self signed: true"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.439",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer$1",
+      "text": "[ThreadReceive-vspg-id-9ef6b013] servico recebido [V&SCommService/V&SPagueServer/Ativar]"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.439",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientTransactionManager",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Desconectado do V$PagueServer 4"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.440",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Novo arquivo de configura��o recebido: V$PagueClient_Destaxa_LojaACB_TACB0120.conf"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.448",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.UnmountServiceActivate",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Atualizacao parcial: configuracao carga de tabelas"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.449",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.UnmountServiceActivate",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Atualizacao parcial: novas configuracoes de carga de tabelas 2026-12-01 00:00:00.001"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.475",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Versao do arquivo de configuracao: 20261201084720"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.561",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] VBIComm(>listen<:60906(0)) - Connection procedure started"
+    },
+    {
+      "ts": "2026-12-01 10:28:47.561",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientToServer",
+      "text": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] aplicacao configurada com modo de processamento \"Background\""
+    },
+    {
+      "ts": "2026-12-01 10:29:22.107",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[VBICommSocket.Listen] VBIComm(>listen<:60906(0)<>1/2026-12-01 10:29:22.107/Socket:Socket[addr=/127.0.0.1,port=49825,localport=60906]) - Connected successfull"
+    },
+    {
+      "ts": "2026-12-01 10:29:22.206",
+      "level": "INFO",
+      "logger": "vespague.automation.VeSPagueClientAutomationInteraction",
+      "text": "[VSPagueClientAutomationInteractionBackground.Receive-vspg-id-9ef6b013] <- aplicacao:CDS Sistemas, aplicacaoTela:Destaxa, retorno:1, sequencial:1, servico:iniciar, versao:1.0.3"
+    },
+    {
+      "ts": "2026-12-01 10:29:22.209",
+      "level": "INFO",
+      "logger": "vespague.automation.VeSPagueClientAutomationInteraction",
+      "text": "[VSPagueClientAutomationInteractionBackground.Receive-vspg-id-9ef6b013] -> aplicacao:V$PagueClient, aplicacaoTela:Destaxa, estado:11, retorno:1, sequencial:1, servico:iniciar, versao:5.0.0"
+    },
+    {
+      "ts": "2026-12-01 10:29:22.212",
+      "level": "INFO",
+      "logger": "vespague.automation.VeSPagueClientAutomationInteraction",
+      "text": "[VSPagueClientAutomationInteractionBackground.Receive-vspg-id-9ef6b013] <- retorno:1, sequencial:2, servico:executar, transacao:[Cartao Vender], pagamento:A vista, tipoCartao:Debito, valor:1.00"
+    },
+    {
+      "ts": "2026-12-01 10:29:23.196",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[[PIN_PAD]COM4-vspg-id-9ef6b013] VBIComm(COM4<>1/2026-12-01 10:29:23.195) - Connected successfull"
+    },
+    {
+      "ts": "2026-12-01 10:29:23.196",
+      "level": "INFO",
+      "logger": "lib.comm.VeSComm",
+      "text": "[[PIN_PAD]COM4-vspg-id-9ef6b013] VBIComm(COM4) - Connection procedure started"
+    },
+    {
+      "ts": "2026-12-01 10:29:23.300",
+      "level": "INFO",
+      "logger": "vespague.client.interaction.VeSPagueClientTransactionManager",
+      "text": "[[PIN_PAD]COM4-vspg-id-9ef6b013] Pin-Pad conectado e configurado na porta: COM4[[PIN_PAD]COM4"
+    },
+    {
+      "ts": "2026-12-01 10:29:25.314",
+      "level": "INFO",
+      "logger": "vespague.structure.VeSPagueConfiguracaoClient",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] Userede usando a posi��o EMV 2"
+    },
+    {
+      "ts": "2026-12-01 10:29:25.322",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'GTS'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:25.412",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'GTS', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:25.426",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLI'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.018",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLI', statusCode='020', isSuccess='false', display='TABELA EXPIRADA'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.020",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLE'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.117",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLE', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.119",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLI'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.520",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLI', statusCode='020', isSuccess='false', display='TABELA EXPIRADA'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.522",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.721",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.723",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.924",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:26.926",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.124",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.127",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.325",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.328",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.527",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.530",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.728",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.731",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.929",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:27.930",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.131",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.133",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.281",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.284",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.482",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.484",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.684",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.686",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.886",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:28.889",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.091",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.093",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.292",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.295",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.495",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.497",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.695",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.697",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.896",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:29.898",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.097",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.097",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.299",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.301",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.499",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.501",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.699",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.701",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.899",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:30.901",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:31.101",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:31.103",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:31.604",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:31.607",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:31.806",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:31.809",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.007",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.010",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.208",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.211",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.411",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.413",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.611",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.613",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.814",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:32.816",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.014",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.016",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.215",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.216",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.415",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.417",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.618",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.620",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.820",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:33.822",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.020",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.022",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.222",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.224",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.425",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.427",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.627",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.629",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.828",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:34.830",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:35.029",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:35.030",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] -> {commandId:'TLR'}"
+    },
+    {
+      "ts": "2026-12-01 10:29:35.231",
+      "level": "INFO",
+      "logger": "lib.device.pinpad.VeSPinpadCompartilhado",
+      "text": "[Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLR', statusCode='000', isSuccess='true'}"
+    }
+  ],
+  "statusFiles": [],
+  "configFiles": [
+    {
+      "name": "Destaxa_LojaACB_TACB0120_BAIXA_TECNICA.dat",
+      "size": 201,
+      "mtime": "2026-11-10T20:26:21.639Z"
+    }
+  ],
+  "classificacaoTimeout": {
+    "hipotese": "C",
+    "descricao": "TLS conecta; serviço Configura Transacao enviado; sem servico recebido; Desconectado ~15s depois",
+    "evidencias": [
+      {
+        "connect": "2026-12-01 10:28:46.517",
+        "disconnect": "2026-12-01 10:28:46.610",
+        "duracaoMs": 93,
+        "disconnectText": "[main] Desconectado do V$PagueServer 2",
+        "connectText": "[main] VBIComm(app-partner.destaxa.cloud:60410(0)<>2/2026-12-01 10:28:46.350/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131726407|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+      },
+      {
+        "connect": "2026-12-01 10:28:46.981",
+        "disconnect": "2026-12-01 10:28:47.439",
+        "duracaoMs": 458,
+        "disconnectText": "[ThreadParametrosAtualizar-vspg-id-9ef6b013] Desconectado do V$PagueServer 4",
+        "connectText": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>4/2026-12-01 10:28:46.861/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131726918|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+      },
+      {
+        "connect": "2026-12-01 10:29:49.921",
+        "disconnect": "2026-12-01 10:29:49.992",
+        "duracaoMs": 71,
+        "disconnectText": "[Cart�o Vender-vspg-id-9ef6b013] Desconectado do V$PagueServer 6",
+        "connectText": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>6/2026-12-01 10:29:49.800/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131789855|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+      },
+      {
+        "connect": "2026-12-01 10:29:56.793",
+        "disconnect": "2026-12-01 10:30:11.797",
+        "duracaoMs": 15004,
+        "disconnectText": "[Cart�o Vender-vspg-id-9ef6b013] Desconectado do V$PagueServer 8",
+        "connectText": "[VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>8/2026-12-01 10:29:56.675/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1796131796732|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull"
+      }
+    ]
+  },
+  "tabelaExpirada": {
+    "origem": "PinPad → resposta comando TLI statusCode=020 display=TABELA EXPIRADA (via V$PagueClient)",
+    "contexto": "Carga/consulta de tabelas EMV no PinPad (GTS/TLI/TLE/TLR)",
+    "naoE": "Não é código Destaxa DLL 09/78; não é finaliza(9) do CDS",
+    "efeitoObservado": "Atraso antes do primeiro 99; Client tenta reconectar cloud para renovar; não prova sozinho o timeout pós-cartão",
+    "procedimentoOficialLocal": "Documentação CDS/homologação: validar carga de tabelas EMV com Destaxa/ACB antes da CRT. Sem comando inventado de atualização no CDS."
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "geradoEm": "2026-12-02T12:51:12.843Z",
+  "sprint": "TEF-55",
+  "gate": "0",
+  "sessao": {
+    "id": "sessao_aeadb3fe73162ea8c46609dd",
+    "status": "ATIVA",
+    "ativa": true,
+    "ledgerPath": "C:\\Users\\cicer\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json"
+  },
+  "credito": {
+    "slotId": "TEF27-CREDITO",
+    "modalidade": "cartao_credito",
+    "valorCentavos": 100,
+    "produtoReferencia": "lixa d’água nº 120",
+    "estado": "PRONTO_PAGAMENTO",
+    "vendaId": 99,
+    "tefTransacaoId": null,
+    "proibeChamarEstDestaxa": false,
+    "fases": {
+      "PAGAMENTO": {
+        "permitId": "permit_f5bb9a3e8d0f10382968e608",
+        "slotId": "TEF27-CREDITO",
+        "fase": "PAGAMENTO",
+        "modalidade": "cartao_credito",
+        "operacao": "CRT",
+        "valorCentavos": 100,
+        "status": "ISSUED",
+        "emitidoEm": "2026-12-02T12:42:13.401Z",
+        "consumidoEm": null,
+        "resultado": null,
+        "bloqueadoMotivo": null
+      },
+      "EST": {
+        "permitId": "permit_aa7213a8b6f0f27f9b11721e",
+        "slotId": "TEF27-CREDITO",
+        "fase": "EST",
+        "modalidade": "cartao_credito",
+        "operacao": "EST",
+        "valorCentavos": 100,
+        "status": "ISSUED",
+        "emitidoEm": "2026-12-02T12:42:13.401Z",
+        "consumidoEm": null,
+        "resultado": null,
+        "bloqueadoMotivo": null
+      }
+    },
+    "encerramentoAnteriorTef54": {
+      "vendaId": 97,
+      "tefTransacaoId": 17,
+      "permitConsumido": "permit_da0a25d269db72351e9b8f98",
+      "resultado": "NAO_REALIZADA",
+      "encerradoEm": "2026-12-02T12:42:13.396Z"
+    }
+  },
+  "permitAlvo": {
+    "esperado": "permit_f5bb9a3e8d0f10382968e608",
+    "atual": "permit_f5bb9a3e8d0f10382968e608",
+    "status": "ISSUED",
+    "mesmoPermit": true
+  },
+  "venda99": {
+    "id": 99,
+    "codigo": "VND-AGT-20261202094721-355",
+    "status": "aguardando_pagamento",
+    "status_pagamento": "aguardando_pagamento",
+    "status_venda": "ABERTA",
+    "total": 1,
+    "forma_pagamento": "cartao_credito",
+    "tef_transacao_id": null,
+    "cancelada": 0,
+    "created_at": "2026-12-02 09:47:21",
+    "idempotency_key": "pdv-venda-d17afda6-3b8b-49c7-8b56-b50703ddb4b9"
+  },
+  "pagamentos99": [],
+  "tefsVenda99": [],
+  "tefsCreditoPendentes": [],
+  "logsPorTef": {},
+  "logsRelacionados": [
+    {
+      "id": 264,
+      "transacao_id": 17,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_TEF54_INEXISTENTE",
+      "mensagem": "TEF-54: encerramento administrativo INEXISTENT (crédito sem autorização financeira)",
+      "criado_em": "2026-12-02 12:42:13",
+      "payload_head": "{\"sprint\":\"TEF-54\",\"cenario\":\"INEXISTENT\",\"financialState\":\"INEXISTENT\",\"statusAnterior\":\"pendente\",\"statusPosterior\":\"nao_realizada\",\"motivoAdministrativo\":\"Encerramento administrativo TEF-54: Destaxa V$PagueClient respondeu 78 (timeout aguardando aplicação comercial / cancelada pela Aplicação Comercial); sem senha, NSU ou autorização. Classificada como nao_realizada/INEXISTENT.\",\"operador\":\"Operador Homologação CDS — autorização explícita TEF-54\",\"observacao\":\"TEF-54: encerrar tentativa crédit"
+    },
+    {
+      "id": 256,
+      "transacao_id": 17,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "2026-12-02 11:57:24",
+      "payload_head": "{\"venda_id\":97,\"tipo\":\"cartao_credito\",\"valor\":1,\"parcelas\":1,\"idempotency_key\":\"pdv-op-ceb63428-32ef-425f-be89-4edd1210365c\",\"contextoFiscal\":{\"valorCentavos\":100,\"tipo\":\"cartao_credito\"},\"pdv_id\":null,\"empresa_id\":null,\"loja_id\":null,\"confirmacao_manual_operador\":true,\"slot_id\":\"TEF27-CREDITO\",\"tef28_slot_id\":\"TEF27-CREDITO\",\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton (pdvId omitido) — fluxo TEF atual preservado — lease lease_ca30b"
+    }
+  ],
+  "eventosLedgerFiltrados": [
+    {
+      "em": "2026-12-01T20:13:36.566Z",
+      "tipo": "sessao.ativada",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_58b4aeb8b1c2299a22470891",
+      "operador": {
+        "usuarioId": 1,
+        "usuarioNome": "tef33-homologacao"
+      },
+      "slots": [
+        "TEF27-DEBITO",
+        "TEF27-CREDITO",
+        "TEF27-PIX"
+      ]
+    },
+    {
+      "em": "2026-12-02T11:48:48.286Z",
+      "tipo": "sessao.ativada",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_aeadb3fe73162ea8c46609dd",
+      "operador": {
+        "usuarioId": null,
+        "usuarioNome": "homologacao-tef28-oficial"
+      },
+      "slots": [
+        "TEF27-DEBITO",
+        "TEF27-CREDITO",
+        "TEF27-PIX"
+      ]
+    },
+    {
+      "em": "2026-12-02T11:50:27.578Z",
+      "tipo": "slot.venda_vinculada",
+      "sprint": "TEF-28",
+      "slotId": "TEF27-DEBITO",
+      "vendaId": 96
+    },
+    {
+      "em": "2026-12-02T11:57:20.640Z",
+      "tipo": "slot.venda_vinculada",
+      "sprint": "TEF-28",
+      "slotId": "TEF27-CREDITO",
+      "vendaId": 97
+    },
+    {
+      "em": "2026-12-02T11:57:24.392Z",
+      "tipo": "permit.consumido",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_aeadb3fe73162ea8c46609dd",
+      "slotId": "TEF27-CREDITO",
+      "fase": "PAGAMENTO",
+      "permitId": "permit_da0a25d269db72351e9b8f98",
+      "vendaId": 97,
+      "tefTransacaoId": null,
+      "valorCentavos": 100,
+      "modalidade": "cartao_credito"
+    },
+    {
+      "em": "2026-12-02T12:42:13.396Z",
+      "tipo": "tef54.credito_encerrado_admin",
+      "sprint": "TEF-28",
+      "slotId": "TEF27-CREDITO",
+      "vendaId": 97,
+      "tefTransacaoId": 17,
+      "estadoAnterior": "PAGAMENTO_EM_CURSO",
+      "estadoNovo": "RECUSADO",
+      "permitAnterior": {
+        "permitId": "permit_da0a25d269db72351e9b8f98",
+        "status": "CONSUMED",
+        "consumidoEm": "2026-12-02T11:57:24.392Z",
+        "resultado": null,
+        "resultadoMensagem": null
+      },
+      "financialState": "INEXISTENT",
+      "resultadoPermit": "NAO_REALIZADA",
+      "evidenciaDestaxa78": true,
+      "evidenciaSemAutorizacaoFinanceira": true,
+      "referenciaLogDestaxa": "V$PagueClient Destaxa — crédito R$1,00: Timeout aguardando resposta da aplicação comercial; Transação cancelada pela Aplicação Comercial; resposta 78; sem senha/NSU/autorização.",
+      "operador": {
+        "nome": "Operador Homologação CDS — autorização explícita TEF-54"
+      },
+      "dll_chamada_financeira": false,
+      "crt_nova": false,
+      "est_executado": false
+    },
+    {
+      "em": "2026-12-02T12:42:13.401Z",
+      "tipo": "tef54.credito_permit_reemitido",
+      "sprint": "TEF-28",
+      "slotId": "TEF27-CREDITO",
+      "permitAnteriorId": "permit_da0a25d269db72351e9b8f98",
+      "permitNovoId": "permit_f5bb9a3e8d0f10382968e608",
+      "estado": "AGUARDANDO_VINCULO",
+      "reutilizouPermitAntigo": false
+    },
+    {
+      "em": "2026-12-02T12:47:25.319Z",
+      "tipo": "slot.venda_vinculada",
+      "sprint": "TEF-28",
+      "slotId": "TEF27-CREDITO",
+      "vendaId": 99
+    }
+  ],
+  "idsProibidos": {
+    "tefTransacaoIds": [
+      14,
+      15,
+      17
+    ],
+    "vendaIds": [
+      86,
+      87,
+      97
+    ]
+  }
+}

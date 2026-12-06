@@ -1,0 +1,153 @@
+{
+  "geradoEm": "2026-12-02T13:07:17.061Z",
+  "sprint": "TEF-58",
+  "gate": "0",
+  "pre": {
+    "sessaoId": "sessao_aeadb3fe73162ea8c46609dd",
+    "sessaoStatus": "ATIVA",
+    "credito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permit": {
+        "permitId": "permit_f5bb9a3e8d0f10382968e608",
+        "slotId": "TEF27-CREDITO",
+        "fase": "PAGAMENTO",
+        "modalidade": "cartao_credito",
+        "operacao": "CRT",
+        "valorCentavos": 100,
+        "status": "BLOQUEADO",
+        "emitidoEm": "2026-12-02T12:42:13.401Z",
+        "consumidoEm": null,
+        "resultado": "REVOGADO_SEM_TX",
+        "bloqueadoMotivo": "TEF57_VENDA_CANCELADA_SEM_TX",
+        "resultadoEm": "2026-12-02T13:02:15.637Z",
+        "resultadoMensagem": "TEF-57: abandonar venda 99 sem TX; revogar permit ISSUED; liberar slot crédito"
+      }
+    },
+    "venda99": {
+      "id": 99,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1,
+      "tef_transacao_id": null
+    }
+  },
+  "resultado": {
+    "sprint": "TEF-58",
+    "dll_chamada": false,
+    "dll_chamada_financeira": false,
+    "crt_chamada": false,
+    "est_executado": false,
+    "sefaz_acionada": false,
+    "transactionAttempted": false,
+    "vendaCriada": false,
+    "gateGlobalLigado": false,
+    "ok": true,
+    "codigo": null,
+    "mensagem": "TEF-58: sessão TEF-28 reativada; slot crédito livre com permit ISSUED novo. Crie venda NOVA de R$1,00 crédito (≠ 86/87/97/99) e vincule no PDV via TEF-53.",
+    "encerramento": {
+      "ok": true,
+      "sessaoAnteriorId": "sessao_aeadb3fe73162ea8c46609dd",
+      "motivo": "TEF58_REATIVACAO_CREDITO_POS_TEF57"
+    },
+    "sessao": {
+      "id": "sessao_86236a12719949cd68de97b9",
+      "status": "ATIVA",
+      "ativa": true
+    },
+    "creditoAntes": {
+      "slotId": "TEF27-CREDITO",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permitId": "permit_f5bb9a3e8d0f10382968e608",
+      "permitStatus": "BLOQUEADO"
+    },
+    "credito": {
+      "slotId": "TEF27-CREDITO",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permitId": "permit_4f226fd1949479bb4d05c486",
+      "permitStatus": "ISSUED"
+    },
+    "debito": {
+      "slotId": "TEF27-DEBITO",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permitId": "permit_f0a6450a1d225b37c8844b44",
+      "permitStatus": "ISSUED"
+    },
+    "pix": {
+      "slotId": "TEF27-PIX",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permitId": "permit_03a2b39a817b67304e242a9a",
+      "permitStatus": "ISSUED"
+    },
+    "antiReuso": {
+      "vendasProibidas": [
+        86,
+        87,
+        97,
+        99
+      ],
+      "permitRevogadoNaoReutilizado": true,
+      "permitRevogadoAnterior": "permit_f5bb9a3e8d0f10382968e608",
+      "permitNovo": "permit_4f226fd1949479bb4d05c486"
+    },
+    "instrucaoPdv": {
+      "modalidade": "cartao_credito",
+      "valorCentavos": 100,
+      "slotId": "TEF27-CREDITO",
+      "passos": [
+        "Criar venda NOVA no PDV (R$ 1,00, cartão crédito) — não usar 86, 87, 97 ou 99.",
+        "Na cobrança TEF, autorizar TEF-53 (Sim + confirmação).",
+        "O fluxo vinculará automaticamente a venda nova ao slot TEF27-CREDITO (AGUARDANDO_VINCULO → PRONTO_PAGAMENTO).",
+        "Somente então o operador inicia o pagamento no pinpad (fora do escopo TEF-58)."
+      ]
+    },
+    "gates": {
+      "destaxaRealTransactionEnabled": false,
+      "destaxaRealRaw": "0",
+      "estornoComercialHabilitadoNoCds": false,
+      "tef28NaoLigaGateGlobal": true,
+      "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "confirmadoGatesGlobaisOff": true
+    }
+  },
+  "pos": {
+    "sessao": {
+      "id": "sessao_86236a12719949cd68de97b9",
+      "status": "ATIVA"
+    },
+    "credito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permitId": "permit_4f226fd1949479bb4d05c486",
+      "permitStatus": "ISSUED"
+    },
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "permitStatus": "ISSUED"
+    },
+    "pix": {
+      "estado": "AGUARDANDO_VINCULO",
+      "permitStatus": "ISSUED"
+    },
+    "idsProibidos": {
+      "tefTransacaoIds": [
+        14,
+        15,
+        17
+      ],
+      "vendaIds": [
+        86,
+        87,
+        97,
+        99
+      ]
+    }
+  },
+  "transactionAttempted": false,
+  "vendaCriada": false
+}

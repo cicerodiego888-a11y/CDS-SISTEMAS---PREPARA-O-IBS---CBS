@@ -1,0 +1,41 @@
+{
+  "schema": "cds-electron-build-manifest/v1",
+  "versao": "1.0.3",
+  "data": "2026-12-04T11:00:25.248Z",
+  "build": "2026-12-04T10:56:07.035Z",
+  "commit": "desconhecido",
+  "branch": "desconhecida",
+  "modulo": "erp",
+  "hashAppAsar": "5d28090ac38050c962a5da04628b6dfb2947844bf3a515a8e59c36a1aeddabbc",
+  "hashFrontend": "8653f95feef94e9291df80405d211d19d3b2211f6731408a5ca82cb3add46b8a",
+  "hashBackend": "9fcd134e14d1c212802177b42c1bed2f82853aacf8e1fc8c5142f34335e744b6",
+  "hashElectron": "c79a319c014f208e259c882c98ca4a21ec3439aa81769db283d742cb604a816f",
+  "hashGlobal": "7dd522545b836fcf2bc89118843cedd9fa4e86ccdbdaeb700d38abe13fd9d587",
+  "quantidadeArquivosEmpacotados": 2004,
+  "modulosPrincipais": {
+    "frontend": 279,
+    "backend": 1697,
+    "electron": 15,
+    "recursos": 13
+  },
+  "certificacao": {
+    "resultado": "APROVADO",
+    "integridadeAsar": true,
+    "smokeTest": true,
+    "divergencias": 0,
+    "ausentesNoAsar": 0,
+    "modulosSmokeOk": [
+      "erp_core",
+      "database",
+      "sql_cert",
+      "compras",
+      "produtos",
+      "financeiro",
+      "nfce",
+      "nfe",
+      "muc"
+    ],
+    "timestamp": "2026-12-04T11:00:25.248Z"
+  },
+  "asarPath": "dist/erp/win-unpacked/resources/app.asar"
+}

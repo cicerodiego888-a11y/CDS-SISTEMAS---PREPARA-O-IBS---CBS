@@ -1,0 +1,71 @@
+{
+  "sprint": "TEF-35",
+  "registradoEm": "2026-12-01T21:06:00.000Z",
+  "alvo": {
+    "vendaId": 87,
+    "tefTransacaoId": 15,
+    "valorCentavos": 100,
+    "modalidade": "cartao_debito",
+    "nsu": "2906",
+    "autorizacao": "211139"
+  },
+  "restricoes_cumpridas": {
+    "est_real_executado": false,
+    "crt_executado": false,
+    "nfce_alterada": false,
+    "flag_comercial_alterada": false,
+    "tef14_venda86_reabertos": false,
+    "commit": false,
+    "bypass_seguranca": false,
+    "dll_fora_native_host": false
+  },
+  "ledger_oficial": {
+    "slot": "TEF27-DEBITO",
+    "estado": "PRONTO_REVERSAO",
+    "permitEst": {
+      "permitId": "permit_1bd6c4fd950c5be50e3f6bb0",
+      "status": "ISSUED",
+      "consumidoEm": null
+    },
+    "reconciliacaoTef34": "HOST_SECURITY_OPERATION_BLOCKED sem TX_START/DLL — permit reemitido"
+  },
+  "diagnostico_harness_sem_host": {
+    "bridgeConectado": true,
+    "dllLoaded": true,
+    "contratoEstDisponivel": true,
+    "contextoTefManagerRegistrado": true,
+    "intentAutorizado": true,
+    "txStartAutorizado": true,
+    "driverProntoParaEst": true,
+    "dll_chamada_financeira": false,
+    "est_executado": false,
+    "tx_start_enviado": false,
+    "codigo_iniciar_sem_go": "TEF35_TX_START_AUTORIZADO_SEM_EXECUCAO",
+    "permit_consumido_antes_autorizacao": false,
+    "permit_consumido_apos_autorizacao_sem_go": false
+  },
+  "api_oficial": {
+    "intent_purpose": "TEF28_EST",
+    "allowedOperations": ["TX_START", "TX_CONTINUE", "TX_FINALIZE"],
+    "envelope": "TefManager.executarNoEnvelopeEstHomologacaoTef28",
+    "diagnostico": "TefManager.diagnosticarAutorizacaoTxStartEstTef28",
+    "go_financeiro": "permitirExecucaoEstReal === true"
+  },
+  "regressao": {
+    "tef-27": "10 ok",
+    "tef-28": "13 ok",
+    "tef-29": "11 ok",
+    "tef-30": "9 ok",
+    "tef-31": "7 ok",
+    "tef-32": "6 ok",
+    "tef-33": "6 ok",
+    "tef-34": "5 ok",
+    "tef-35": "9 ok"
+  },
+  "runtime_electron": {
+    "status": "PENDENTE_CONFIRMACAO_OPERADOR",
+    "acao": "Reiniciar Electron e chamar GET /api/tef/homologacao-tef28/driver-est/diagnostico?tef_transacao_id=15&sync_security=1",
+    "est_real": "BLOQUEADO até autorização explícita de sprint (permitirExecucaoEstReal)"
+  },
+  "veredito": "TX_START EST autorizável pelo envelope oficial TefManager sem bypass e sem execução financeira. Aguardando GO para EST real."
+}

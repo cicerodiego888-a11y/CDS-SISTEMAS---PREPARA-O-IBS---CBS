@@ -1,0 +1,192 @@
+{
+  "schema": "cds-release-certification/v1",
+  "sprint": "RC4.32.0",
+  "status": "APROVADA",
+  "geradoEm": "2026-12-04T10:56:06.084Z",
+  "ambiente": {
+    "versao": "1.0.3",
+    "commit": "desconhecido",
+    "build": "2026-12-04T05:37:36.353Z",
+    "hashAppAsar": "cd8b9bfedffb8bbc012b40955c55bdd85c28ee90430d3c8959042a35c7a4482c",
+    "origem": "instalador-desatualizado"
+  },
+  "modulos": {
+    "inicializacao": {
+      "ok": true,
+      "titulo": "Inicialização do ERP",
+      "detalhe": "DB ok | pacote: instalador-desatualizado | asar: cd8b9bfedffb…"
+    },
+    "login": {
+      "ok": true,
+      "titulo": "Login",
+      "detalhe": "user=rc4320_1796381764639 perfil=SUPER_ADMIN"
+    },
+    "produtos": {
+      "ok": true,
+      "titulo": "Cadastro de Produtos",
+      "detalhe": "CRUD ok | embalagem CX×12 | codigo=RC4320-1796381761775-P"
+    },
+    "compras": {
+      "ok": true,
+      "titulo": "Compras",
+      "detalhe": "NF-e …00000064 | status=EM_REVISAO"
+    },
+    "miip": {
+      "ok": true,
+      "titulo": "MIIP",
+      "detalhe": "MUC 10×12 → 120 UN (MULTIPLICADOR)"
+    },
+    "central": {
+      "ok": true,
+      "titulo": "Central Inteligente",
+      "detalhe": "documento 000064 processado"
+    },
+    "financeiro": {
+      "ok": true,
+      "titulo": "Financeiro",
+      "detalhe": "parser financeiro OK | parcela R$500 | registros financeiro=0"
+    },
+    "estoque": {
+      "ok": true,
+      "titulo": "Estoque",
+      "detalhe": "fiscal=6+3 | total=15 UN"
+    },
+    "nfce": {
+      "ok": true,
+      "titulo": "NFC-e",
+      "detalhe": "homologação dest.xNome + módulo emissor presente"
+    },
+    "nfe": {
+      "ok": true,
+      "titulo": "NF-e",
+      "detalhe": "autorização cStat=100 | protocolo=123"
+    },
+    "relatorios": {
+      "ok": true,
+      "titulo": "Relatórios",
+      "detalhe": "compras=0 fin=0 prod=0"
+    },
+    "performance": {
+      "ok": true,
+      "titulo": "Performance",
+      "detalhe": "4.3s | mem 28.5MB | sql=16"
+    }
+  },
+  "estatisticas": {
+    "tempoTotalMs": 4311,
+    "tempoTotalSeg": 4.3,
+    "memoriaMaxMb": 28.5,
+    "memoriaAtualMb": 28.7,
+    "cpuUserMs": 2531,
+    "cpuSystemMs": 1031,
+    "quantidadeEtapas": 12,
+    "quantidadeExcecoes": 0,
+    "quantidadeConsultasSql": 16,
+    "plataforma": "win32 10.0.19045",
+    "node": "v26.14.0"
+  },
+  "metricas": {
+    "etapas": [
+      {
+        "nome": "inicializacao",
+        "resultado": "OK",
+        "tempoMs": 2565,
+        "memoriaMb": 14.4,
+        "detalhe": "DB ok | pacote: instalador-desatualizado | asar: cd8b9bfedffb…"
+      },
+      {
+        "nome": "login",
+        "resultado": "OK",
+        "tempoMs": 944,
+        "memoriaMb": 22.7,
+        "detalhe": "user=rc4320_1796381764639 perfil=SUPER_ADMIN"
+      },
+      {
+        "nome": "produtos",
+        "resultado": "OK",
+        "tempoMs": 65,
+        "memoriaMb": 18.6,
+        "detalhe": "CRUD ok | embalagem CX×12 | codigo=RC4320-1796381761775-P"
+      },
+      {
+        "nome": "compras",
+        "resultado": "OK",
+        "tempoMs": 594,
+        "memoriaMb": 26.5,
+        "detalhe": "NF-e …00000064 | status=EM_REVISAO"
+      },
+      {
+        "nome": "miip",
+        "resultado": "OK",
+        "tempoMs": 34,
+        "memoriaMb": 27.4,
+        "detalhe": "MUC 10×12 → 120 UN (MULTIPLICADOR)"
+      },
+      {
+        "nome": "central",
+        "resultado": "OK",
+        "tempoMs": 0,
+        "memoriaMb": 27.5,
+        "detalhe": "documento 000064 processado"
+      },
+      {
+        "nome": "financeiro",
+        "resultado": "OK",
+        "tempoMs": 2,
+        "memoriaMb": 27.5,
+        "detalhe": "parser financeiro OK | parcela R$500 | registros financeiro=0"
+      },
+      {
+        "nome": "estoque",
+        "resultado": "OK",
+        "tempoMs": 8,
+        "memoriaMb": 27.6,
+        "detalhe": "fiscal=6+3 | total=15 UN"
+      },
+      {
+        "nome": "nfce",
+        "resultado": "OK",
+        "tempoMs": 2,
+        "memoriaMb": 27.8,
+        "detalhe": "homologação dest.xNome + módulo emissor presente"
+      },
+      {
+        "nome": "nfe",
+        "resultado": "OK",
+        "tempoMs": 82,
+        "memoriaMb": 27.9,
+        "detalhe": "autorização cStat=100 | protocolo=123"
+      },
+      {
+        "nome": "relatorios",
+        "resultado": "OK",
+        "tempoMs": 3,
+        "memoriaMb": 28.5,
+        "detalhe": "compras=0 fin=0 prod=0"
+      },
+      {
+        "nome": "performance",
+        "resultado": "OK",
+        "tempoMs": 0,
+        "memoriaMb": 28.5,
+        "detalhe": "4.3s | mem 28.5MB | sql=16"
+      }
+    ],
+    "excecoes": [],
+    "resumo": {
+      "tempoTotalMs": 4311,
+      "tempoTotalSeg": 4.3,
+      "memoriaMaxMb": 28.5,
+      "memoriaAtualMb": 28.7,
+      "cpuUserMs": 2531,
+      "cpuSystemMs": 1031,
+      "quantidadeEtapas": 12,
+      "quantidadeExcecoes": 0,
+      "quantidadeConsultasSql": 16,
+      "plataforma": "win32 10.0.19045",
+      "node": "v26.14.0"
+    }
+  },
+  "excecoes": [],
+  "coberturaFuncional": 100
+}

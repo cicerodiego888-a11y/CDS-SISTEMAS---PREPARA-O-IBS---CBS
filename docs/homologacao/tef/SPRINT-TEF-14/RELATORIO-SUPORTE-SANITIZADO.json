@@ -1,0 +1,63 @@
+{
+  "titulo": "CDS — Diagnóstico Destaxa (sanitizado) — TEF-14",
+  "geradoEmUtc": "2026-12-01T13:56:51.670Z",
+  "geradoEmBrt": "01/12/2026, 10:56:51",
+  "versoes": {
+    "vsPagueClient": "5.0.0",
+    "dllDestaxa": "1.83 64-bit"
+  },
+  "endpoint": {
+    "host": "app-partner.destaxa.cloud",
+    "porta": 60410
+  },
+  "codigosObservados": {
+    "dll": "09",
+    "coleta078": "078",
+    "tli": "020"
+  },
+  "duracaoObservadaMs": 15004,
+  "ocorrenciaTli020": {
+    "sim": true,
+    "contagemNaJanela": 10,
+    "ultimoTrecho": "2026-12-01 10:29:49,183 INFO lib.device.pinpad.VeSPinpadCompartilhado [Cart�o Vender-vspg-id-9ef6b013] <- {commandId:'TLI', statusCode='020', isSuccess='false', display='TABELA EXPIRADA'}"
+  },
+  "idsCorrelacao": [
+    "vspg-id-9ef6b013",
+    "TEF-12",
+    "venda-80"
+  ],
+  "probesRede": {
+    "tcp": {
+      "ok": true,
+      "fase": "TCP_CONNECTED",
+      "duracaoMs": 73
+    },
+    "tls": {
+      "ok": true,
+      "fase": "TLS_OK",
+      "protocolo": "TLSv1.2",
+      "authorized": true,
+      "authorizationError": null,
+      "peerCN": "*.destaxa.cloud",
+      "peerIssuer": "GoDaddy TLS Intermediate CA DV - R1v1",
+      "validTo": "May 14 02:35:07 2027 GMT",
+      "duracaoMs": 189
+    },
+    "nota": "TCP/TLS OK não prova disponibilidade do serviço de aplicação Destaxa."
+  },
+  "cds": {
+    "finaliza9Enviado": false,
+    "confirmacaoSemFinalize9": true,
+    "gateFinanceiro": "OFF",
+    "classificacaoTimeout": "TIMEOUT / UNKNOWN (hipótese C — TEF-13)",
+    "cancelamentoAutomaticoActionRequired": false
+  },
+  "preValidacao": {
+    "mecanismoOficialDisponivel": false,
+    "ambienteConfirmadoPronto": false,
+    "status": "BLOQUEADO_TABELA_EMV_EXPIRADA",
+    "codigo": "DESTAXA_AMBIENTE_TABELA_EMV_EXPIRADA",
+    "bloquear": true
+  },
+  "orientacao": "Solicitar à Destaxa/ACB o procedimento oficial de renovação das tabelas EMV e estabilização do serviço cloud antes de retomar CRT de homologação."
+}

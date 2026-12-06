@@ -1,0 +1,1172 @@
+{
+  "geradoEm": "2026-12-01T17:57:18.170Z",
+  "sprint": "TEF-22",
+  "modo": "READ_ONLY",
+  "db": "C:/ProgramData/MercantilFiscal/dados/mercadao.db",
+  "schema": {
+    "vendaColsSample": [
+      "id",
+      "codigo",
+      "data_venda",
+      "cliente_id",
+      "total",
+      "desconto",
+      "forma_pagamento",
+      "status",
+      "valor_recebido",
+      "caixa_id",
+      "cpf_cnpj_nota",
+      "cancelada",
+      "data_cancelamento",
+      "desconto_autorizado_por_id",
+      "desconto_autorizado_por",
+      "desconto_autorizado_em",
+      "created_at",
+      "terminal_id",
+      "operador_id",
+      "caixa_sessao_id",
+      "status_pagamento",
+      "tef_transacao_id",
+      "valor_fiscal",
+      "valor_nao_fiscal",
+      "tipo_venda",
+      "status_entrega",
+      "pagamento_previsto",
+      "entregador",
+      "endereco_entrega",
+      "referencia_entrega",
+      "observacao_entrega",
+      "taxa_entrega",
+      "leva_maquineta",
+      "troco_para",
+      "prestacao_realizada",
+      "prestado_por",
+      "prestado_em",
+      "telefone_entrega",
+      "status_venda",
+      "origem"
+    ],
+    "tefColsSample": [
+      "id",
+      "venda_id",
+      "tipo",
+      "valor",
+      "parcelas",
+      "status",
+      "provedor",
+      "adquirente",
+      "bandeira",
+      "nsu",
+      "autorizacao",
+      "codigo_transacao",
+      "codigo_resposta",
+      "mensagem_resposta",
+      "nfce_numero",
+      "nfce_chave",
+      "idempotency_key",
+      "comprovante_cliente",
+      "comprovante_estabelecimento",
+      "payload_retorno",
+      "data_hora",
+      "criado_em",
+      "atualizado_em",
+      "created_at",
+      "updated_at",
+      "reversao_executada",
+      "reversao_motivo",
+      "reversao_data"
+    ],
+    "logCols": [
+      "id",
+      "transacao_id",
+      "tipo",
+      "mensagem",
+      "payload",
+      "criado_em",
+      "hash_integridade"
+    ]
+  },
+  "snapshots": {
+    "venda86": {
+      "id": 86,
+      "status": "cancelada",
+      "status_pagamento": "quitada",
+      "status_venda": "ABERTA",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "cancelada": 1,
+      "tef_transacao_id": 14,
+      "origem": "PDV",
+      "data_venda": "2026-12-01",
+      "caixa_id": 6,
+      "cliente_id": null,
+      "tipo_venda": "BALCAO",
+      "prestacao_realizada": 0
+    },
+    "tef14": {
+      "id": 14,
+      "venda_id": 86,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "parcelas": 1,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "2904",
+      "autorizacao": "211139",
+      "bandeira": "Visa",
+      "adquirente": "Userede",
+      "codigo_transacao": "14",
+      "idempotency_key": "pdv-op-11a12…",
+      "comprovante_cliente": "7af23ee5bc120ddf3a68644f8884fb66:263acea827d0a371e0804c31074acd590c44783d23b9509265048fa488ba5ded35e9ec7bd4bfb46497d8faeea25cff539b61927284393b85e008f1ee1a4647913c33a87683536729bf628c6d70dfa0552d3732ebb810290c901cf9151c0c2644a5385d76f78a02430624e1b09d139fab65139cbf1331b9adf22411b4549399ec26ea2e0c399fe5dfb4cb2d7b1d366fc92a73832257163b8f21d88a258c92025589aacd239e94d7331fe8d50414d3e1df16224d41f2e9196368927daeadee4641eaf398c1e3c9e66c21b62113ab262ef33a79b88a838cdbae0ca4c19709b087f1ee2f91bb239ce2f2d63f7a8d2deb6dd8800aacdd3023bbde8a6b4e0ea0a8fe8b3bff14185c3cbcb20a841ec3aa10012c3ca3bdc2450fbc7eecbbb764c6608cf193b7a5ffc03211b8e24e2eb648f0f61ea2e27bff2c95c2ee2a70cdfa88557a8afdd5025a148820bb84b9e6f7dfbb38c2dc6edbbd0b682e42048c5994a7c497d1a610a1b5191637128caeed4eaa5fb8c564c09f253ddbed3d5a9f1919c342db161534be5f0460a49fef8e72c31f7567d3b1a645975e89328cf0b0481ef0d63b9605ca29aef0137f2bcf2cbbec84ca673dc35acd7bea7f8c7eaa2e445c0bf12fc0fc414b2fa118a11f4a6d96c8e1316c7a4d47f5cef06a896ef66327b0073f047bbeeb1651c933124dcc76eb5938aeabbe9d182a2bc3242ed74c21329888a317ba",
+      "comprovante_estabelecimento": "32889c727f16bc6450dfa5a6fba399af:fc1cb635c8a314d6e6bb69bae9cc6e89ed8234a668f77f28800cbc9504fced32d2d5d0fc72232cf8262377a49387075db8712aa206e58fac965068e241b8b6c839cf226d1f367f1cc18f195f3e809b5869e9965e702f32d1d40ff6984b7ce25b448f18e464d13a2bee27c56404a14eb86090b2306546d70f884066565a652cd6926252e620d005a8974ff8de7601e0d2a601a9ace4b794966203e093dcc058be25f960e7ffba082aaa7388a9296cbb103f7de16ac41d1adb9f07f606b28ab88ccdb75c41eb7ed5f9c3c72f1fc7a48d6cd482f63c1fa0e617abf4c0eb31c755b52ad1270697aaa7f6b5b7c65c458f00e8ef023e3ca13581781e031db41276f301aa4ff405a03a84817893fa7e0303d99e0c8650323b082ccc04be80380872eafdb2c31340d2c5b8b4ea62fa893d992874f1aeb0b3572d04d855bd1a54be1de55e4de76735a7fb758e021333da259a416d8006e52716a906d8abb2cfe95c4a972a3e4afc958815505c6572ad9796014ea74fdc24d7fc5b70143907df4646f8b04a2e568a1b654cd6f502c77a89e76662d656c4a48fd76c80a1c131599685f0355b3ffd87151db95d273ff08d4b9f3831511a8a0b94a01d67f6f70ff195494390ad8342939b9a05d3faaa974d6920d54e1e2db62af1d5a4ad201672557cf11018cae03580986644f3f79b52370274da2d19cbc71ce926869654f92d16c5e24319c2",
+      "nfce_numero": null,
+      "nfce_chave": null,
+      "criado_em": "2026-12-01 17:12:07",
+      "atualizado_em": "2026-12-01 17:12:32",
+      "payload_len": 16673,
+      "idem_len": 43
+    },
+    "tef13": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "valor": 1,
+      "tipo": "cartao_debito",
+      "provedor": "destaxa"
+    },
+    "tefsDaVenda86": [
+      {
+        "id": 14,
+        "status": "aprovado",
+        "valor": 1,
+        "tipo": "cartao_debito",
+        "nsu": "2904",
+        "autorizacao": "211139",
+        "bandeira": "Visa",
+        "adquirente": "Userede",
+        "criado_em": "2026-12-01 17:12:07"
+      }
+    ],
+    "pendentes": [],
+    "vendaPorTef14": {
+      "id": 86,
+      "status": "cancelada",
+      "status_pagamento": "quitada",
+      "tef_transacao_id": 14,
+      "total": 1,
+      "cancelada": 1
+    },
+    "pagamentos86": {
+      "erro": "no such column: status"
+    },
+    "recebimentos86": [
+      {
+        "id": 83,
+        "venda_id": 86,
+        "forma_pagamento": "cartao_debito",
+        "valor": 1,
+        "status": "cancelado",
+        "nsu": "2904",
+        "autorizacao": "211139",
+        "tef_transacao_id": 14
+      }
+    ],
+    "nfce86": [],
+    "nfe86": [],
+    "itens86": {
+      "erro": "no such column: nome_produto"
+    },
+    "fechamentos86": {
+      "tables": [
+        "caixa_fechamentos",
+        "tef_fechamentos",
+        "fechamentos_fiscais",
+        "fechamentos_fiscais_recebimentos",
+        "fechamentos_fiscais_itens",
+        "fechamentos_fiscais_previa_vendas",
+        "fechamentos_fiscais_previa_itens",
+        "fechamentos_fiscais_documentos",
+        "fechamentos_fiscais_documentos_itens",
+        "fechamentos_fiscais_documentos_pagamentos",
+        "fechamentos_fiscais_transmissoes",
+        "fechamentos_fiscais_complementacao",
+        "fechamentos_fiscais_complementacao_itens",
+        "fechamentos_fiscais_recebimentos_comprovantes",
+        "fechamentos_fiscais_recebimentos_vendas"
+      ]
+    },
+    "logsTef14": [
+      {
+        "id": 203,
+        "tipo": "INICIO",
+        "msg": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+        "criado_em": "2026-12-01 17:12:08"
+      },
+      {
+        "id": 204,
+        "tipo": "MRT39_SOLICITACAO_99",
+        "msg": "Solicitação 99/OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:12"
+      },
+      {
+        "id": 205,
+        "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+        "msg": "Resposta OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:12"
+      },
+      {
+        "id": 206,
+        "tipo": "MRT39_SOLICITACAO_99",
+        "msg": "Solicitação 99/OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:19"
+      },
+      {
+        "id": 207,
+        "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+        "msg": "Resposta OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:19"
+      },
+      {
+        "id": 208,
+        "tipo": "MRT39_SOLICITACAO_99",
+        "msg": "Solicitação 99/OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:25"
+      },
+      {
+        "id": 209,
+        "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+        "msg": "Resposta OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:25"
+      },
+      {
+        "id": 210,
+        "tipo": "MRT39_SOLICITACAO_99",
+        "msg": "Solicitação 99/OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:27"
+      },
+      {
+        "id": 211,
+        "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+        "msg": "Resposta OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:27"
+      },
+      {
+        "id": 212,
+        "tipo": "MRT39_SOLICITACAO_99",
+        "msg": "Solicitação 99/OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:31"
+      },
+      {
+        "id": 213,
+        "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+        "msg": "Resposta OPCAO persistida",
+        "criado_em": "2026-12-01 17:12:31"
+      },
+      {
+        "id": 214,
+        "tipo": "CICLO_CRT",
+        "msg": "Orquestração CRT Destaxa",
+        "criado_em": "2026-12-01 17:12:32"
+      },
+      {
+        "id": 215,
+        "tipo": "RETORNO",
+        "msg": "Transacao aprovada",
+        "criado_em": "2026-12-01 17:12:32"
+      },
+      {
+        "id": 216,
+        "tipo": "DECISAO_RETRY",
+        "msg": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+        "criado_em": "2026-12-01 17:12:32"
+      },
+      {
+        "id": 217,
+        "tipo": "MRT06_LEASE",
+        "msg": "Resultado financeiro confirmado (sucesso)",
+        "criado_em": "2026-12-01 17:12:32"
+      }
+    ],
+    "logsTef13Recentes": [
+      {
+        "id": 199,
+        "tipo": "TEF14_RECONCILIACAO_EXPLICITA",
+        "msg": "Operador confirmou reconciliação como INEXISTENT",
+        "criado_em": "2026-12-01 16:15:34"
+      },
+      {
+        "id": 198,
+        "tipo": "TEF_RECONCILIACAO_COMMIT_CONFIRMADO",
+        "msg": "Evidência assinada de COMMIT confirmado",
+        "criado_em": "2026-12-01 16:15:34"
+      },
+      {
+        "id": 197,
+        "tipo": "TEF_RECONCILIACAO_LIBERADA",
+        "msg": "Evidência assinada de RELEASE persistido; COMMIT pendente",
+        "criado_em": "2026-12-01 16:15:34"
+      },
+      {
+        "id": 196,
+        "tipo": "RECONCILIACAO_RESULTADO_TARDIO",
+        "msg": "Reconciliado como INEXISTENT",
+        "criado_em": "2026-12-01 16:15:34"
+      }
+    ],
+    "auditoria86": [
+      {
+        "id": 2303,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 86,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\"",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 17:19:31"
+      },
+      {
+        "id": 2302,
+        "modulo": "tef",
+        "acao": "iniciar_pagamento",
+        "referencia_tipo": "tef_transacao",
+        "referencia_id": 14,
+        "detalhes": "{\"venda_id\":86,\"estado_vinculo\":\"VENDA_INFORMADA\",\"idempotency_key\":\"pdv-op-11a1222c-845a-4e0d-b709-62a7ce72eaa7\",\"tipo\":\"cartao_debito\",\"valor\":1,\"aprovado\":true,\"ip\":\"::ffff:127.0.0.1\"}",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 17:12:32"
+      },
+      {
+        "id": 2117,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 225,
+        "detalhes": "{\"antes\":{\"id\":225,\"codigo\":\"2094\",\"nome\":\"PARAF ALLEN 8 X 30\",\"categoria_id\":16,\"subcategoria_id\":12,\"unidade\":\"un\",\"preco_compra\":0.4532,\"preco_venda\":1.5,\"lucro_percentual\":230.98,\"estoque_atual\":0,\"estoque_minimo\":0,\"fornecedor\":\"DISTRI",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-08 17:07:37"
+      },
+      {
+        "id": 2096,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2526,
+        "detalhes": "{\"antes\":{\"id\":2526,\"codigo\":\"7891200007899\",\"nome\":\"DUREPOXI 100g - LOCTITE\",\"categoria_id\":17,\"subcategoria_id\":13,\"unidade\":\"un\",\"preco_compra\":7.37,\"preco_venda\":12,\"lucro_percentual\":62.82,\"estoque_atual\":33,\"estoque_minimo\":5,\"fornece",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-07 14:58:55"
+      },
+      {
+        "id": 2089,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 67,
+        "detalhes": "{\"antes\":{\"id\":67,\"codigo\":\"7891466518894\",\"nome\":\"COLA INSTANTÊNEA 100g - KISAFIX\",\"categoria_id\":17,\"subcategoria_id\":77,\"unidade\":\"un\",\"preco_compra\":5.9,\"preco_venda\":16.9,\"lucro_percentual\":186.44,\"estoque_atual\":43,\"estoque_minimo\":5,",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-07 14:50:24"
+      },
+      {
+        "id": 2083,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 67,
+        "detalhes": "{\"antes\":{\"id\":67,\"codigo\":\"7891466518894\",\"nome\":\"COLA INSTANTÊNEA 100g - KISAFIX\",\"categoria_id\":17,\"subcategoria_id\":77,\"unidade\":\"un\",\"preco_compra\":5.9,\"preco_venda\":16.9,\"lucro_percentual\":186.44,\"estoque_atual\":56,\"estoque_minimo\":5,",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-07 14:39:59"
+      },
+      {
+        "id": 2078,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 67,
+        "detalhes": "{\"antes\":{\"id\":67,\"codigo\":\"7891466518894\",\"nome\":\"Cola Instantânea 100g - Kisafix\",\"categoria_id\":17,\"subcategoria_id\":13,\"unidade\":\"un\",\"preco_compra\":5.9,\"preco_venda\":16.9,\"lucro_percentual\":186.44,\"estoque_atual\":43,\"estoque_minimo\":10",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-07 14:30:57"
+      },
+      {
+        "id": 2038,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 434,
+        "detalhes": "{\"antes\":{\"id\":434,\"codigo\":\"123456789\",\"nome\":\"Bucha Plastica C Anel Branca 08\",\"categoria_id\":39,\"subcategoria_id\":90,\"unidade\":\"un\",\"preco_compra\":0.01,\"preco_venda\":0.25,\"lucro_percentual\":2400,\"estoque_atual\":28889,\"estoque_minimo\":2,\"",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-06 16:31:04"
+      },
+      {
+        "id": 2036,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 434,
+        "detalhes": "{\"antes\":{\"id\":434,\"codigo\":\"123456789\",\"nome\":\"Bucha Plastica C Anel Branca 08\",\"categoria_id\":39,\"subcategoria_id\":90,\"unidade\":\"un\",\"preco_compra\":0.01,\"preco_venda\":0.25,\"lucro_percentual\":2400,\"estoque_atual\":100,\"estoque_minimo\":2,\"fo",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-06 16:30:15"
+      },
+      {
+        "id": 2035,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 434,
+        "detalhes": "{\"antes\":{\"id\":434,\"codigo\":\"123456789\",\"nome\":\"Bucha Plastica C Anel Branca 08\",\"categoria_id\":39,\"subcategoria_id\":90,\"unidade\":\"un\",\"preco_compra\":0.01,\"preco_venda\":0.25,\"lucro_percentual\":2400,\"estoque_atual\":28.869,\"estoque_minimo\":2,",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-06 16:29:52"
+      },
+      {
+        "id": 2034,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 434,
+        "detalhes": "{\"antes\":{\"id\":434,\"codigo\":null,\"nome\":\"Bucha Plastica C Anel Branca 08\",\"categoria_id\":39,\"subcategoria_id\":90,\"unidade\":\"un\",\"preco_compra\":0.25,\"preco_venda\":0.5,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"fornecedor\":n",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-06 16:25:51"
+      },
+      {
+        "id": 1997,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 392,
+        "detalhes": "{\"antes\":{\"id\":392,\"codigo\":\"916780\",\"nome\":\"ADESIVO SILIC 50G ACET ATEMP PT TEKBOND\",\"categoria_id\":17,\"subcategoria_id\":13,\"unidade\":\"un\",\"preco_compra\":7.19,\"preco_venda\":16,\"lucro_percentual\":122.53,\"estoque_atual\":17,\"estoque_minimo\":0",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-06 13:25:09"
+      },
+      {
+        "id": 1986,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2448,
+        "detalhes": "{\"antes\":{\"id\":2448,\"codigo\":\"168869\",\"nome\":\"BROCA ACO RAPIDO 5/16\\\" UNIDADE\",\"categoria_id\":29,\"subcategoria_id\":130,\"unidade\":\"UN\",\"preco_compra\":3.57,\"preco_venda\":8,\"lucro_percentual\":124.09,\"estoque_atual\":20,\"estoque_minimo\":0,\"forne",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-06 12:37:51"
+      },
+      {
+        "id": 1972,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 230,
+        "detalhes": "{\"antes\":{\"id\":230,\"codigo\":\"5986218018\",\"nome\":\"DISCO REMOVEDOR NYLON W-MAX 180MM\",\"categoria_id\":29,\"subcategoria_id\":53,\"unidade\":\"un\",\"preco_compra\":24.201,\"preco_venda\":31.46,\"lucro_percentual\":29.99,\"estoque_atual\":6,\"estoque_minimo\":",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-05 18:59:50"
+      },
+      {
+        "id": 1971,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2467,
+        "detalhes": "{\"antes\":{\"id\":2467,\"codigo\":\"958549\",\"nome\":\"DISCO CORTE FINO 4.1/2\\\"X1 22,22MM STARRET\",\"categoria_id\":29,\"subcategoria_id\":53,\"unidade\":\"PEC\",\"preco_compra\":1.88,\"preco_venda\":3.52,\"lucro_percentual\":87,\"estoque_atual\":156,\"estoque_minim",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-05 18:57:14"
+      },
+      {
+        "id": 1932,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 392,
+        "detalhes": "{\"antes\":{\"id\":392,\"codigo\":\"916780\",\"nome\":\"ADESIVO SILIC 50G ACET ATEMP PT TEKBOND\",\"categoria_id\":17,\"subcategoria_id\":13,\"unidade\":\"CT\",\"preco_compra\":7.19,\"preco_venda\":16,\"lucro_percentual\":122.53,\"estoque_atual\":17,\"estoque_minimo\":0",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-05 13:13:31"
+      },
+      {
+        "id": 1924,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 976,
+        "detalhes": "{\"antes\":{\"id\":976,\"codigo\":\"7898911343032\",\"nome\":\"Caixa Dágua - Fortlev 310 L\",\"categoria_id\":null,\"subcategoria_id\":null,\"unidade\":\"un\",\"preco_compra\":289,\"preco_venda\":578,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"for",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-03 19:45:07"
+      },
+      {
+        "id": 1922,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 974,
+        "detalhes": "{\"antes\":{\"id\":974,\"codigo\":\"7898911343049\",\"nome\":\"Caixa Dágua - Fortlev 500 L\",\"categoria_id\":null,\"subcategoria_id\":null,\"unidade\":\"un\",\"preco_compra\":379,\"preco_venda\":758,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"for",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-03 19:41:26"
+      },
+      {
+        "id": 1921,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 1796,
+        "detalhes": "{\"antes\":{\"id\":1796,\"codigo\":null,\"nome\":\"Pegador Magnetico Em Cx /60pcs\",\"categoria_id\":null,\"subcategoria_id\":null,\"unidade\":\"un\",\"preco_compra\":12,\"preco_venda\":24,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"fornecedor\":",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-03 17:14:05"
+      },
+      {
+        "id": 1920,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 1229,
+        "detalhes": "{\"antes\":{\"id\":1229,\"codigo\":null,\"nome\":\"Engraxadeira 250ml Em Cx C/120pcs\",\"categoria_id\":null,\"subcategoria_id\":null,\"unidade\":\"un\",\"preco_compra\":16,\"preco_venda\":32,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"fornecedo",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-03 16:12:04"
+      },
+      {
+        "id": 1883,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 847,
+        "detalhes": "{\"antes\":{\"id\":847,\"codigo\":\"7899447109574\",\"nome\":\"ARRUELA LISA ZINCADA 3/8\",\"categoria_id\":16,\"subcategoria_id\":55,\"unidade\":\"un\",\"preco_compra\":0.19,\"preco_venda\":0.5,\"lucro_percentual\":163.16,\"estoque_atual\":491,\"estoque_minimo\":10,\"for",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:43:36"
+      },
+      {
+        "id": 1882,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2488,
+        "detalhes": "{\"antes\":{\"id\":2488,\"codigo\":\"108385\",\"nome\":\"CAIXA MEDIDOR MONO FIBRA - PLASTIMAX\",\"categoria_id\":41,\"subcategoria_id\":92,\"unidade\":\"un\",\"preco_compra\":31.01,\"preco_venda\":50,\"lucro_percentual\":61.24,\"estoque_atual\":6,\"estoque_minimo\":2,\"f",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:42:54"
+      },
+      {
+        "id": 1880,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2490,
+        "detalhes": "{\"antes\":{\"id\":2490,\"codigo\":\"114324\",\"nome\":\"CABO COAXIAL 59 MALHA 47% 100 MT\",\"categoria_id\":31,\"subcategoria_id\":66,\"unidade\":\"UN\",\"preco_compra\":119.77,\"preco_venda\":220.76,\"lucro_percentual\":84.32,\"estoque_atual\":1,\"estoque_minimo\":0,\"",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:31:04"
+      },
+      {
+        "id": 1879,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2489,
+        "detalhes": "{\"antes\":{\"id\":2489,\"codigo\":\"114325\",\"nome\":\"CABO COAXIAL 59 MALHA 67% 100 MT\",\"categoria_id\":31,\"subcategoria_id\":66,\"unidade\":\"mt\",\"preco_compra\":1.2136,\"preco_venda\":220.96,\"lucro_percentual\":18106.99,\"estoque_atual\":1,\"estoque_minimo\":",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:28:40"
+      },
+      {
+        "id": 1878,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2489,
+        "detalhes": "{\"antes\":{\"id\":2489,\"codigo\":\"114325\",\"nome\":\"CABO COAXIAL 59 MALHA 67% 100 MT\",\"categoria_id\":31,\"subcategoria_id\":66,\"unidade\":\"mt\",\"preco_compra\":1.2136,\"preco_venda\":220.96,\"lucro_percentual\":81.28,\"estoque_atual\":1,\"estoque_minimo\":0,\"",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:27:01"
+      },
+      {
+        "id": 1877,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2489,
+        "detalhes": "{\"antes\":{\"id\":2489,\"codigo\":\"114325\",\"nome\":\"CABO COAXIAL 59 MALHA 67% 100 MT\",\"categoria_id\":31,\"subcategoria_id\":66,\"unidade\":\"UN\",\"preco_compra\":121.89,\"preco_venda\":220.96,\"lucro_percentual\":81.28,\"estoque_atual\":1,\"estoque_minimo\":0,\"",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:25:48"
+      },
+      {
+        "id": 1869,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2488,
+        "detalhes": "{\"antes\":{\"id\":2488,\"codigo\":\"108385\",\"nome\":\"CAIXA MEDIDOR MONO FIBRA - PLASTIMAX\",\"categoria_id\":41,\"subcategoria_id\":92,\"unidade\":\"UN\",\"preco_compra\":31.12,\"preco_venda\":50.06,\"lucro_percentual\":60.86,\"estoque_atual\":6,\"estoque_minimo\":2",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:10:27"
+      },
+      {
+        "id": 1868,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 2488,
+        "detalhes": "{\"antes\":{\"id\":2488,\"codigo\":\"108385\",\"nome\":\"CAIXA MEDIDOR MONO FIBRA - PLASTIMAX\",\"categoria_id\":41,\"subcategoria_id\":92,\"unidade\":\"UN\",\"preco_compra\":31.12,\"preco_venda\":50.07,\"lucro_percentual\":60.89,\"estoque_atual\":6,\"estoque_minimo\":2",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:10:26"
+      },
+      {
+        "id": 1840,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 119,
+        "detalhes": "{\"antes\":{\"id\":119,\"codigo\":\"7898362380280\",\"nome\":\"Massa Plástica 400g - Massafix\",\"categoria_id\":24,\"subcategoria_id\":29,\"unidade\":\"un\",\"preco_compra\":10.5,\"preco_venda\":16,\"lucro_percentual\":52.38,\"estoque_atual\":10,\"estoque_minimo\":2,\"f",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 13:43:52"
+      },
+      {
+        "id": 1838,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 83,
+        "detalhes": "{\"antes\":{\"id\":83,\"codigo\":\"7891799519629\",\"nome\":\"TINTA SPRAY AMARELO - W-MAX\",\"categoria_id\":15,\"subcategoria_id\":11,\"unidade\":\"UN\",\"preco_compra\":13.51,\"preco_venda\":18.24,\"lucro_percentual\":35,\"estoque_atual\":16,\"estoque_minimo\":2,\"forn",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 13:34:28"
+      },
+      {
+        "id": 1798,
+        "modulo": "compras",
+        "acao": "criar_compra",
+        "referencia_tipo": "compra",
+        "referencia_id": 40,
+        "detalhes": "{\"total\":3187.52,\"fornecedor\":\"WURTH DO BRASIL PECAS DE FIXACAO LTDA\",\"tipo_entrada\":\"REVENDA\",\"tipo_entrada_sugerido\":\"BONIFICACAO\",\"tipo_entrada_confianca\":86,\"tipo_entrada_motivo\":\"Classificação pelo histórico do fornecedor (80% das comp",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 23:46:31"
+      },
+      {
+        "id": 1716,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 171,
+        "detalhes": "{\"antes\":{\"id\":171,\"codigo\":\"7891065000141\",\"nome\":\"CADEADO LATÃO LT-20mm - PADO\",\"categoria_id\":16,\"subcategoria_id\":40,\"unidade\":\"UN\",\"preco_compra\":12.49,\"preco_venda\":16.86,\"lucro_percentual\":35,\"estoque_atual\":36,\"estoque_minimo\":2,\"fo",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 18:41:05"
+      },
+      {
+        "id": 1705,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 601,
+        "detalhes": "{\"antes\":{\"id\":601,\"codigo\":null,\"nome\":\"Lixa Disco Thompson (velcro) 5 '' G36\",\"categoria_id\":10,\"subcategoria_id\":93,\"unidade\":\"un\",\"preco_compra\":3,\"preco_venda\":6,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"fornecedor\":",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 17:30:14"
+      },
+      {
+        "id": 1694,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 592,
+        "detalhes": "{\"antes\":{\"id\":592,\"codigo\":\"7899737518499\",\"nome\":\"Lixa D Agua Gr320 225x275\",\"categoria_id\":10,\"subcategoria_id\":93,\"unidade\":\"un\",\"preco_compra\":3.5,\"preco_venda\":7,\"lucro_percentual\":100,\"estoque_atual\":0,\"estoque_minimo\":0,\"fornecedor\"",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:39:56"
+      },
+      {
+        "id": 1686,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 263,
+        "detalhes": "{\"antes\":{\"id\":263,\"codigo\":\"000000000006191527\",\"nome\":\"CIMENTO  POTY CPIII 32 RS 25KG\",\"categoria_id\":25,\"subcategoria_id\":null,\"unidade\":\"kg\",\"preco_compra\":0.956,\"preco_venda\":25,\"lucro_percentual\":2515.06,\"estoque_atual\":250,\"estoque_m",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:08:30"
+      },
+      {
+        "id": 1685,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 263,
+        "detalhes": "{\"antes\":{\"id\":263,\"codigo\":\"000000000006191527\",\"nome\":\"CIMENTO  POTY CPIII 32 RS 25KG\",\"categoria_id\":25,\"subcategoria_id\":null,\"unidade\":\"kg\",\"preco_compra\":0.956,\"preco_venda\":20,\"lucro_percentual\":1992.05,\"estoque_atual\":250,\"estoque_m",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:07:59"
+      },
+      {
+        "id": 1684,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 263,
+        "detalhes": "{\"antes\":{\"id\":263,\"codigo\":\"000000000006191527\",\"nome\":\"CIMENTO  POTY CPIII 32 RS 25KG\",\"categoria_id\":25,\"subcategoria_id\":null,\"unidade\":\"kg\",\"preco_compra\":0.956,\"preco_venda\":2,\"lucro_percentual\":109.21,\"estoque_atual\":250,\"estoque_min",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:07:50"
+      },
+      {
+        "id": 1683,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 263,
+        "detalhes": "{\"antes\":{\"id\":263,\"codigo\":\"000000000006191527\",\"nome\":\"CIMENTO  POTY CPIII 32 RS 25KG\",\"categoria_id\":25,\"subcategoria_id\":null,\"unidade\":\"kg\",\"preco_compra\":0.956,\"preco_venda\":1.99,\"lucro_percentual\":108.16,\"estoque_atual\":250,\"estoque_",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:07:39"
+      },
+      {
+        "id": 1682,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 263,
+        "detalhes": "{\"antes\":{\"id\":263,\"codigo\":\"000000000006191527\",\"nome\":\"CIMENTO  POTY CPIII 32 RS 25KG\",\"categoria_id\":25,\"subcategoria_id\":null,\"unidade\":\"kg\",\"preco_compra\":0.956,\"preco_venda\":2,\"lucro_percentual\":109.21,\"estoque_atual\":250,\"estoque_min",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:07:37"
+      },
+      {
+        "id": 1679,
+        "modulo": "produtos",
+        "acao": "atualizar_produto",
+        "referencia_tipo": "produto",
+        "referencia_id": 244,
+        "detalhes": "{\"antes\":{\"id\":244,\"codigo\":\"6306\",\"nome\":\"FITA VEDA ROSCA 12MM X 05M QUALIFLON\",\"categoria_id\":26,\"subcategoria_id\":48,\"unidade\":\"un\",\"preco_compra\":0.67,\"preco_venda\":2.6,\"lucro_percentual\":288.06,\"estoque_atual\":60,\"estoque_minimo\":10,\"f",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 16:05:17"
+      }
+    ],
+    "auditoriaConclusao": [
+      {
+        "id": 2303,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 86,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 17:19:31"
+      },
+      {
+        "id": 2302,
+        "modulo": "tef",
+        "acao": "iniciar_pagamento",
+        "referencia_tipo": "tef_transacao",
+        "referencia_id": 14,
+        "detalhes": "{\"venda_id\":86,\"estado_vinculo\":\"VENDA_INFORMADA\",\"idempotency_key\":\"pdv-op-11a1222c-845a-4e0d-b709-62a7ce72eaa7\",\"tipo\":\"cartao_debito\",\"valor\":1,\"aprovado\":true,\"ip\":\"::ffff:127.0.0.1\"}",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 17:12:32"
+      },
+      {
+        "id": 2293,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 72,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:42:18"
+      },
+      {
+        "id": 2292,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 73,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:42:12"
+      },
+      {
+        "id": 2291,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 74,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:42:06"
+      },
+      {
+        "id": 2290,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 75,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:42:01"
+      },
+      {
+        "id": 2289,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 71,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:41:55"
+      },
+      {
+        "id": 2288,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 76,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:41:48"
+      },
+      {
+        "id": 2286,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 77,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:46"
+      },
+      {
+        "id": 2285,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 78,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:41"
+      },
+      {
+        "id": 2284,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 79,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:36"
+      },
+      {
+        "id": 2283,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 80,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:30"
+      },
+      {
+        "id": 2282,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 81,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:25"
+      },
+      {
+        "id": 2281,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 82,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:19"
+      },
+      {
+        "id": 2280,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 83,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMargem\":",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 15:27:05"
+      },
+      {
+        "id": 2271,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 70,
+        "detalhes": "{\"motivo\":\"venda teste novo sistema\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":false,\"mpfc_fonte\":\"defaults_v1_legado\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PADRAO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAbaixoDaMarge",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-12-01 01:41:12"
+      },
+      {
+        "id": 2253,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 68,
+        "detalhes": "{\"motivo\":\"apenas um teste de venda real\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nunc",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-11-11 11:37:27"
+      },
+      {
+        "id": 2213,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 64,
+        "detalhes": "{\"motivo\":\"Apenas um teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":6,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVend",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-11-06 18:29:08"
+      },
+      {
+        "id": 1945,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 49,
+        "detalhes": "{\"motivo\":\"teste de venda sefaz\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":5,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAb",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-05 13:28:43"
+      },
+      {
+        "id": 1942,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 48,
+        "detalhes": "{\"motivo\":\"teste de venda novo sistema\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":5,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaV",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-05 13:27:08"
+      },
+      {
+        "id": 1886,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 44,
+        "detalhes": "{\"motivo\":\"erro na venda csosn errado no cad. do produto\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":4,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobre",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 18:22:14"
+      },
+      {
+        "id": 1875,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 34,
+        "detalhes": "{\"motivo\":\"CLIENTE DESISTIU DA COMPRA\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":4,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVe",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-02 16:17:34"
+      },
+      {
+        "id": 1774,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 26,
+        "detalhes": "{\"motivo\":\"TESTE DE VENDA NOVO\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":4,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderAba",
+        "usuario_nome": "Bc store",
+        "criado_em": "2026-10-01 21:05:21"
+      },
+      {
+        "id": 1341,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 6,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":4,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderA",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-09-17 20:30:44"
+      },
+      {
+        "id": 1286,
+        "modulo": "vendas",
+        "acao": "cancelar_venda",
+        "referencia_tipo": "venda",
+        "referencia_id": 3,
+        "detalhes": "{\"motivo\":\"apenas teste de venda\",\"ip\":\"::ffff:127.0.0.1\",\"sessao_id\":4,\"mpfc_snapshot_presente\":true,\"mpfc_fonte\":\"mpfc_politica_snapshot\",\"mpfc_politica\":{\"versao\":\"1.0\",\"codigoPolitica\":\"FIXA_PRESERVAR_DINHEIRO\",\"modo\":\"FIXA\",\"percentualDinheiroFiscal\":0,\"margemMinimaSobreOCusto\":20,\"nuncaVenderA",
+        "usuario_nome": "Diego",
+        "criado_em": "2026-09-17 20:19:11"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "id": "V1_venda_86_existe",
+      "ok": true,
+      "evidencia": {
+        "id": 86,
+        "status": "cancelada",
+        "status_pagamento": "quitada",
+        "total": 1,
+        "forma_pagamento": "cartao_debito",
+        "tef_transacao_id": 14,
+        "cancelada": 1
+      },
+      "nota": null
+    },
+    {
+      "id": "T1_tef_14_existe",
+      "ok": true,
+      "evidencia": {
+        "id": 14,
+        "venda_id": 86,
+        "status": "aprovado",
+        "valor": 1,
+        "tipo": "cartao_debito",
+        "nsu": "2904",
+        "autorizacao": "211139",
+        "bandeira": "Visa",
+        "adquirente": "Userede"
+      },
+      "nota": null
+    },
+    {
+      "id": "T2_tef14_status_aprovado",
+      "ok": true,
+      "evidencia": {
+        "status": "aprovado"
+      },
+      "nota": null
+    },
+    {
+      "id": "V2_vinculo_tef_para_venda",
+      "ok": true,
+      "evidencia": {
+        "tef14_venda_id": 86
+      },
+      "nota": null
+    },
+    {
+      "id": "V3_vinculo_venda_para_tef",
+      "ok": true,
+      "evidencia": {
+        "venda86_tef_transacao_id": 14
+      },
+      "nota": null
+    },
+    {
+      "id": "T3_valor_1",
+      "ok": true,
+      "evidencia": {
+        "tef_valor": 1,
+        "venda_total": 1
+      },
+      "nota": null
+    },
+    {
+      "id": "T4_modalidade_debito",
+      "ok": true,
+      "evidencia": {
+        "tef_tipo": "cartao_debito",
+        "venda_forma": "cartao_debito"
+      },
+      "nota": null
+    },
+    {
+      "id": "T5_nsu_2904",
+      "ok": true,
+      "evidencia": {
+        "nsu": "2904"
+      },
+      "nota": null
+    },
+    {
+      "id": "T6_autorizacao_211139",
+      "ok": true,
+      "evidencia": {
+        "autorizacao": "211139"
+      },
+      "nota": null
+    },
+    {
+      "id": "T7_sem_duplicidade_tef_venda86",
+      "ok": true,
+      "evidencia": {
+        "tefsDaVenda86": [
+          {
+            "id": 14,
+            "status": "aprovado",
+            "valor": 1,
+            "tipo": "cartao_debito",
+            "nsu": "2904",
+            "autorizacao": "211139",
+            "bandeira": "Visa",
+            "adquirente": "Userede",
+            "criado_em": "2026-12-01 17:12:07"
+          }
+        ],
+        "count": 1,
+        "aprovadas": 1
+      },
+      "nota": null
+    },
+    {
+      "id": "T8_tef13_nao_realizada",
+      "ok": true,
+      "evidencia": {
+        "id": 13,
+        "venda_id": 83,
+        "status": "nao_realizada",
+        "nsu": null,
+        "autorizacao": null,
+        "valor": 1,
+        "tipo": "cartao_debito",
+        "provedor": "destaxa"
+      },
+      "nota": null
+    },
+    {
+      "id": "T9_pendencias_zero",
+      "ok": true,
+      "evidencia": {
+        "quantidade": 0,
+        "pendentes": []
+      },
+      "nota": null
+    },
+    {
+      "id": "F1_sem_documento_fiscal_emitido",
+      "ok": true,
+      "evidencia": {
+        "nfce_count": 0,
+        "nfe_count": 0,
+        "venda_fiscal_fields": {}
+      },
+      "nota": null
+    },
+    {
+      "id": "F2_estado_comercial_pos_tef",
+      "ok": false,
+      "evidencia": {
+        "status": "cancelada",
+        "status_pagamento": "quitada",
+        "status_venda": "ABERTA",
+        "cancelada": 1,
+        "hints": [
+          "cancelada",
+          "aberta",
+          "quitada",
+          "",
+          ""
+        ],
+        "pareceAguardandoFiscal": false
+      },
+      "nota": null
+    },
+    {
+      "id": "A1_logs_tef14_presentes",
+      "ok": true,
+      "evidencia": {
+        "qtd": 15,
+        "tipos": [
+          "INICIO",
+          "MRT39_SOLICITACAO_99",
+          "MRT39_RESPOSTA_CONTINUIDADE",
+          "MRT39_SOLICITACAO_99",
+          "MRT39_RESPOSTA_CONTINUIDADE",
+          "MRT39_SOLICITACAO_99",
+          "MRT39_RESPOSTA_CONTINUIDADE",
+          "MRT39_SOLICITACAO_99",
+          "MRT39_RESPOSTA_CONTINUIDADE",
+          "MRT39_SOLICITACAO_99",
+          "MRT39_RESPOSTA_CONTINUIDADE",
+          "CICLO_CRT",
+          "RETORNO",
+          "DECISAO_RETRY",
+          "MRT06_LEASE"
+        ]
+      },
+      "nota": null
+    }
+  ],
+  "conclusao": {
+    "essenciaisFinanceirosOk": true,
+    "essenciaisOk": false,
+    "veredito": "FINANCEIRO TEF OK · COMERCIAL DIVERGENTE (venda não aguarda fiscal) — não declarar homologação completa",
+    "observacoes": [
+      "Venda 86 cancelada em data não lida — não está aguardando documento fiscal",
+      "Auditoria não emite juízo de homologação Destaxa completa; apenas persistência/consistência local pós-CRT"
+    ]
+  }
+}

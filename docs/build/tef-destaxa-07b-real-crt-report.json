@@ -1,0 +1,10 @@
+{
+  "sprint": "TEF-DESTAXA-07B",
+  "modo": "preflight",
+  "timestamp": "2026-10-23T00:26:30.477Z",
+  "erros": [
+    "engine: TEF não configurado"
+  ],
+  "result": "BLOCKED",
+  "gateNoFimDoProcesso": "OFF"
+}

@@ -1,0 +1,109 @@
+{
+  "sprint": "TEF-33",
+  "registradoEm": "2026-12-01T20:13:35.923Z",
+  "est_executado": false,
+  "crt_chamada": false,
+  "dll_chamada": false,
+  "gate": {
+    "user": "0",
+    "process": "0",
+    "bootstrap": {
+      "aplicado": true,
+      "antes": "0",
+      "depois": "0",
+      "fonte": "User"
+    },
+    "transacaoRealHabilitada": false,
+    "estornoComercialHabilitadoNoCds": false
+  },
+  "db": {
+    "tef": {
+      "id": 15,
+      "venda_id": 87,
+      "status": "aprovado",
+      "valor": 1,
+      "tipo": "cartao_debito",
+      "nsu": "2906",
+      "autorizacao": "211139",
+      "bandeira": "Visa",
+      "adquirente": "Userede",
+      "provedor": "destaxa"
+    },
+    "venda": {
+      "id": 87,
+      "tef_transacao_id": 15,
+      "status": "concluida",
+      "total": 1,
+      "status_pagamento": "quitada",
+      "cancelada": 0
+    }
+  },
+  "tefAprovadaParaEst": {
+    "ok": true
+  },
+  "ativacao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Sessão TEF-28 ativada — 3 slots liberados via permits; gates globais OFF.",
+    "sessaoId": "sessao_58b4aeb8b1c2299a22470891",
+    "status": "ATIVA",
+    "expiraEm": "2026-12-02T04:13:36.565Z",
+    "slots": [
+      "TEF27-DEBITO",
+      "TEF27-CREDITO",
+      "TEF27-PIX"
+    ],
+    "gates": {
+      "destaxaRealTransactionEnabled": false,
+      "destaxaRealRaw": "0",
+      "estornoComercialHabilitadoNoCds": false,
+      "tef28NaoLigaGateGlobal": true,
+      "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "confirmadoGatesGlobaisOff": true
+    }
+  },
+  "sync": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "CRT confirmado sincronizado em TEF27-DEBITO (venda 87 / TEF 15). EST permit ISSUED.",
+    "crt_chamada": false,
+    "dll_chamada": false,
+    "est_executado": false,
+    "slotEstado": "PRONTO_REVERSAO",
+    "vendaId": 87,
+    "tefTransacaoId": 15,
+    "estPermit": "ISSUED"
+  },
+  "status": {
+    "rotulo_menu": "Estorno TEF (EST — homologação TEF-28)",
+    "modo_permitido": "tef28_homologacao",
+    "motivo_bloqueio": null,
+    "mensagem": "Caminho EST TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+    "autorizadoTef28": true,
+    "passos_pendentes": [],
+    "slot_tef27_debito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 87,
+      "tefTransacaoId": 15,
+      "estPermit": "ISSUED",
+      "pagamentoPermit": "CONSUMED"
+    },
+    "estornoComercialHabilitadoNoCds": false
+  },
+  "driver": {
+    "ok": false,
+    "codigo": "TEF28_EST_AMBIENTE_SEM_DRIVER",
+    "fonte": null,
+    "dll_nativa": false,
+    "mensagem": "Driver EST Destaxa indisponível no servidor — permit não consumido; sem DLL."
+  },
+  "verificacaoFinal": {
+    "gateOff": true,
+    "sessaoAtiva": true,
+    "menuAutorizado": true,
+    "slotPronto": true,
+    "driverResolvido": false,
+    "acaoManualOperador": "Abrir Histórico → EST venda 87 → confirmar manualmente o EST TEF-28 (não automático)."
+  },
+  "ok": true
+}

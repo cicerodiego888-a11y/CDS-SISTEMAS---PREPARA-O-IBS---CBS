@@ -1,0 +1,237 @@
+{
+  "sprint": "TEF-DESTAXA-06C-MITIGACAO",
+  "timestamp": "2026-10-23T00:29:44.015Z",
+  "transactionExecuted": false,
+  "realTransactionGate": {
+    "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "enabled": false
+  },
+  "architecture": {
+    "adopted": "TEF Native Host em processo isolado (Electron utilityProcess; child_process.fork fora do Electron)",
+    "chain": "TefManager → TefFactory → DestaxaRealAdapter → DestaxaHostBridge → IPC → DestaxaNativeHost → DestaxaNativeBridge → DestaxaTransacaoOrquestrador → Koffi → libdll-integracao-tef.dll → VSPague → PPC930",
+    "tefManagerUnchangedRole": "orquestrador funcional único; host é somente fronteira de execução nativa",
+    "stateMachine": "DestaxaTransacaoOrquestrador (única), executado dentro do host",
+    "files": [
+      "backend/services/tef/destaxa/DestaxaNativeHost.js",
+      "backend/services/tef/destaxa/DestaxaNativeHostClient.js",
+      "backend/services/tef/destaxa/DestaxaHostBridge.js",
+      "backend/services/tef/destaxa/destaxaNativeHostProtocolo.js",
+      "backend/services/tef/destaxa/destaxaNativeHostVerifier.js"
+    ]
+  },
+  "mainProcess": {
+    "node": {
+      "pid": 28300,
+      "dllLoads": 0,
+      "maxLoopGapMs": 22,
+      "ticks": 95
+    },
+    "electron": null,
+    "controlInProcessBlockingGapMs": ">= 550 (chamada bloqueante de 600ms no próprio Main)"
+  },
+  "hostProcess": {
+    "node": {
+      "processType": "child_process",
+      "pid": 30568,
+      "versions": {
+        "node": "24.19.0",
+        "electron": null,
+        "modules": "137"
+      }
+    },
+    "electron": null,
+    "nativeValidation": {
+      "dllLoaded": false,
+      "exports": 4,
+      "clientCode": {
+        "node": "00",
+        "electron": null
+      },
+      "tripwire": true
+    }
+  },
+  "ipc": {
+    "protocol": "cds-tef-native-host/1",
+    "request": "{ protocol, requestId, operation, transactionId, payload, nativeSeq, sentAt }",
+    "response": "{ protocol, requestId, transactionId, resultCode, output, error, nativeSeq }",
+    "validation": "validarRequest/validarResponse; operações de teste recusadas fora do modo teste; payload sanitizado (sem funções/buffers)",
+    "responsiveDuringNativeCall": {
+      "node": 95,
+      "electron": null
+    }
+  },
+  "serialization": {
+    "maxConcurrentNativeOperations": 1,
+    "clientSide": "segunda operação → HOST_BUSY sem envio",
+    "hostSide": "requisição enviada durante chamada nativa (nativeSeq defasado) → HOST_BUSY, nunca enfileirada",
+    "verified": true
+  },
+  "crashHandling": {
+    "detected": [
+      "HOST_OFFLINE",
+      "HOST_CRASHED",
+      "HOST_UNAVAILABLE"
+    ],
+    "mainSurvives": true,
+    "duringTransaction": "HOST_CRASHED → UNKNOWN/PENDING, retryAllowed=false, reconciliação pendente com transactionId; nova transação e reinício implícito bloqueados",
+    "neverApprovedOrDenied": true
+  },
+  "timeoutHandling": {
+    "policy": "HOST_TIMEOUT → UNKNOWN → sem retry; lock do cliente mantido até resposta do host ou queda; resposta tardia registrada para reconciliação",
+    "retryAttempts": 1,
+    "newTransactionIdOnTimeout": false,
+    "newChargeOnTimeout": false
+  },
+  "shutdown": "encerramento com chamada em voo é adiado (HOST_BUSY), operação não é cancelada, novas operações recusadas (HOST_SHUTTING_DOWN); SHUTDOWN enviado ao host após o retorno",
+  "transactionId": "estável por operação; TX_CONTINUE/TX_FINALIZE com transactionId divergente → HOST_TRANSACTION_MISMATCH",
+  "realTransactionalCalls": {
+    "inicia": 0,
+    "continua": 0,
+    "finaliza": 0
+  },
+  "database": {
+    "newTransactions": 0,
+    "window": "24h"
+  },
+  "scope": {
+    "changedFiles": [
+      "backend/database.js",
+      "backend/rotas/produtos.js",
+      "backend/services/fechamento-fiscal/DiagnosticoPreparacaoFiscal.js",
+      "backend/services/fechamento-fiscal/FechamentoFiscalDistribuicaoService.js",
+      "backend/services/fechamento-fiscal/FechamentoFiscalPreparacaoService.js",
+      "backend/services/fiscal/xmlBuilder.js",
+      "backend/services/produtosTipoOperacional.js",
+      "backend/services/vendas/VendaPagamentoService.js",
+      "docs/build/tef-destaxa-06a-real-harness-report.json",
+      "docs/build/tef-destaxa-07-prep-report.json",
+      "docs/build/tef-destaxa-07b-real-crt-report.json",
+      "docs/build/tef-destaxa-07e-monitor-consistencia-report.json",
+      "docs/build/tef-destaxa-07g-adapter-status-report.json",
+      "docs/historico/auditorias/rc7104-estabilizacao-nfce/digest-value.txt",
+      "docs/historico/auditorias/rc7104-estabilizacao-nfce/evidencia-assinatura.json",
+      "docs/historico/auditorias/rc7104-estabilizacao-nfce/nfce-assinada-homologacao.xml",
+      "docs/historico/auditorias/rc7104-estabilizacao-nfce/soap-lote-pronto-sem-transmitir.xml",
+      "docs/pastelaria/separacao-produtos-insumos-relatorio.md",
+      "frontend/erp/index.html",
+      "frontend/erp/js/fechamento-fiscal-dia.js",
+      "frontend/pdv/js/pdv.js",
+      "tests/fiscal/fechamento-fiscal-dia-sprint03.test.js",
+      "backend/services/fiscal/diagnosticoItensFiscais.js",
+      "tests/fiscal/diagnostico-itens-fiscais.test.js",
+      "tests/fiscal/fechamento-fiscal-distribuicao-equivalencia.test.js",
+      "tests/fiscal/fechamento-fiscal-previa-timeout-hotfix.test.js",
+      "tests/fiscal/fixtures/"
+    ],
+    "forbiddenAreasTouched": false
+  },
+  "tests": {
+    "executed": 42,
+    "passed": 34,
+    "failed": 8,
+    "failures": [
+      "Electron 22.3.27: utilityProcess — Main responsivo, crash isolado, DLL/Client 00 no host",
+      "23: nenhuma chamada financeira real (gate fechado no Main e no host)",
+      "25: DLL real transacional = 0 chamadas (tripwire do host, Node + Electron)",
+      "configuração TEF persistida permanece em homologacao",
+      "escopo: nenhum arquivo de Motores Fiscal/Não Fiscal, PDV, Financeiro, NF-e/NFC-e, Central, MUC, MIIP ou Monitor TEF alterado",
+      "regressão test:tef-destaxa-06a",
+      "regressão test:tef-destaxa-06b",
+      "regressão test:tef-destaxa-06c-prep"
+    ]
+  },
+  "regressions": [
+    {
+      "script": "test:tef-01",
+      "exitCode": 0,
+      "durationMs": 1142,
+      "summary": [
+        "=== RESULTADO TEF-01: 13 passou, 0 falhou ==="
+      ]
+    },
+    {
+      "script": "test:tef-02",
+      "exitCode": 0,
+      "durationMs": 3052,
+      "summary": [
+        "=== RESULTADO TEF-02 UNITÁRIO: 24 passou, 0 falhou ===",
+        "=== RESULTADO TEF-02 REAL: 3 passou, 0 falhou ==="
+      ]
+    },
+    {
+      "script": "test:tef-fluxo",
+      "exitCode": 0,
+      "durationMs": 531,
+      "summary": [
+        "=== RESULTADO: 13 ok, 0 falhou ==="
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-01",
+      "exitCode": 0,
+      "durationMs": 841,
+      "summary": [
+        "Resultado: 9 ok, 0 falhou"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-02",
+      "exitCode": 0,
+      "durationMs": 554,
+      "summary": [
+        "RESULTADO: CLIENT_INITIALIZED (00)"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-03",
+      "exitCode": 0,
+      "durationMs": 662,
+      "summary": [
+        "Resultado: 25 ok, 0 falhou"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-prep-04b",
+      "exitCode": 0,
+      "durationMs": 826,
+      "summary": [
+        "Resultado: 6 ok, 0 falhou"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-05",
+      "exitCode": 0,
+      "durationMs": 553,
+      "summary": [
+        "Resultado: 15 ok, 0 falhou"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-06a",
+      "exitCode": 1,
+      "durationMs": 16394,
+      "summary": [
+        "[Central Entradas][MIRX] 2026-10-23T00:27:14.395Z | Resultado: null",
+        "[Central Entradas][BACKGROUND] 2026-10-23T00:27:14.401Z | Resultado: null",
+        "Resultado: 12 ok, 1 falhou"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-06b",
+      "exitCode": 1,
+      "durationMs": 127917,
+      "summary": [
+        "Resultado: 37 ok, 2 falhou"
+      ]
+    },
+    {
+      "script": "test:tef-destaxa-06c-prep",
+      "exitCode": 1,
+      "durationMs": 14243,
+      "summary": [
+        "Resultado: 29 ok, 5 falhou"
+      ]
+    }
+  ],
+  "result": "BLOCKED_FOR_06C"
+}

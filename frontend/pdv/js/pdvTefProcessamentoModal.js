@@ -1,0 +1,399 @@
+'use strict';
+
+/**
+ * Modal de processamento TEF alimentado por eventos reais (SSE + fluxo PDV).
+ * Não avança etapas por timer e não inventa porcentagem.
+ */
+(function (root) {
+  const Visual = root.PdvTefProgressoVisual;
+  if (!Visual) {
+    console.error('PdvTefProgressoVisual ausente');
+    return;
+  }
+
+  let sessao = null;
+  let eventSource = null;
+  let modalId = 'pdv-tef-processamento-modal';
+  let fechamentoPermitido = false;
+  let streamGeracao = 0;
+  let streamListeners = null;
+
+  function formatarValor(valor) {
+    return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  function rotuloModalidade(tipo) {
+    const t = String(tipo || '').toLowerCase();
+    if (t.includes('credito')) return 'Cartão de crédito';
+    if (t.includes('debito') || t.includes('débito')) return 'Cartão de débito';
+    if (t.includes('pix')) return 'PIX TEF';
+    return tipo || 'TEF';
+  }
+
+  function garantirModal() {
+    let el = document.getElementById(modalId);
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = modalId;
+    el.className = 'modal fade';
+    el.tabIndex = -1;
+    el.setAttribute('data-bs-backdrop', 'static');
+    el.setAttribute('data-bs-keyboard', 'false');
+    el.innerHTML = `
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+          <div class="modal-header bg-dark text-white">
+            <h5 class="modal-title mb-0">Processando pagamento TEF</h5>
+          </div>
+          <div class="modal-body">
+            <div class="d-flex justify-content-between mb-2">
+              <div><strong>Valor</strong><div class="tef-proc-valor"></div></div>
+              <div class="text-end"><strong>Modalidade</strong><div class="tef-proc-modalidade"></div></div>
+            </div>
+            <div class="mb-3"><strong>Terminal</strong><div class="tef-proc-terminal text-muted"></div></div>
+            <div class="tef-proc-mensagem fw-semibold mb-3" role="status" aria-live="polite"></div>
+            <div class="tef-proc-qr d-none mb-3 text-center">
+              <div class="tef-proc-qr-canvas border rounded p-2 d-inline-flex align-items-center justify-content-center bg-light" style="min-width:200px;min-height:200px;"></div>
+              <div class="small text-muted mt-2">Escaneie o QR PIX no aplicativo do banco</div>
+              <textarea class="form-control form-control-sm mt-2 tef-proc-qr-copia" rows="2" readonly style="font-size:0.65rem;"></textarea>
+            </div>
+            <div class="progress mb-3 tef-proc-barra" style="height: 8px;">
+              <div class="progress-bar progress-bar-striped progress-bar-animated w-100" role="progressbar"></div>
+            </div>
+            <ol class="tef-proc-etapas list-unstyled mb-0"></ol>
+          </div>
+          <div class="modal-footer d-none tef-proc-footer">
+            <button type="button" class="btn btn-outline-danger tef-proc-cancelar-tentativa d-none">Cancelar tentativa</button>
+            <button type="button" class="btn btn-secondary tef-proc-fechar">Fechar</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(el);
+    el.querySelector('.tef-proc-fechar').addEventListener('click', () => fechar(true));
+    el.querySelector('.tef-proc-cancelar-tentativa').addEventListener('click', () => {
+      if (typeof root.__pdvCancelarTentativaTef === 'function') {
+        root.__pdvCancelarTentativaTef();
+      } else {
+        notificar({
+          tipo: 'CANCELADO',
+          financialState: 'CONFIRMED_CANCELLED',
+          fonte: 'local'
+        });
+        fechar(true);
+      }
+    });
+    return el;
+  }
+
+  function tituloModal(snap) {
+    if (snap.autorizacaoNaoIniciada) return 'Pagamento TEF não iniciado';
+    if (snap.bloqueioRecuperacao || snap.verificando) return 'Resultado TEF inconclusivo';
+    if (snap.resultadoFinanceiro === 'CONFIRMED_DENIED') return 'Pagamento TEF recusado';
+    if (snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED') return 'Pagamento TEF cancelado';
+    if (snap.concluido) return 'Pagamento TEF concluído';
+    if (snap.resultadoFinanceiro === 'CONFIRMED_SUCCESS') return 'Pagamento TEF aprovado';
+    return 'Processando pagamento TEF';
+  }
+
+  function deveOcultarBarraProcessamento(snap) {
+    // Pré-CRT e desfechos confirmados: sem barra animada.
+    // UNKNOWN intermediário (verificando sem bloqueioRecuperacao) mantém animação.
+    if (snap.autorizacaoNaoIniciada === true) return true;
+    if (snap.concluido === true) return true;
+    if (snap.bloqueioRecuperacao === true) return true;
+    if (snap.resultadoFinanceiro === 'CONFIRMED_DENIED') return true;
+    if (snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED') return true;
+    if (snap.permitirNovaTentativa === true && !snap.verificando && !snap.indeterminado) return true;
+    if (!snap.indeterminado && !snap.verificando) return true;
+    return false;
+  }
+
+  function pintar(snap) {
+    const el = garantirModal();
+    const titulo = el.querySelector('.modal-title');
+    if (titulo) titulo.textContent = tituloModal(snap);
+    el.querySelector('.tef-proc-valor').textContent = formatarValor(snap.valor);
+    el.querySelector('.tef-proc-modalidade').textContent = rotuloModalidade(snap.modalidade);
+    el.querySelector('.tef-proc-terminal').textContent = snap.terminal || 'Terminal TEF';
+    el.querySelector('.tef-proc-mensagem').textContent = snap.mensagem || '';
+    const barra = el.querySelector('.tef-proc-barra .progress-bar');
+    if (deveOcultarBarraProcessamento(snap)) {
+      barra.classList.remove('progress-bar-animated', 'progress-bar-striped');
+      el.querySelector('.tef-proc-barra').classList.add('d-none');
+    } else {
+      barra.classList.add('progress-bar-animated', 'progress-bar-striped');
+      barra.style.width = '100%';
+      el.querySelector('.tef-proc-barra').classList.remove('d-none');
+    }
+
+    const lista = el.querySelector('.tef-proc-etapas');
+    lista.innerHTML = (snap.etapas || []).map((etapa) => {
+      let marca = '○';
+      let classe = 'text-muted';
+      if (etapa.concluida) {
+        marca = '●';
+        classe = 'text-success';
+      } else if (etapa.ativa) {
+        marca = snap.indeterminado ? '◌' : '●';
+        classe = snap.verificando ? 'text-warning' : 'text-primary';
+      }
+      return `<li class="${classe} small mb-1">${marca} ${rotuloEtapa(etapa.nome)}</li>`;
+    }).join('');
+
+    const footer = el.querySelector('.tef-proc-footer');
+    const btnCancelar = el.querySelector('.tef-proc-cancelar-tentativa');
+    const terminal = snap.concluido
+      || snap.permitirNovaTentativa
+      || snap.autorizacaoNaoIniciada
+      || snap.verificando
+      || snap.bloqueioRecuperacao
+      || (snap.resultadoFinanceiro === 'CONFIRMED_SUCCESS' && snap.mensagem === Visual.MENSAGENS.FALHA_VENDA);
+    if (terminal) {
+      footer.classList.remove('d-none');
+      fechamentoPermitido = true;
+    } else if (snap.permitirCancelarTentativa) {
+      footer.classList.remove('d-none');
+      // Fechar visual permitido; Cancelar permanece disponível enquanto processa.
+      fechamentoPermitido = true;
+    } else {
+      footer.classList.add('d-none');
+      fechamentoPermitido = false;
+    }
+    if (btnCancelar) {
+      if (snap.permitirCancelarTentativa === true) {
+        btnCancelar.classList.remove('d-none');
+      } else {
+        btnCancelar.classList.add('d-none');
+      }
+    }
+  }
+
+  function rotuloEtapa(nome) {
+    const mapa = {
+      ENVIANDO: 'Envio ao terminal',
+      AGUARDANDO_COMUNICACAO: 'Comunicação',
+      AGUARDANDO_CARTAO: 'Cartão / PinPad',
+      PROCESSANDO: 'Processamento TEF',
+      RESULTADO_RECEBIDO: 'Resultado financeiro',
+      PERSISTINDO_VENDA: 'Persistência da venda',
+      VINCULADO: 'Vínculo TEF ↔ venda',
+      CONCLUIDO: 'Conclusão comercial'
+    };
+    return mapa[nome] || nome;
+  }
+
+  function mostrarBootstrap(el) {
+    if (root.bootstrap && root.bootstrap.Modal) {
+      const instancia = root.bootstrap.Modal.getOrCreateInstance(el, {
+        backdrop: 'static',
+        keyboard: false
+      });
+      instancia.show();
+      return;
+    }
+    if (typeof $ !== 'undefined' && $.fn && $.fn.modal) {
+      $(el).modal({ backdrop: 'static', keyboard: false, show: true });
+    }
+  }
+
+  function esconderBootstrap(el) {
+    if (root.bootstrap && root.bootstrap.Modal) {
+      const instancia = root.bootstrap.Modal.getInstance(el);
+      if (instancia) instancia.hide();
+      return;
+    }
+    if (typeof $ !== 'undefined' && $.fn && $.fn.modal) {
+      $(el).modal('hide');
+    }
+  }
+
+  function abrirStream(apiUrl, token) {
+    fecharStream();
+    if (typeof EventSource === 'undefined') return null;
+    const base = String(apiUrl || '').replace(/\/$/, '');
+    const url = `${base}/tef/eventos${token ? `?access_token=${encodeURIComponent(token)}` : ''}`;
+    const geracao = ++streamGeracao;
+    try {
+      eventSource = new EventSource(url);
+    } catch (_) {
+      eventSource = null;
+      return null;
+    }
+    const encaminhar = (nome, data) => {
+      if (geracao !== streamGeracao || !eventSource) return;
+      let payload = {};
+      try {
+        payload = typeof data === 'string' ? JSON.parse(data) : (data || {});
+      } catch (_) {
+        payload = {};
+      }
+      notificar({
+        tipo: payload.estado || nome,
+        codigo: payload.codigo,
+        financialState: payload.financialState,
+        transacaoId: payload.transacaoId != null ? payload.transacaoId : payload.transacao_id,
+        timestamp: payload.timestamp,
+        fonte: 'sse'
+      });
+    };
+    const onConectado = (ev) => encaminhar('CONECTADO', ev.data);
+    const onEstado = (ev) => encaminhar('estado', ev.data);
+    const onPinpad = (ev) => encaminhar('pinpad', ev.data);
+    const onErro = (ev) => {
+      if (geracao !== streamGeracao || !eventSource) return;
+      let payload = {};
+      try { payload = JSON.parse(ev.data || '{}'); } catch (_) {}
+      notificar({
+        tipo: 'ERRO_COMUNICACAO',
+        codigo: payload.codigo || 'ERRO_COMUNICACAO',
+        financialState: payload.financialState || 'UNKNOWN',
+        transacaoId: payload.transacaoId != null ? payload.transacaoId : payload.transacao_id,
+        fonte: 'sse'
+      });
+    };
+    const onError = () => {
+      // Mantém o modal; não inventa etapa. A espera continua pelo HTTP.
+    };
+    eventSource.addEventListener('conectado', onConectado);
+    eventSource.addEventListener('estado', onEstado);
+    eventSource.addEventListener('pinpad', onPinpad);
+    eventSource.addEventListener('erro', onErro);
+    eventSource.onerror = onError;
+    streamListeners = { onConectado, onEstado, onPinpad, onErro, onError, geracao };
+    return eventSource;
+  }
+
+  function fecharStream() {
+    streamGeracao += 1;
+    if (eventSource) {
+      try {
+        if (streamListeners) {
+          eventSource.removeEventListener('conectado', streamListeners.onConectado);
+          eventSource.removeEventListener('estado', streamListeners.onEstado);
+          eventSource.removeEventListener('pinpad', streamListeners.onPinpad);
+          eventSource.removeEventListener('erro', streamListeners.onErro);
+          eventSource.onerror = null;
+        }
+        eventSource.close();
+      } catch (_) {}
+      eventSource = null;
+    }
+    streamListeners = null;
+  }
+
+  function iniciar(contexto = {}) {
+    fecharStream();
+    sessao = Visual.criarSessao({
+      valor: contexto.valor,
+      modalidade: contexto.modalidade || contexto.tipo,
+      terminal: contexto.terminal || contexto.terminalNome || localStorage.getItem('terminalNome') || 'Terminal TEF',
+      transacaoId: contexto.transacaoId != null ? contexto.transacaoId : null
+    });
+    fechamentoPermitido = false;
+    const el = garantirModal();
+    pintar(Visual.aplicarEvento(sessao, { tipo: 'ENVIANDO', fonte: 'local' }));
+    mostrarBootstrap(el);
+    abrirStream(contexto.apiUrl || root.API_URL, contexto.token || localStorage.getItem('token') || '');
+    return snapshotAtual();
+  }
+
+  function notificar(evento) {
+    if (!sessao) return null;
+    const snap = Visual.aplicarEvento(sessao, evento || {});
+    pintar(snap);
+    if (snap.encerrarStream) {
+      fecharStream();
+      fechamentoPermitido = true;
+    }
+    return snap;
+  }
+
+  /**
+   * PIX-TEF-01 — QR oficial Destaxa (mensagem/tipo TXT|PNG) no modal enquanto a DLL aguarda.
+   * Não chama /pix/* (Mercado Pago/Stone).
+   */
+  async function exibirQrPix(dados = {}) {
+    const el = garantirModal();
+    const bloco = el.querySelector('.tef-proc-qr');
+    const canvas = el.querySelector('.tef-proc-qr-canvas');
+    const copia = el.querySelector('.tef-proc-qr-copia');
+    if (!bloco || !canvas) return;
+    bloco.classList.remove('d-none');
+    const copiaCola = dados.pix_copia_cola || '';
+    const pngBase64 = dados.pix_qr_png_base64 || '';
+    if (copia) copia.value = copiaCola || '';
+    if (typeof root.renderizarQrPixTefNoElemento === 'function') {
+      await root.renderizarQrPixTefNoElemento(canvas, { copiaCola, pngBase64 });
+    } else if (pngBase64) {
+      const src = String(pngBase64).startsWith('data:')
+        ? pngBase64
+        : `data:image/png;base64,${pngBase64}`;
+      canvas.innerHTML = `<img src="${src}" alt="QR PIX TEF" style="width:240px;height:240px;">`;
+    } else if (copiaCola) {
+      try {
+        const req = typeof root.require === 'function' ? root.require : null;
+        const QRCode = req ? req('qrcode') : null;
+        if (QRCode && typeof QRCode.toDataURL === 'function') {
+          const url = await QRCode.toDataURL(copiaCola, { width: 240, margin: 1 });
+          canvas.innerHTML = `<img src="${url}" alt="QR PIX TEF" style="width:240px;height:240px;">`;
+        } else {
+          canvas.innerHTML = `<div class="small text-break p-2">${copiaCola}</div>`;
+        }
+      } catch (_) {
+        canvas.innerHTML = `<div class="small text-break p-2">${copiaCola}</div>`;
+      }
+    }
+    if (dados.mensagem) {
+      el.querySelector('.tef-proc-mensagem').textContent = 'Aguardando pagamento PIX no aplicativo bancário…';
+    }
+    notificar({
+      tipo: 'PROCESSANDO',
+      fonte: 'local',
+      mensagem: 'QR PIX TEF exibido — aguardando confirmação Destaxa'
+    });
+  }
+
+  function snapshotAtual() {
+    return sessao ? Visual.snapshot(sessao) : null;
+  }
+
+  function fechar(forcar) {
+    const snap = snapshotAtual();
+    // Fechar = apenas visual; não altera estado financeiro.
+    if (!forcar && snap && !snap.concluido && !snap.verificando && !snap.permitirNovaTentativa
+      && !snap.autorizacaoNaoIniciada
+      && !snap.bloqueioRecuperacao
+      && !snap.permitirCancelarTentativa
+      && snap.mensagem !== Visual.MENSAGENS.FALHA_VENDA
+      && snap.mensagem !== Visual.MENSAGENS.AUTORIZACAO_NAO_INICIADA
+      && snap.mensagem !== Visual.MENSAGENS.BLOQUEIO_UNKNOWN_FINAL) {
+      return false;
+    }
+    if (!fechamentoPermitido && !forcar) return false;
+    fecharStream();
+    const el = document.getElementById(modalId);
+    if (el) esconderBootstrap(el);
+    return true;
+  }
+
+  function encerrar() {
+    fecharStream();
+    fechamentoPermitido = true;
+    const el = document.getElementById(modalId);
+    if (el) esconderBootstrap(el);
+    sessao = null;
+  }
+
+  root.PdvTefProcessamentoModal = {
+    iniciar,
+    notificar,
+    exibirQrPix,
+    snapshot: snapshotAtual,
+    fechar,
+    encerrar,
+    _fecharStream: fecharStream,
+    _streamAtivo: () => Boolean(eventSource),
+    _streamGeracao: () => streamGeracao
+  };
+}(typeof window !== 'undefined' ? window : globalThis));

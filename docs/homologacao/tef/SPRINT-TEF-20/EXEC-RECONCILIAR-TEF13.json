@@ -1,0 +1,81 @@
+{
+  "geradoEm": "2026-12-01T15:46:37.665Z",
+  "contrato": {
+    "endpoint": "POST /api/tef/transacao/13/reconciliar",
+    "payload": {
+      "financialState": "INEXISTENT",
+      "confirmacao_explicita": true,
+      "observacao": "GO autorizado homologação: classificação NÃO COBRADA / NÃO HOUVE COBRANÇA confirmada pelo responsável pela homologação. TEF-13 / venda 83 cancelada; R$ 1,00 débito 2026-12-01 ~11:58-12:01 BRT; Client 78; sem NSU/autorização local; financialState=INEXISTENT. Sem nova cobrança. Sprint TEF-20."
+    },
+    "usuarioSimulado": "homologacao-po",
+    "nota": [
+      "INEXISTENT = NÃO COBRADA no contrato FINANCIAL_STATES / ESTADOS_FINANCEIROS_RECONCILIACAO.",
+      "STATUS_POR_RECONCILIACAO do reconciliarResultadoTardio: só SUCCESS/DENIED/CANCELLED.",
+      "Path admin INEXISTENT (51.27) é só id=1 — não aplicável.",
+      "API HTTP local indisponível; invocação = mesmo serviço do endpoint."
+    ]
+  },
+  "antes": {
+    "tef": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "idem_len": 43,
+      "payload_len": 3425
+    },
+    "pend": [
+      {
+        "id": 13,
+        "status": "pendente"
+      }
+    ],
+    "venda": {
+      "id": 83,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1
+    },
+    "bloqueio": true
+  },
+  "resultado": null,
+  "erro": {
+    "code": "TEF_CRYPTO_KEY_UNAVAILABLE",
+    "message": "Chave TEF indisponível.",
+    "stack": [
+      "Error: Chave TEF indisponível.",
+      "    at CryptoService._getSecretKey (C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\backend\\services\\crypto\\cryptoService.js:21:21)",
+      "    at CryptoService.descriptografar (C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\backend\\services\\crypto\\cryptoService.js:83:30)",
+      "    at CryptoService.descriptografarObjeto (C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\backend\\services\\crypto\\cryptoService.js:141:26)",
+      "    at decodificarPayloadsTransacao (C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\backend\\services\\tef\\tefRepository.js:207:53)",
+      "    at Statement.<anonymous> (C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\backend\\services\\tef\\tefRepository.js:198:5)"
+    ]
+  },
+  "depois": {
+    "tef": {
+      "id": 13,
+      "venda_id": 83,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "idem_len": 43,
+      "payload_len": 3425
+    },
+    "pend": [
+      {
+        "id": 13,
+        "status": "pendente"
+      }
+    ],
+    "venda": {
+      "id": 83,
+      "status": "cancelada",
+      "status_pagamento": "cancelada",
+      "cancelada": 1
+    },
+    "bloqueio": true
+  },
+  "veredito": "AINDA BLOQUEADO",
+  "motivo": "Reconciliação oficial recusada: TEF_CRYPTO_KEY_UNAVAILABLE — Chave TEF indisponível."
+}

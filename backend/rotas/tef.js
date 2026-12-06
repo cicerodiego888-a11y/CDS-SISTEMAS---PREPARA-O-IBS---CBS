@@ -1,0 +1,1710 @@
+const express = require('express');
+const router = express.Router();
+const tefService = require('../services/tef');
+const tefConfiguracaoRoutes = require('./tefConfiguracao');
+const tefConciliacaoRoutes = require('./tefConciliacao');
+const db = require('../database');
+const sdkDetector = require('../services/tef/sdkDetector');
+const tefConciliacaoService = require('../services/tef/tefConciliacaoService');
+const tefDiagnosticoService = require('../services/tef/tefDiagnosticoService');
+const tefEvents = require('../services/tef/tefEvents');
+const tefContrato = require('../services/tef/tefContrato');
+const { verificarToken } = require('../middleware/auth');
+const { exigirPermissaoOuSenhaAdmin } = require('../middleware/exigirPermissaoOuSenhaAdmin');
+const tefConfigService = require('../services/tef/tefConfigService');
+const tefFluxoPagamento = require('../services/tef/tefFluxoPagamento');
+const configService = require('../services/configuracaoService');
+const { gravarAuditoria } = require('../services/auditoria');
+const {
+  classificarSituacaoFiscalDaVenda
+} = require('../services/fechamento-fiscal/NfceSituacaoFiscalService');
+
+router.use(tefConfiguracaoRoutes);
+router.use(tefConciliacaoRoutes);
+
+const autorizarCancelamentoTef = exigirPermissaoOuSenhaAdmin('cancelar_tef', {
+  onDecision: ({ req, permitido, motivo }) => {
+    const transacaoId = Number(req.body?.transacao_id);
+    return gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'autorizar_cancelamento',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number.isSafeInteger(transacaoId) && transacaoId > 0 ? transacaoId : null,
+      detalhes: {
+        permissao: 'cancelar_tef',
+        resultado: permitido
+          ? 'PERMITIDO'
+          : motivo?.startsWith('ERRO_') ? 'FALHA_VALIDACAO' : 'NEGADO',
+        motivo,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    });
+  }
+});
+
+/** Estado TEF para o PDV (operador autenticado, sem dados sensíveis). */
+router.get('/fluxo-pdv', verificarToken, async (req, res) => {
+  try {
+    const tefConfig = await tefConfigService.obterConfiguracao();
+    res.json({
+      tefHabilitado: tefFluxoPagamento.parseTefHabilitado(tefConfig.tefHabilitado),
+      pixHabilitado: tefFluxoPagamento.parseTefHabilitado(tefConfig.pix),
+      modoConfirmacaoFiscal: configService.getModoConfirmacaoFiscal()
+    });
+  } catch (error) {
+    console.error('Erro ao consultar fluxo TEF do PDV:', error);
+    res.status(500).json({ error: 'Erro ao consultar configuração TEF do PDV.' });
+  }
+});
+
+router.post('/pagar', async (req, res) => {
+  try {
+    const tefVinculoVendaService = require('../services/tef/tefVinculoVendaService');
+    const tefFiscalContextService = require('../services/tef/tefFiscalContextService');
+    const {
+      venda_id,
+      tipo,
+      valor,
+      parcelas,
+      idempotency_key,
+      pdv_id,
+      pdvId,
+      terminal_id,
+      terminalId,
+      empresa_id,
+      empresaId,
+      loja_id,
+      lojaId,
+      confirmacao_manual_operador,
+      slot_id,
+      tef28_slot_id
+    } = req.body;
+
+    if (!tipo) {
+      return res.status(400).json({ error: 'Tipo de pagamento TEF não informado.' });
+    }
+
+    if (!Number.isFinite(Number(valor)) || Number(valor) <= 0) {
+      return res.status(400).json({ error: 'Valor TEF inválido.' });
+    }
+
+    const validacaoVenda = await tefVinculoVendaService.validarVendaIdParaPagamento(venda_id);
+    if (!validacaoVenda.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: validacaoVenda.codigo,
+        error: validacaoVenda.mensagem,
+        estado_vinculo: validacaoVenda.estadoVinculo
+      });
+    }
+
+    const autorizacaoFiscal = await tefFiscalContextService.autorizarPagamentoFiscal({
+      vendaId: validacaoVenda.venda_id,
+      valor: Number(valor),
+      tipo,
+      idempotencyKey: idempotency_key,
+      db,
+      autorizar: (contextoFiscal) => tefService.iniciarPagamento({
+        venda_id: validacaoVenda.venda_id,
+        tipo,
+        valor: Number(valor),
+        parcelas: Number(parcelas || 1),
+        idempotency_key: idempotency_key || null,
+        contextoFiscal,
+        // MRT-02: identidade PDV = terminais.id (nunca hostname/MAC)
+        pdv_id: pdv_id ?? pdvId ?? terminal_id ?? terminalId ?? req.terminalId ?? null,
+        empresa_id: empresa_id ?? empresaId ?? null,
+        loja_id: loja_id ?? lojaId ?? null,
+        // TEF-28 — liberação restrita (gate global OFF): confirmação + slot tipado
+        confirmacao_manual_operador: confirmacao_manual_operador === true,
+        slot_id: slot_id || tef28_slot_id || null,
+        tef28_slot_id: tef28_slot_id || slot_id || null
+      })
+    });
+    if (!autorizacaoFiscal.ok) {
+      return res.status(403).json({
+        sucesso: false,
+        codigo: autorizacaoFiscal.codigo,
+        error: autorizacaoFiscal.mensagem
+      });
+    }
+
+    const resultado = autorizacaoFiscal.resultado;
+
+    const transacaoId = resultado?.transacao_id || resultado?.transacaoId || resultado?.id || null;
+    const metaVinculo = tefVinculoVendaService.montarMetaRespostaPagamento({
+      vendaId: validacaoVenda.venda_id,
+      estadoVinculo: validacaoVenda.venda_id
+        ? tefVinculoVendaService.ESTADOS_VINCULO.VENDA_INFORMADA
+        : tefVinculoVendaService.ESTADOS_VINCULO.PENDENTE_FINALIZACAO,
+      idempotencyKey: idempotency_key || resultado?.idempotency_key || null,
+      transacaoId
+    });
+
+    const resposta = {
+      ...resultado,
+      ...metaVinculo,
+      vinculo: metaVinculo
+    };
+
+    if (resultado.codigo === 'TRANSACAO_DUPLICADA' && !resultado.aprovado && resultado.sucesso !== true) {
+      return res.status(409).json(resposta);
+    }
+
+    // MRT-22 — continuidade CRT (99/COLETA/OPCAO): não é falha financeira definitiva
+    if (resultado.requerContinuacao === true) {
+      return res.status(202).json(resposta);
+    }
+
+    if (resultado.sucesso === false && resultado.codigo && !tefContrato.estaAprovado(resultado)) {
+      return res.status(422).json(resposta);
+    }
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'iniciar_pagamento',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: transacaoId,
+      detalhes: {
+        venda_id: validacaoVenda.venda_id,
+        estado_vinculo: metaVinculo.estado_vinculo,
+        idempotency_key: metaVinculo.idempotency_key,
+        tipo,
+        valor: Number(valor),
+        aprovado: tefContrato.estaAprovado(resultado),
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro ao gravar auditoria TEF pagar:', auditErr));
+
+    res.json(resposta);
+  } catch (error) {
+    console.error('Erro TEF:', error);
+    res.status(500).json({
+      error: error.message || 'Erro ao processar TEF.'
+    });
+  }
+});
+
+/** MRT-22 — Continuidade CRT (COLETA/OPCAO). Sem TX_START / sem nova cobrança. */
+router.post('/continuar', async (req, res) => {
+  try {
+    const {
+      transacao_id,
+      transacaoId,
+      idempotency_key,
+      venda_id,
+      resposta_continuidade,
+      resposta,
+      acao,
+      solicitadaEm
+    } = req.body || {};
+
+    const id = transacao_id ?? transacaoId;
+    if (id == null || String(id).trim() === '') {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'TEF_CONTINUIDADE_SEM_TRANSACAO',
+        error: 'transacao_id obrigatório',
+        retryAllowed: false
+      });
+    }
+
+    const resultado = await tefService.continuarPagamento({
+      transacao_id: id,
+      idempotency_key: idempotency_key || null,
+      venda_id: venda_id != null ? venda_id : null,
+      resposta_continuidade: resposta_continuidade ?? resposta ?? null,
+      acao: acao || null,
+      solicitadaEm: solicitadaEm || null
+    });
+
+    if (resultado.requerContinuacao === true) {
+      return res.status(202).json(resultado);
+    }
+
+    if (resultado.inconclusivo === true) {
+      return res.status(422).json({ ...resultado, retryAllowed: false });
+    }
+
+    if (resultado.sucesso === false && !tefContrato.estaAprovado(resultado)) {
+      const statusHttp = resultado.codigo === 'TEF_TRANSACAO_NAO_ENCONTRADA' ? 404 : 422;
+      return res.status(statusHttp).json(resultado);
+    }
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'continuar_pagamento_crt',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: id,
+      detalhes: {
+        venda_id: venda_id || null,
+        idempotency_key: idempotency_key || null,
+        aprovado: tefContrato.estaAprovado(resultado),
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro ao gravar auditoria TEF continuar:', auditErr));
+
+    return res.json(resultado);
+  } catch (error) {
+    console.error('Erro TEF continuar:', error);
+    res.status(500).json({
+      sucesso: false,
+      error: error.message || 'Erro ao continuar TEF.',
+      retryAllowed: false
+    });
+  }
+});
+
+router.get('/transacao/:id/diagnostico-leitura', (req, res) => {
+  const { responderDiagnosticoLeitura } = require('../services/tef/tefDiagnosticoLeituraTef6');
+  return responderDiagnosticoLeitura(req, res);
+});
+
+router.get('/transacao/:id', (req, res) => {
+  const id = Number(req.params.id);
+
+  db.get(`
+    SELECT *
+    FROM tef_transacoes
+    WHERE id = ?
+  `, [id], (err, row) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+
+    if (!row) {
+      return res.status(404).json({ error: 'Transação TEF não encontrada.' });
+    }
+
+    res.json(row);
+  });
+});
+
+router.get('/venda/:vendaId/comprovantes', (req, res) => {
+  const vendaId = Number(req.params.vendaId);
+
+  db.all(`
+    SELECT
+      id,
+      venda_id,
+      forma_pagamento,
+      valor,
+      tef_transacao_id,
+      tef_nsu,
+      tef_autorizacao,
+      tef_bandeira,
+      tef_adquirente,
+      tef_comprovante_cliente,
+      tef_comprovante_estabelecimento
+    FROM venda_pagamentos
+    WHERE venda_id = ?
+      AND tef_transacao_id IS NOT NULL
+  `, [vendaId], (err, rows) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+
+    res.json(rows || []);
+  });
+});
+
+router.get('/venda/:vendaId/resumo', (req, res) => {
+  const vendaId = Number(req.params.vendaId);
+
+  // TEF: preferir vínculo em venda_pagamentos; fallback para vendas.tef_transacao_id /
+  // tef_transacoes (ex.: recuperação administrativa 51.42 sem espelho em pagamentos).
+  db.get(`
+    SELECT
+      v.id AS venda_id,
+      v.total AS venda_total,
+      v.forma_pagamento AS venda_forma_pagamento,
+      v.data_venda,
+
+      n.numero AS nfce_numero,
+      n.chave_acesso AS nfce_chave,
+      n.status AS nfce_status,
+      n.protocolo AS nfce_protocolo,
+
+      COALESCE(vp.tef_transacao_id, tt.id) AS tef_transacao_id,
+      COALESCE(vp.tef_nsu, tt.nsu) AS tef_nsu,
+      COALESCE(vp.tef_autorizacao, tt.autorizacao) AS tef_autorizacao,
+      COALESCE(vp.tef_bandeira, tt.bandeira) AS tef_bandeira,
+      COALESCE(vp.tef_adquirente, tt.adquirente) AS tef_adquirente
+
+    FROM vendas v
+
+    LEFT JOIN nfce_notas n
+      ON n.venda_id = v.id
+
+    LEFT JOIN venda_pagamentos vp
+      ON vp.venda_id = v.id
+      AND vp.tef_transacao_id IS NOT NULL
+
+    LEFT JOIN tef_transacoes tt
+      ON tt.id = COALESCE(v.tef_transacao_id, vp.tef_transacao_id)
+
+    WHERE v.id = ?
+
+    ORDER BY n.id DESC
+    LIMIT 1
+  `, [vendaId], (err, row) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+
+    if (!row) {
+      return res.status(404).json({ error: 'Venda não encontrada.' });
+    }
+
+    classificarSituacaoFiscalDaVenda(db, vendaId)
+      .then((fiscal) => {
+        res.json({
+          ...row,
+          nfce_situacao_fiscal: fiscal.situacao,
+          nfce_documentada: fiscal.documentada,
+          nfce_exige_recuperacao: fiscal.exige_recuperacao,
+          nfce_classificacao_motivo: fiscal.motivo,
+          nfce_cstats: fiscal.cstats
+        });
+      })
+      .catch((classErr) => res.status(500).json({ error: classErr.message }));
+  });
+});
+
+/**
+ * TEF-25 — EST PDV (gate backend obrigatório; mock UI sem DLL).
+ */
+router.get('/estorno/status', verificarToken, async (req, res) => {
+  try {
+    const {
+      statusBloqueioPdv,
+      montarStatusEstornoPdvCompleto
+    } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const { inspecionarEstadoGatesTef27 } = require('../services/tef/destaxa/destaxaHomologacaoTef27Permit');
+    const { inspecionarSessaoTef28 } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const base = typeof montarStatusEstornoPdvCompleto === 'function'
+      ? await montarStatusEstornoPdvCompleto({
+        venda_id: req.query?.venda_id,
+        tef_transacao_id: req.query?.tef_transacao_id
+      })
+      : statusBloqueioPdv({
+        venda_id: req.query?.venda_id,
+        tef_transacao_id: req.query?.tef_transacao_id
+      });
+    res.json({
+      ...base,
+      tef27: inspecionarEstadoGatesTef27(),
+      tef28: inspecionarSessaoTef28()
+    });
+  } catch (error) {
+    res.status(500).json({ sucesso: false, error: error.message });
+  }
+});
+
+/**
+ * TEF-33/34 — diagnóstico driver EST (STATUS + LOAD opcional; sem TX_START/EST).
+ */
+router.get('/homologacao-tef28/driver-est/diagnostico', verificarToken, async (req, res) => {
+  try {
+    const {
+      diagnosticarDisponibilidadeDriverEstTef28
+    } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const diag = await diagnosticarDisponibilidadeDriverEstTef28({
+      tef_transacao_id: req.query?.tef_transacao_id ?? null,
+      permitirLoadDiagnostico: String(req.query?.load || '1') !== '0',
+      sincronizarHostSeguranca: String(req.query?.sync_security || '1') !== '0'
+    });
+    res.json({
+      sucesso: diag.driverProntoParaEst === true,
+      ...diag,
+      dll_chamada_financeira: false,
+      est_executado: false,
+      crt_chamada: false,
+      permit_consumido: false,
+      tx_start_enviado: false
+    });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      dll_chamada_financeira: false,
+      est_executado: false,
+      crt_chamada: false,
+      permit_consumido: false
+    });
+  }
+});
+
+router.get('/homologacao-tef28/estado-runtime-readonly', verificarToken, (req, res) => {
+  const capturadoEm = new Date().toISOString();
+  try {
+    const {
+      clienteCompartilhadoExistente
+    } = require('../services/tef/destaxa/DestaxaNativeHostClient');
+    const allocatorModule = require('../services/tef/terminalAllocator');
+    const {
+      obterSnapshotTef28ReadOnly
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const cliente = clienteCompartilhadoExistente();
+    const host = cliente && typeof cliente.obterSnapshotReadOnly === 'function'
+      ? cliente.obterSnapshotReadOnly()
+      : null;
+    const allocator = allocatorModule.obterTerminalAllocatorExistente();
+    const allocatorSnapshot = allocator
+      && typeof allocator.obterSnapshotLeasesReadOnly === 'function'
+      ? allocator.obterSnapshotLeasesReadOnly()
+      : null;
+    const runtimeKey = allocatorModule.ISOLATION_POLICIES.destaxa.runtimeKey;
+    const runtimeAcessivel = Boolean(
+      host
+      && host.conectado === true
+      && allocatorSnapshot
+      && Array.isArray(allocatorSnapshot.leases)
+    );
+    const leasesDestaxa = runtimeAcessivel
+      ? allocatorSnapshot.leases.filter((lease) =>
+        lease.runtimeKey === runtimeKey && lease.provedor === 'destaxa' && !lease.liberado)
+      : [];
+    const lease = leasesDestaxa[0] || null;
+    const snapshotTef28 = obterSnapshotTef28ReadOnly({
+      runtimeAcessivel,
+      agoraMs: Date.parse(capturadoEm)
+    });
+
+    res.json({
+      sucesso: true,
+      readOnly: true,
+      runtimeAcessivel,
+      capturadoEm,
+      nativeHost: {
+        status: host ? host.status : 'NOT_VERIFIABLE',
+        estado: host ? host.estado : null,
+        pid: host ? host.pid : null,
+        pronto: host ? host.pronto : false,
+        clienteInicializado: Boolean(cliente),
+        conectado: host ? host.conectado : null,
+        securityBootstrapState: host ? host.securityBootstrapState : null,
+        operacaoEmVoo: host ? host.operacaoEmVoo : false
+      },
+      lease: {
+        status: runtimeAcessivel ? (lease ? 'ACTIVE' : 'NOT_FOUND') : 'NOT_VERIFIABLE',
+        runtimeKey,
+        lease: lease ? {
+          leaseId: lease.leaseId,
+          terminalTefId: lease.terminalTefId,
+          adquiridoEm: lease.adquiridoEm,
+          expiraEm: lease.expiraEm,
+          expirado: lease.expirado,
+          resultadoFinanceiroInconclusivo: lease.resultadoFinanceiroInconclusivo
+        } : null
+      },
+      tef28Status: snapshotTef28.status,
+      ledgerStatus: snapshotTef28.ledgerStatus,
+      ledgerAtualizadoEm: snapshotTef28.ledgerAtualizadoEm,
+      sessao: snapshotTef28.sessao,
+      slotPix: snapshotTef28.slotPix,
+      gates: snapshotTef28.gates,
+      erro: runtimeAcessivel ? null : 'TEF_RUNTIME_NOT_ACCESSIBLE'
+    });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      readOnly: true,
+      runtimeAcessivel: false,
+      capturadoEm,
+      codigo: error.codigo || error.code || 'TEF_RUNTIME_SNAPSHOT_FAILED',
+      error: error.message,
+      nativeHost: { status: 'NOT_VERIFIABLE', estado: null, pid: null, pronto: false },
+      lease: { status: 'NOT_VERIFIABLE', lease: null },
+      tef28Status: 'NOT_VERIFIABLE',
+      ledgerStatus: 'NOT_VERIFIABLE',
+      ledgerAtualizadoEm: null,
+      sessao: { status: 'NOT_VERIFIABLE', ativa: null },
+      slotPix: { status: 'NOT_VERIFIABLE', slotId: 'TEF27-PIX', estado: null, vendaId: null },
+      gates: { status: 'NOT_VERIFIABLE', global: null, sessao: null },
+      erro: error.codigo || error.code || 'TEF_RUNTIME_SNAPSHOT_FAILED'
+    });
+  }
+});
+
+/**
+ * TEF-58 — encerra sessão ATIVA (se houver) e reativa TEF-28 com permits novos.
+ * Não chama DLL / CRT / EST / SEFAZ. Não cria venda. Gate OFF.
+ */
+router.post('/homologacao-tef28/reativar-sessao-tef58', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      reativarSessaoHomologacaoTef58
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef58Reativacao');
+    const {
+      FRASE_CONFIRMACAO_ATIVACAO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    const out = reativarSessaoHomologacaoTef58({
+      ...body,
+      confirmacao_operador: body.confirmacao_operador === true,
+      frase_confirmacao: body.frase_confirmacao || body.frase,
+      usuarioId: req.usuario?.id || req.user?.id || body.usuarioId || null,
+      usuarioNome: body.usuarioNome
+        || body.operador
+        || req.usuario?.nome
+        || req.user?.username
+        || 'homologacao-tef58'
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_CONFIRMACAO_ATIVACAO
+      });
+    }
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF58_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false,
+      vendaCriada: false
+    });
+  }
+});
+
+/**
+ * TEF-60 — libera slot PIX após falha pré-TX (TEF-19 / venda 105).
+ * Não cancela a venda. Não chama DLL / CRT / EST / SEFAZ / FINALIZE.
+ * Não emite novo permit. Gate OFF.
+ */
+router.post('/homologacao-tef28/liberar-pix-tef60', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const path = require('path');
+    const {
+      executarLiberacaoPixPreTxTef60,
+      FRASE_LIBERACAO,
+      VENDA_ALVO,
+      TEF_ALVO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef60LiberacaoPix');
+
+    const body = req.body || {};
+    const dbPath = process.env.CDS_DB_PATH
+      || path.join('C:/ProgramData/MercantilFiscal/dados', 'mercadao.db');
+    let linhaTef19 = null;
+    let venda105 = null;
+    let pagamentos = [];
+    try {
+      const db = new DatabaseSync(dbPath, { readOnly: true });
+      try {
+        linhaTef19 = db.prepare(`
+          SELECT id, venda_id, tipo, valor, status, nsu, autorizacao, codigo_resposta,
+                 mensagem_resposta, provedor, idempotency_key, codigo_transacao
+          FROM tef_transacoes WHERE id = ?
+        `).get(TEF_ALVO);
+        venda105 = db.prepare(`
+          SELECT id, status, status_pagamento, cancelada, tef_transacao_id, total
+          FROM vendas WHERE id = ?
+        `).get(VENDA_ALVO);
+        pagamentos = db.prepare(`
+          SELECT id, venda_id, valor, forma_pagamento
+          FROM venda_pagamentos WHERE venda_id = ?
+        `).all(VENDA_ALVO);
+      } finally {
+        db.close();
+      }
+    } catch (_) {
+      // snapshot DB opcional — ledger ainda pode liberar se evidências explícitas ok
+    }
+
+    const out = executarLiberacaoPixPreTxTef60({
+      ...body,
+      operador: body.operador
+        || req.usuario?.nome
+        || req.usuario?.usuario
+        || req.user?.username
+        || 'operador',
+      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true
+        || body.confirmacao_explicita === true,
+      evidencia_sem_tx_start: body.evidencia_sem_tx_start === true,
+      evidencia_sem_nsu_txid: body.evidencia_sem_nsu_txid === true,
+      evidencia_sem_pagamento_venda: body.evidencia_sem_pagamento_venda === true,
+      evidencia_com_tx_start: body.evidencia_com_tx_start === true,
+      evidencia_com_nsu_txid: body.evidencia_com_nsu_txid === true,
+      evidencia_com_pagamento: body.evidencia_com_pagamento === true,
+      estado_realmente_inconclusivo: body.estado_realmente_inconclusivo === true
+    }, {
+      linhaTef19,
+      venda105,
+      pagamentos
+    });
+
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_LIBERACAO
+      });
+    }
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF60_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false,
+      novoPermitEmitido: false,
+      vendaCancelada: false
+    });
+  }
+});
+
+/**
+ * TEF-65 — reconcilia somente o ledger da aprovação já persistida TEF 18/venda 102.
+ * Evidências são lidas na conexão oficial dentro de transação; lease não é alterada.
+ */
+router.post('/homologacao-tef28/reconciliar-credito-tef65', autorizarCancelamentoTef, async (req, res) => {
+  let transacaoAberta = false;
+  const executar = (sql, params = []) => new Promise((resolve, reject) => {
+    db.run(sql, params, (error) => (error ? reject(error) : resolve()));
+  });
+  const obter = (sql, params = []) => new Promise((resolve, reject) => {
+    db.get(sql, params, (error, row) => (error ? reject(error) : resolve(row)));
+  });
+  const listar = (sql, params = []) => new Promise((resolve, reject) => {
+    db.all(sql, params, (error, rows) => (error ? reject(error) : resolve(rows)));
+  });
+
+  try {
+    const {
+      executarReconciliacaoAdministrativaTef65,
+      VENDA_ALVO,
+      TEF_ALVO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef65Reconciliacao');
+    await executar('BEGIN');
+    transacaoAberta = true;
+
+    const evidencias = {
+      tef: await obter(`
+        SELECT id, venda_id, tipo, valor, status, provedor, nsu, autorizacao,
+               comprovante_cliente, comprovante_estabelecimento
+        FROM tef_transacoes WHERE id = ?
+      `, [TEF_ALVO]),
+      venda: await obter(`
+        SELECT id, status, status_pagamento, cancelada, tef_transacao_id,
+               total, valor_fiscal
+        FROM vendas WHERE id = ?
+      `, [VENDA_ALVO]),
+      transacoesVenda: await listar(`
+        SELECT id, venda_id FROM tef_transacoes WHERE venda_id = ? ORDER BY id
+      `, [VENDA_ALVO]),
+      pagamentos: await listar(`
+        SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, tef_nsu,
+               tef_autorizacao, tef_comprovante_cliente,
+               tef_comprovante_estabelecimento
+        FROM venda_pagamentos WHERE venda_id = ?
+      `, [VENDA_ALVO]),
+      recebimentos: await listar(`
+        SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, nsu,
+               autorizacao, status
+        FROM venda_recebimentos WHERE venda_id = ?
+      `, [VENDA_ALVO]),
+      logs: await listar(`
+        SELECT id, tipo FROM tef_logs WHERE transacao_id = ? ORDER BY id
+      `, [TEF_ALVO])
+    };
+
+    const body = req.body || {};
+    const operador = {
+      usuarioId: req.usuario?.id || req.user?.id || req.user?.usuario_id || null,
+      usuarioNome: req.usuario?.nome
+        || req.usuario?.usuario
+        || req.user?.username
+        || req.user?.nome
+        || null
+    };
+    const out = executarReconciliacaoAdministrativaTef65({
+      venda_id: body.venda_id,
+      transacao_id: body.transacao_id,
+      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true,
+      confirmacao_reconciliacao: body.confirmacao_reconciliacao,
+      operador
+    }, { evidencias });
+
+    await executar('COMMIT');
+    transacaoAberta = false;
+    if (!out.ok) return res.status(400).json({ sucesso: false, ...out });
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    if (transacaoAberta) {
+      try {
+        await executar('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Falha ao reverter transação de leitura TEF-65:', rollbackError);
+      }
+    }
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF65_ERRO',
+      dll_chamada_financeira: false,
+      transactionAttempted: false,
+      est_executado: false
+    });
+  }
+});
+
+/**
+ * TEF-57 — cancela venda 99 (aguardando, sem TEF) e libera slot crédito sem TX.
+ * Não chama DLL / CRT / EST / SEFAZ. Não emite novo permit. Gate OFF.
+ */
+router.post('/homologacao-tef28/liberar-credito-tef57', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const {
+      executarEncerramentoTef57,
+      FRASE_LIBERACAO
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef57Encerramento');
+    const body = req.body || {};
+    const out = await executarEncerramentoTef57({
+      ...body,
+      operador: body.operador
+        || req.usuario?.nome
+        || req.usuario?.usuario
+        || req.user?.username
+        || 'operador',
+      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true
+        || body.confirmacao_explicita === true,
+      evidencia_sem_tx_financeira: body.evidencia_sem_tx_financeira === true
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_LIBERACAO
+      });
+    }
+    return res.json({ sucesso: true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF57_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false,
+      novoPermitEmitido: false
+    });
+  }
+});
+
+/**
+ * TEF-54 — encerramento administrativo TEF-17 crédito inconclusivo (INEXISTENT).
+ * Não chama DLL / CRT / EST / SEFAZ. Não liga gate global.
+ */
+router.post('/homologacao-tef28/encerrar-credito-tef54', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const path = require('path');
+    const {
+      executarEncerramentoAdministrativoTef54,
+      FRASE_ENCERRAMENTO,
+      OPERACAO_AUTORIZADA_TEF54
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef54Encerramento');
+    const {
+      persistirTef54SqliteSync
+    } = require('../services/tef/tefReconciliacaoAdministrativaTef54');
+
+    const body = req.body || {};
+    const dbPath = process.env.CDS_DB_PATH
+      || path.join('C:/ProgramData/MercantilFiscal/dados', 'mercadao.db');
+    const db = new DatabaseSync(dbPath);
+    try {
+      const linha = db.prepare(`
+        SELECT id, venda_id, tipo, valor, status, nsu, autorizacao, provedor,
+               idempotency_key, codigo_transacao, mensagem_resposta,
+               criado_em, atualizado_em
+        FROM tef_transacoes WHERE id = ?
+      `).get(OPERACAO_AUTORIZADA_TEF54.id);
+      const venda97 = db.prepare(`
+        SELECT id, status, status_pagamento, tef_transacao_id, total
+        FROM vendas WHERE id = ?
+      `).get(OPERACAO_AUTORIZADA_TEF54.vendaId);
+
+      const out = executarEncerramentoAdministrativoTef54({
+        ...body,
+        operador: body.operador
+          || req.usuario?.nome
+          || req.usuario?.usuario
+          || req.user?.username
+          || 'operador',
+        confirmacao_explicita_operador: body.confirmacao_explicita_operador === true
+          || body.confirmacao_explicita === true,
+        evidencia_destaxa_78: body.evidencia_destaxa_78 === true,
+        evidencia_sem_autorizacao_financeira: body.evidencia_sem_autorizacao_financeira === true
+      }, {
+        linhaTef17: linha,
+        venda97,
+        persistirTef: (args) => persistirTef54SqliteSync(db, args)
+      });
+
+      if (!out.ok) {
+        return res.status(400).json({
+          sucesso: false,
+          ...out,
+          fraseEsperada: FRASE_ENCERRAMENTO
+        });
+      }
+      return res.json({ sucesso: true, ...out });
+    } finally {
+      try { db.close(); } catch (_) { /* ignore */ }
+    }
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.code || 'TEF54_ERRO',
+      dll_chamada: false,
+      transactionAttempted: false
+    });
+  }
+});
+
+/**
+ * TEF-34 — reconciliação administrativa EST RECUSADO sem TX financeira.
+ * Não chama DLL / CRT / EST.
+ */
+router.post('/homologacao-tef28/reconciliar-est-sem-tx', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      reconciliarEstRecusadoSemTxFinanceiraTef34,
+      FRASE_RECONCILIACAO_EST_SEM_TX
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    const out = reconciliarEstRecusadoSemTxFinanceiraTef34({
+      ...body,
+      operador: {
+        usuarioId: req.usuario?.id || null,
+        usuarioNome: req.usuario?.nome || req.usuario?.usuario || null
+      }
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_RECONCILIACAO_EST_SEM_TX,
+        dll_chamada_financeira: false,
+        est_executado: false,
+        crt_chamada: false
+      });
+    }
+    return res.json({
+      sucesso: true,
+      ...out
+    });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      dll_chamada_financeira: false,
+      est_executado: false,
+      crt_chamada: false
+    });
+  }
+});
+
+/** TEF-27 — inspeção do plano de liberação restrita (sempre leitura; operacional OFF). */
+router.get('/homologacao-tef27/status', verificarToken, (req, res) => {
+  try {
+    const {
+      inspecionarEstadoGatesTef27,
+      assertGatesNaoLigadosPorTef27
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef27Permit');
+    res.json({
+      sucesso: true,
+      ...inspecionarEstadoGatesTef27(),
+      assert: assertGatesNaoLigadosPorTef27(),
+      dll_chamada: false,
+      sefaz_acionada: false
+    });
+  } catch (error) {
+    res.status(500).json({ sucesso: false, error: error.message });
+  }
+});
+
+/** TEF-27 — avalia pedido proposto sem executar (liberação operacional permanece OFF). */
+router.post('/homologacao-tef27/avaliar', verificarToken, (req, res) => {
+  try {
+    const { avaliarPedidoHomologacaoTef27 } = require('../services/tef/destaxa/destaxaHomologacaoTef27Permit');
+    const out = avaliarPedidoHomologacaoTef27(req.body || {});
+    res.status(200).json(out);
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      permitidoExecutar: false,
+      dll_chamada: false,
+      sefaz_acionada: false,
+      error: error.message
+    });
+  }
+});
+
+/** TEF-28 — status da sessão restrita (gates globais OFF). */
+router.get('/homologacao-tef28/status', verificarToken, (req, res) => {
+  try {
+    const {
+      inspecionarSessaoTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    res.json({ sucesso: true, ...inspecionarSessaoTef28() });
+  } catch (error) {
+    res.status(500).json({ sucesso: false, error: error.message, dll_chamada: false });
+  }
+});
+
+/**
+ * TEF-53 — decisão Sim/Não de liberação restrita (gate global permanece OFF).
+ * Não executa TX_START/DLL. Não desbloqueia slot inconclusivo.
+ */
+router.post('/homologacao-tef28/decidir-liberacao-gate', verificarToken, async (req, res) => {
+  try {
+    const {
+      avaliarDecisaoLiberacaoGateHomologacaoTef53
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef53Decisao');
+    const body = req.body || {};
+    let pendenciasInconclusivas = Array.isArray(body.pendenciasInconclusivas)
+      ? body.pendenciasInconclusivas
+      : null;
+    if (!pendenciasInconclusivas) {
+      try {
+        const tefPendenciasService = require('../services/tef/tefPendenciasService');
+        if (typeof tefPendenciasService.listarPendenciasOperacionais === 'function') {
+          const lista = await tefPendenciasService.listarPendenciasOperacionais();
+          pendenciasInconclusivas = Array.isArray(lista?.pendencias)
+            ? lista.pendencias
+            : (Array.isArray(lista) ? lista : []);
+        }
+      } catch (_) {
+        pendenciasInconclusivas = [];
+      }
+    }
+    const out = avaliarDecisaoLiberacaoGateHomologacaoTef53({
+      ...body,
+      pendenciasInconclusivas
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef53_decidir_liberacao_gate',
+      referencia_tipo: 'tef28_slot',
+      referencia_id: null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        liberar: body.liberar_gate_homologacao === true,
+        modalidade: body.modalidade || body.tipo || null,
+        slot_id: body.slot_id || null,
+        venda_id: body.venda_id || null,
+        dll_chamada: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json({ sucesso: out.ok === true, ...out });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      ok: false,
+      error: error.message,
+      dll_chamada: false,
+      transactionAttempted: false
+    });
+  }
+});
+
+/**
+ * TEF-28 — ativação operacional autenticada (senha admin / cancelar_tef).
+ * Não liga DESTAXA_REAL_TRANSACTION_ENABLED. Não executa CRT/EST/PIX.
+ */
+router.post('/homologacao-tef28/ativar', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      ativarSessaoTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const out = ativarSessaoTef28({
+      ...(req.body || {}),
+      usuarioId: req.user?.id || req.user?.usuario_id || null,
+      usuarioNome: req.user?.username || req.user?.nome || null
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_ativar',
+      referencia_tipo: 'tef28_sessao',
+      referencia_id: null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        sessaoId: out.sessao?.id || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
+  }
+});
+
+router.post('/homologacao-tef28/encerrar', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    let recuperacaoSlots;
+    try {
+      const { obterDestaxaSlotRecoveryService } = require('../services/tef/destaxa/destaxaSlotRecoveryService');
+      recuperacaoSlots = await obterDestaxaSlotRecoveryService().reconciliarTodos();
+    } catch (error) {
+      recuperacaoSlots = {
+        status: 'ERROR',
+        codigo: error.codigo || error.code || 'TEF28_SLOT_RECOVERY_ERRO',
+        mensagem: error.message || 'Falha ao reconciliar slots antes do encerramento.'
+      };
+    }
+    const {
+      encerrarSessaoTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const out = encerrarSessaoTef28({
+      ...(req.body || {}),
+      usuarioId: req.user?.id || req.user?.usuario_id || null,
+      usuarioNome: req.user?.username || req.user?.nome || null
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_encerrar',
+      referencia_tipo: 'tef28_sessao',
+      referencia_id: null,
+      detalhes: { ok: out.ok === true, motivo: req.body?.motivo || null },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json({ ...out, recuperacao_slots: recuperacaoSlots });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
+  }
+});
+
+router.post('/homologacao-tef28/vincular-venda', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      vincularVendaAoSlotTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const out = vincularVendaAoSlotTef28(req.body || {});
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
+  }
+});
+
+router.post('/homologacao-tef28/consumir-permit', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      consumirPermitFaseTef28Atomico
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const out = consumirPermitFaseTef28Atomico(req.body || {});
+    res.status(out.ok ? 200 : 400).json({ ...out, dll_chamada: false, sefaz_acionada: false });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
+  }
+});
+
+router.post('/homologacao-tef28/registrar-resultado', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { obterDestaxaSlotRecoveryService } = require('../services/tef/destaxa/destaxaSlotRecoveryService');
+    const body = req.body || {};
+    const out = await obterDestaxaSlotRecoveryService().reconciliarSlot(body.slot_id, {
+      vendaId: body.venda_id,
+      tefTransacaoId: body.tef_transacao_id
+    });
+    res.status(out.ok ? 200 : 400).json({
+      ...out,
+      resultado_informado_ignorado: true,
+      dll_chamada: false,
+      sefaz_acionada: false
+    });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false });
+  }
+});
+
+/**
+ * TEF-30 — sincroniza CRT já confirmado no slot (ex.: venda 87 / TEF 15).
+ * Não inicia CRT/EST; não liga gates.
+ */
+router.post('/homologacao-tef28/sincronizar-crt-confirmado', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const {
+      sincronizarCrtConfirmadoHomologacaoTef28
+    } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const out = await sincronizarCrtConfirmadoHomologacaoTef28(req.body || {}, {
+      origemTef28Autenticada: true,
+      usuarioId: req.user?.id || req.user?.usuario_id || null
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_sincronizar_crt',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number(req.body?.tef_transacao_id) || null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        venda_id: Number(req.body?.venda_id) || null,
+        slot_id: req.body?.slot_id || null,
+        crt_chamada: false,
+        est_executado: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false, crt_chamada: false });
+  }
+});
+
+/**
+ * TEF-28/29 — EST via permit tipado.
+ * Ctx server-side apenas: origem autenticada. NÃO aceita executarCicloReal/modo/forcar_real do body.
+ * Ciclo real só se sessão TEF-28 + permit + vínculo + driver Destaxa resolvido no servidor.
+ */
+router.post('/homologacao-tef28/estorno/iniciar', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const {
+      iniciarEstornoHomologacaoTef28
+    } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const {
+      detectarContornoCliente
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    if (detectarContornoCliente(body)) {
+      return res.status(400).json({
+        sucesso: false,
+        cancelConfirmed: false,
+        codigo: 'TEF28_CONTORNO_CLIENTE_RECUSADO',
+        mensagem: 'Payload não autoriza EST (executarCicloReal/modo/forcar_real/driver/GO recusados).',
+        dll_chamada: false,
+        autorizacao_financeira_via_payload: false
+      });
+    }
+
+    // TEF-37 — nunca repassa permitirExecucaoEstReal do body; GO só via ledger/harness.
+    const out = await iniciarEstornoHomologacaoTef28(body, {
+      origemTef28Autenticada: true,
+      usuarioId: req.user?.id || req.user?.usuario_id || null
+    });
+    const ambienteSemDriver = out.codigo === 'TEF28_EST_AMBIENTE_SEM_DRIVER'
+      || out.codigo === 'TEF28_EST_DRIVER_FALHA';
+    res.status(out.sucesso || out.cancelConfirmed ? 200 : (ambienteSemDriver ? 503 : 400)).json(out);
+  } catch (error) {
+    console.error('[TEF28] estorno/iniciar 500', error);
+    res.status(500).json({
+      sucesso: false,
+      codigo: error.codigo || 'TEF28_ESTORNO_INICIAR_EXCEPTION',
+      error: error.message,
+      mensagem: error.message,
+      dll_chamada: false,
+      dll_chamada_financeira: false,
+      est_executado: false,
+      crt_chamada: false
+    });
+  }
+});
+
+/**
+ * TEF-37 — emite GO one-shot EST real (não executa EST/CRT).
+ */
+router.post('/homologacao-tef28/go-est-real', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      emitirGoEstRealTef37,
+      FRASE_GO_EST_REAL
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef37GoEst');
+    const body = req.body || {};
+    const out = emitirGoEstRealTef37({
+      ...body,
+      operador: {
+        usuarioId: req.usuario?.id || req.user?.id || null,
+        usuarioNome: req.usuario?.nome || req.user?.nome || req.user?.usuario || null
+      }
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        fraseEsperada: FRASE_GO_EST_REAL,
+        dll_chamada_financeira: false,
+        est_executado: false,
+        crt_chamada: false
+      });
+    }
+    return res.json({
+      sucesso: true,
+      ...out
+    });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      dll_chamada_financeira: false,
+      est_executado: false,
+      crt_chamada: false
+    });
+  }
+});
+
+/** TEF-37 — inspeção do GO EST real (sem execução). */
+router.get('/homologacao-tef28/go-est-real', verificarToken, (req, res) => {
+  try {
+    const {
+      inspecionarGoEstRealTef37
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef37GoEst');
+    const out = inspecionarGoEstRealTef37();
+    res.json({ sucesso: true, ...out });
+  } catch (error) {
+    res.status(500).json({ sucesso: false, error: error.message });
+  }
+});
+
+/** TEF-28 — devolução PIX (nunca EST Destaxa). */
+router.post('/homologacao-tef28/pix/devolucao', autorizarCancelamentoTef, (req, res) => {
+  try {
+    const {
+      iniciarDevolucaoPixHomologacaoTef28
+    } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const out = iniciarDevolucaoPixHomologacaoTef28(req.body || {}, {
+      origemTef28Autenticada: true,
+      usuarioId: req.user?.id || req.user?.usuario_id || null
+    });
+    res.status(out.sucesso ? 200 : 400).json(out);
+  } catch (error) {
+    res.status(500).json({ sucesso: false, error: error.message, dll_chamada: false, est_destaxa_chamado: false });
+  }
+});
+
+router.post('/estorno/iniciar', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { iniciarEstornoPdv } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const resultado = await iniciarEstornoPdv(req.body || {}, {
+      usuarioId: req.user?.id || req.user?.usuario_id || null
+    });
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'estorno_pdv_iniciar',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number(req.body?.tef_transacao_id) || null,
+      detalhes: {
+        modo: req.body?.modo || null,
+        codigo: resultado?.codigo || null,
+        estado: resultado?.estado || null,
+        cancelConfirmed: resultado?.cancelConfirmed === true,
+        dll_chamada: resultado?.dll_chamada === true,
+        venda_id: Number(req.body?.venda_id) || null,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro ao gravar auditoria EST PDV:', auditErr));
+
+    const statusHttp = resultado?.codigo === 'DESTAXA_EST_CONTORNO_RECUSADO'
+      ? 403
+      : (resultado?.sucesso ? 200 : 200);
+    res.status(statusHttp).json(resultado);
+  } catch (error) {
+    console.error('Erro EST PDV iniciar:', error);
+    res.status(500).json({
+      sucesso: false,
+      cancelConfirmed: false,
+      dll_chamada: false,
+      error: error.message || 'Erro ao iniciar EST no PDV.'
+    });
+  }
+});
+
+router.post('/cancelar', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const { transacao_id, motivo } = req.body;
+
+    if (!transacao_id) {
+      return res.status(400).json({ error: 'transacao_id é obrigatório.' });
+    }
+
+    const resultado = await tefService.cancelarPagamento(
+      Number(transacao_id),
+      motivo || 'Cancelamento da venda'
+    );
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'cancelar_pagamento',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number(transacao_id),
+      detalhes: {
+        resultado: resultado?.sucesso === true && resultado?.cancelConfirmed !== false
+          ? 'CONFIRMADO'
+          : 'NAO_CONFIRMADO',
+        codigo: resultado?.codigo || null,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro ao gravar auditoria TEF cancelar:', auditErr));
+
+    res.json(resultado);
+
+  } catch (error) {
+    console.error('Erro ao cancelar TEF:', error);
+    const transacaoId = Number(req.body?.transacao_id);
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'cancelar_pagamento',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number.isSafeInteger(transacaoId) && transacaoId > 0 ? transacaoId : null,
+      detalhes: {
+        resultado: 'ERRO',
+        motivo: 'FALHA_EXECUCAO_CANCELAMENTO',
+        codigo: error.code || null,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro ao gravar auditoria TEF cancelar:', auditErr));
+    res.status(500).json({
+      error: error.message || 'Erro ao cancelar TEF.'
+    });
+  }
+});
+
+router.get('/transacoes/recentes', (req, res) => {
+  const limit = Number(req.query.limit) || 20;
+  const apenasIntegradas = req.query.apenas_integradas === '1' || req.query.apenas_integradas === 'true';
+
+  const sql = apenasIntegradas
+    ? `SELECT * FROM tef_transacoes WHERE venda_id IS NOT NULL ORDER BY criado_em DESC LIMIT ?`
+    : `SELECT * FROM tef_transacoes ORDER BY criado_em DESC LIMIT ?`;
+
+  db.all(sql, [limit], (err, rows) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+
+    res.json(rows || []);
+  });
+});
+
+router.get('/pinpads-catalogo', async (req, res) => {
+  try {
+    const pinpadCatalogService = require('../services/tef/pinpadCatalogService');
+    const pinpads = await pinpadCatalogService.listarCatalogoAtivo();
+    res.json({ sucesso: true, pinpads });
+  } catch (error) {
+    res.status(500).json({ sucesso: false, erro: error.message });
+  }
+});
+
+/** RC5 — Discovery de PinPads via Motor (IntegrationService), sem duplicar enumeração. */
+router.post('/equipamentos/descobrir', verificarToken, async (req, res) => {
+  try {
+    const { modulos } = require('../services/equipamentos-integracao');
+    const data = await modulos.tef.descobrirPinpads(req.user || { perfil: 'SUPER_ADMIN' }, req.body || {});
+    res.json({ sucesso: true, ...data });
+  } catch (error) {
+    console.error('Erro Discovery TEF via integração:', error);
+    res.status(error.statusCode || 500).json({ sucesso: false, erro: error.message || 'Erro na descoberta.' });
+  }
+});
+
+router.get('/diagnostico-sdk', async (req, res) => {
+  try {
+    const sdks = sdkDetector.localizarSDKs();
+
+    return res.json({
+      sucesso: true,
+      encontrados: sdks
+    });
+
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      erro: error.message
+    });
+  }
+});
+
+router.get('/diagnostico', async (req, res) => {
+  try {
+    const sdks = sdkDetector.localizarSDKs();
+
+    res.json({
+      sucesso: true,
+      sdkEncontrado: sdks.length > 0,
+      sdks
+    });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      erro: error.message
+    });
+  }
+});
+
+router.get('/diagnostico-completo', async (req, res) => {
+  try {
+    const relatorio = await tefDiagnosticoService.executarDiagnosticoCompleto();
+    res.json(relatorio);
+  } catch (error) {
+    console.error('Erro diagnóstico TEF completo:', error);
+    res.status(500).json({
+      sucesso: false,
+      erro: error.message
+    });
+  }
+});
+
+router.get('/eventos', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const enviar = (evento, payload) => {
+    res.write(`event: ${evento}\ndata: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  const onPinpad = (payload) => enviar('pinpad', payload);
+  const onEstado = (payload) => enviar('estado', payload);
+  const onErro = (payload) => enviar('erro', payload);
+
+  tefEvents.onPinpad(onPinpad);
+  tefEvents.onEstado(onEstado);
+  tefEvents.onErro(onErro);
+
+  enviar('conectado', { mensagem: 'Stream de eventos TEF ativo', timestamp: new Date().toISOString() });
+
+  req.on('close', () => {
+    tefEvents.off('pinpad', onPinpad);
+    tefEvents.off('estado', onEstado);
+    tefEvents.off('erro', onErro);
+  });
+});
+
+router.get('/transacoes-pendentes', async (req, res) => {
+  try {
+    const tefPendenciasService = require('../services/tef/tefPendenciasService');
+    const relatorio = await tefPendenciasService.listarPendenciasOperacionais({ db });
+    res.json(relatorio);
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      erro: error.message
+    });
+  }
+});
+
+/** Lote automático desativado (TEF-14) — risco de aprovar/descartar inconclusivas. */
+router.post('/reconciliar-pendentes', async (req, res) => {
+  const tefPendenciasService = require('../services/tef/tefPendenciasService');
+  const recusa = tefPendenciasService.rejeitarReconcilicaoEmLoteAutomatica();
+  return res.status(409).json(recusa);
+});
+
+/**
+ * Reconciliação explícita de uma pendência (operador).
+ * Body: { financialState, observacao, confirmacao_explicita: true }
+ */
+router.post('/transacao/:id/reconciliar', async (req, res) => {
+  try {
+    const tefPendenciasService = require('../services/tef/tefPendenciasService');
+    const transacaoId = Number(req.params.id);
+    if (!Number.isFinite(transacaoId) || transacaoId <= 0) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: 'TEF_RECONCILIACAO_INVALIDA',
+        erro: 'ID de transação inválido'
+      });
+    }
+
+    const financialState = req.body?.financialState;
+    const observacao = req.body?.observacao;
+    const confirmacao = req.body?.confirmacao_explicita === true;
+    const usuario = req.user?.username
+      || req.user?.nome
+      || (req.user?.id != null ? String(req.user.id) : null);
+    if (!usuario) {
+      return res.status(401).json({
+        sucesso: false,
+        codigo: 'TEF_RECONCILIACAO_OPERADOR_NAO_AUTENTICADO',
+        erro: 'Reconciliação exige identidade de operador autenticada'
+      });
+    }
+
+    const resultado = await tefPendenciasService.reconciliarExplicita({
+      transacaoId,
+      financialState,
+      usuario,
+      observacao,
+      confirmacao_explicita: confirmacao
+    });
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || null,
+      usuario_nome: usuario,
+      modulo: 'tef',
+      acao: 'reconciliar_pendencia_explicita',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: transacaoId,
+      detalhes: {
+        financialState,
+        confirmacao_explicita: true,
+        travaLiberada: resultado.travaLiberada === true
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro auditoria TEF reconciliar:', auditErr));
+
+    res.json(resultado);
+  } catch (error) {
+    const codigo = error.code || 'TEF_RECONCILIACAO_FALHOU';
+    const statusHttp = codigo === 'TEF_RECONCILIACAO_PREMATURA'
+      || codigo === 'TEF_LIBERACAO_INCONCLUSIVA_PROIBIDA'
+      ? 409
+      : (codigo.startsWith('TEF_RECONCILIACAO') ? 400 : 500);
+    res.status(statusHttp).json({
+      sucesso: false,
+      codigo,
+      erro: error.message
+    });
+  }
+});
+
+/** Tentativa de liberar inconclusiva — sempre recusada (evidência operacional). */
+router.post('/pendencias/liberar-inconclusiva', async (req, res) => {
+  const tefPendenciasService = require('../services/tef/tefPendenciasService');
+  const recusa = tefPendenciasService.tentarLiberarInconclusiva();
+  return res.status(409).json(recusa);
+});
+
+router.get('/monitor-status', async (req, res) => {
+  try {
+    const tefMonitorService = require('../services/tef/tefMonitorService');
+    
+    // Verificar se o monitor está respondendo
+    const status = await tefMonitorService.obterStatusMonitor();
+    
+    res.json({
+      sucesso: true,
+      monitor_ativo: true,
+      status
+    });
+  } catch (error) {
+    console.error('Erro ao verificar status do monitor:', error);
+    res.json({
+      sucesso: false,
+      monitor_ativo: false,
+      erro: error.message
+    });
+  }
+});
+
+router.get('/venda-integrada', async (req, res) => {
+  try {
+    // Verificar se há vínculo entre venda_pagamentos e tef_transacoes
+    db.get(`
+      SELECT COUNT(*) as total
+      FROM venda_pagamentos vp
+      INNER JOIN tef_transacoes tt ON vp.tef_transacao_id = tt.id
+      WHERE vp.tef_transacao_id IS NOT NULL
+    `, [], (err, row) => {
+      if (err) {
+        return res.status(500).json({
+          sucesso: false,
+          erro: err.message
+        });
+      }
+
+      const integrada = (row?.total || 0) > 0;
+      
+      res.json({
+        sucesso: true,
+        integrada,
+        total_vinculos: row?.total || 0
+      });
+    });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      erro: error.message
+    });
+  }
+});
+
+router.get('/conciliacao', async (req, res) => {
+  try {
+    const { data_inicio, data_fim } = req.query;
+    
+    const dataInicio = data_inicio || new Date().toISOString().split('T')[0];
+    const dataFim = data_fim || new Date().toISOString().split('T')[0];
+    
+    const resultado = await tefConciliacaoService.executarConciliacao(dataInicio, dataFim);
+    
+    res.json(resultado);
+  } catch (error) {
+    console.error('Erro ao executar conciliação TEF:', error);
+    res.status(500).json({
+      sucesso: false,
+      erro: error.message
+    });
+  }
+});
+
+router.post('/transacao/:id/reimprimir', async (req, res) => {
+  try {
+    const transacaoId = Number(req.params.id);
+    const { tipo } = req.body;
+
+    if (!tipo || !['cliente', 'loja'].includes(tipo)) {
+      return res.status(400).json({ error: 'Tipo inválido. Use "cliente" ou "loja".' });
+    }
+
+    const resultado = await tefService.reimprimirPagamento(transacaoId, tipo);
+
+    if (!resultado.sucesso) {
+      return res.status(400).json({
+        sucesso: false,
+        error: resultado.mensagem || 'Comprovante não disponível.'
+      });
+    }
+
+    res.json({
+      sucesso: true,
+      tipo,
+      comprovante: resultado.comprovante,
+      mensagem: resultado.mensagem
+    });
+  } catch (error) {
+    console.error('Erro ao reimprimir comprovante:', error);
+    res.status(500).json({
+      error: error.message || 'Erro ao reimprimir comprovante.'
+    });
+  }
+});
+
+module.exports = router;

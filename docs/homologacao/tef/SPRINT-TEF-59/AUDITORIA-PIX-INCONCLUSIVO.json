@@ -1,0 +1,474 @@
+{
+  "geradoEm": "2026-12-02T13:47:47.310Z",
+  "sprint": "TEF-59",
+  "modo": "somente_leitura",
+  "gate": "0",
+  "sessao": {
+    "id": "sessao_86236a12719949cd68de97b9",
+    "status": "ATIVA",
+    "ledgerPath": "C:\\Users\\cicer\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json"
+  },
+  "pixSlot": {
+    "slotId": "TEF27-PIX",
+    "modalidade": "pix",
+    "valorCentavos": 100,
+    "produtoReferencia": "lixa d’água nº 120",
+    "estado": "PAGAMENTO_EM_CURSO",
+    "vendaId": 105,
+    "tefTransacaoId": null,
+    "proibeChamarEstDestaxa": true,
+    "fases": {
+      "PAGAMENTO": {
+        "permitId": "permit_03a2b39a817b67304e242a9a",
+        "slotId": "TEF27-PIX",
+        "fase": "PAGAMENTO",
+        "modalidade": "pix",
+        "operacao": "PIX",
+        "valorCentavos": 100,
+        "status": "CONSUMED",
+        "emitidoEm": "2026-12-02T13:07:17.051Z",
+        "consumidoEm": "2026-12-02T13:39:28.940Z",
+        "resultado": null,
+        "bloqueadoMotivo": null
+      },
+      "DEVOLUCAO_PIX": {
+        "permitId": "permit_b013e225a9fdea0f3bd2b1c6",
+        "slotId": "TEF27-PIX",
+        "fase": "DEVOLUCAO_PIX",
+        "modalidade": "pix",
+        "operacao": "DEVOLUCAO_PIX",
+        "valorCentavos": 100,
+        "status": "ISSUED",
+        "emitidoEm": "2026-12-02T13:07:17.051Z",
+        "consumidoEm": null,
+        "resultado": null,
+        "bloqueadoMotivo": null
+      }
+    }
+  },
+  "tefsPix": [
+    {
+      "id": 19,
+      "venda_id": 105,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "erro",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-e7b23d21-cac7-4c27-adbf-8f302c894f3d",
+      "codigo_transacao": "op_2d743698f191_4d9617f63babcad1",
+      "criado_em": "2026-12-02 13:39:28",
+      "atualizado_em": "2026-12-02 13:39:29"
+    }
+  ],
+  "tefsRecentes": [
+    {
+      "id": 19,
+      "venda_id": 105,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "erro",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-e7b23d21-cac7-4c27-adbf-8f302c894f3d",
+      "criado_em": "2026-12-02 13:39:28",
+      "atualizado_em": "2026-12-02 13:39:29"
+    },
+    {
+      "id": 18,
+      "venda_id": 102,
+      "tipo": "cartao_credito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2928",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-a38aa380-2331-4e23-a0a9-05b6ec6c0af0",
+      "criado_em": "2026-12-02 13:12:59",
+      "atualizado_em": "2026-12-02 13:14:21"
+    },
+    {
+      "id": 17,
+      "venda_id": 97,
+      "tipo": "cartao_credito",
+      "valor": 1,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": "78",
+      "mensagem_resposta": "RECONCILIACAO_ADMINISTRATIVA TEF-54 INEXISTENT/nao_realizada — Destaxa 78 (cancelada pela Aplicação Comercial / timeout AC); sem NSU/autorização; sem nova TX.",
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-ceb63428-32ef-425f-be89-4edd1210365c",
+      "criado_em": "2026-12-02 11:57:24",
+      "atualizado_em": "2026-12-02 12:42:13"
+    },
+    {
+      "id": 16,
+      "venda_id": 96,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2915",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-97a0ba3a-ae1e-4f09-bf52-352dde5818c1",
+      "criado_em": "2026-12-02 11:50:31",
+      "atualizado_em": "2026-12-02 11:51:01"
+    },
+    {
+      "id": 15,
+      "venda_id": 87,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2906",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-d45dbc37-86cf-42ce-86b8-897d7b396bcd",
+      "criado_em": "2026-12-01 19:29:13",
+      "atualizado_em": "2026-12-01 19:29:39"
+    },
+    {
+      "id": 14,
+      "venda_id": 86,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2904",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-11a1222c-845a-4e0d-b709-62a7ce72eaa7",
+      "criado_em": "2026-12-01 17:12:07",
+      "atualizado_em": "2026-12-01 17:12:32"
+    },
+    {
+      "id": 13,
+      "venda_id": 83,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-581823e1-0acd-4a5b-9b2b-2f4c1f4c04ad",
+      "criado_em": "2026-12-01 14:58:05",
+      "atualizado_em": "2026-12-01 16:15:34"
+    },
+    {
+      "id": 12,
+      "venda_id": 80,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "negado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-997e2eff-e166-40ea-8e05-d771abb541a3",
+      "criado_em": "2026-12-01 13:29:21",
+      "atualizado_em": "2026-12-01 13:30:18"
+    },
+    {
+      "id": 11,
+      "venda_id": 74,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "negado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-c5f40889-d465-4ef4-9ee6-6daf233e39a2",
+      "criado_em": "2026-12-01 01:30:08",
+      "atualizado_em": "2026-12-01 01:30:15"
+    },
+    {
+      "id": 10,
+      "venda_id": 74,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "negado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-a9079636-3e7c-4bfe-b23b-ae91f6024cb9",
+      "criado_em": "2026-12-01 01:28:17",
+      "atualizado_em": "2026-12-01 01:29:31"
+    },
+    {
+      "id": 9,
+      "venda_id": 72,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "negado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-29f9e85c-0598-49aa-b60c-55470ceaa3dd",
+      "criado_em": "2026-12-01 01:03:17",
+      "atualizado_em": "2026-12-01 01:03:45"
+    },
+    {
+      "id": 8,
+      "venda_id": 72,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "negado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-4230b0fc-25d8-4fdc-a12e-fd19eb7b2edf",
+      "criado_em": "2026-12-01 01:00:11",
+      "atualizado_em": "2026-12-01 01:00:27"
+    },
+    {
+      "id": 7,
+      "venda_id": 70,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2897",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "tef-fp-3a88ae95f3115ab2876983ce4a10c5e8",
+      "criado_em": "2026-12-01 00:09:24",
+      "atualizado_em": "2026-12-01 00:37:18"
+    },
+    {
+      "id": 6,
+      "venda_id": 69,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2889",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "tef-fp-a3560cb466d220dfc5e722b4d8434ed8",
+      "criado_em": "2026-11-30 13:18:03",
+      "atualizado_em": "2026-11-30 16:26:18"
+    },
+    {
+      "id": 5,
+      "venda_id": 68,
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "status": "aprovado",
+      "nsu": "2349",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "tef-fp-e2b3b2f228597e053d9c2e30e35f25ac",
+      "criado_em": "2026-11-11 11:36:04",
+      "atualizado_em": "2026-11-11 11:36:26"
+    }
+  ],
+  "pendentes": [],
+  "tentativa": {
+    "tef": {
+      "id": 19,
+      "venda_id": 105,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "erro",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "provedor": "destaxa",
+      "idempotency_key": "pdv-op-e7b23d21-cac7-4c27-adbf-8f302c894f3d",
+      "codigo_transacao": "op_2d743698f191_4d9617f63babcad1",
+      "criado_em": "2026-12-02 13:39:28",
+      "atualizado_em": "2026-12-02 13:39:29"
+    },
+    "venda": {
+      "id": 105,
+      "codigo": "VND-AGT-20261202103924-780",
+      "status": "aguardando_pagamento",
+      "status_pagamento": "aguardando_pagamento",
+      "status_venda": "ABERTA",
+      "total": 1,
+      "forma_pagamento": "pix_tef",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "created_at": "2026-12-02 10:39:24",
+      "idempotency_key": "pdv-venda-2f9cc9da-ef97-46b4-b559-8e5fb9a254e2"
+    },
+    "pagamentos": [],
+    "logs": [
+      {
+        "id": 286,
+        "tipo": "INICIO",
+        "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+        "criado_em": "2026-12-02 13:39:28",
+        "payload_head": "{\"venda_id\":105,\"tipo\":\"pix_tef\",\"valor\":1,\"parcelas\":1,\"idempotency_key\":\"pdv-op-e7b23d21-cac7-4c27-adbf-8f302c894f3d\",\"contextoFiscal\":{\"valorCentavos\":100,\"tipo\":\"pix_tef\"},\"pdv_id\":null,\"empresa_id\":null,\"loja_id\":null,\"confirmacao_manual_operador\":true,\"slot_id\":\"TEF27-PIX\",\"tef28_slot_id\":\"TEF27-PIX\",\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton (pdvId omitido) — fluxo TEF atual preservado — lease lease_48c74c10d67df74f adquirido\",\"modo\":\"ALLOCATE\",\"pdvId\":null,\"pdv\":null,\"empresaId\":null,\"lojaId\":null,\"terminalTefId\":\"singleton:instalacao\",\"dispositivoId\":null,\"provedor\":\"destaxa\",\"ambiente\":\"homologacao\",\"adapterBinding\":{\"fonte\":\"tef_configuracao_singleton\",\"modo\":\"COMPAT_SINGLETON\",\"registro\":{\"id\":1,\"habilitado\":1,\"pro"
+      },
+      {
+        "id": 287,
+        "tipo": "CICLO_CRT",
+        "mensagem": "Orquestração CRT Destaxa",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"passos\":[],\"continues\":0,\"finalizado\":false,\"vinculo\":{\"venda_id\":105,\"pdv_codigo\":null,\"caixa_codigo\":null,\"transactionId\":\"19\"},\"inconclusivo\":false,\"retryAllowed\":false}"
+      },
+      {
+        "id": 288,
+        "tipo": "RETORNO",
+        "mensagem": "Ciclo CRT recusou operação PIX",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"sucesso\":false,\"status\":\"erro\",\"nsu\":null,\"autorizacao\":null,\"cnpj_credenciadora\":null,\"provedor\":\"Destaxa\",\"adquirente\":null,\"bandeira\":null,\"comprovanteCliente\":null,\"comprovanteLoja\":null,\"transacaoId\":\"19\",\"codigo\":\"DESTAXA_OPERACAO_NAO_PERMITIDA\",\"mensagem\":\"Ciclo CRT recusou operação PIX\",\"payloadRetorno\":{\"operacao\":\"PIX\",\"codigoDestaxa\":null,\"estado\":null,\"acao\":null,\"parametros\":{},\"cnpj_credenciadora\":null,\"pix_copia_cola\":null,\"pix_qr_png_base64\":null,\"exibir_qr_tela\":false,\"txid\":null,\"evidenciasDestaxa00\":{\"transacao_nsu\":null,\"transacao_autorizacao\":null,\"transacao_comprovante_1via\":null,\"transacao_comprovante_2via\":null,\"transacao_rede_cnpj\":null,\"saidaOriginal\":null}},\"modo\":\"real\",\"financialState\":\"UNKNOWN\",\"protocolState\":\"UNKNOWN\",\"retryAllowed\":false,\"retryReason\":\"TE"
+      },
+      {
+        "id": 289,
+        "tipo": "DECISAO_RETRY",
+        "mensagem": "TEF_UNKNOWN_NO_RETRY",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"transactionId\":\"19\",\"provider\":\"destaxa\",\"operation\":\"pix_tef\",\"resultCode\":\"DESTAXA_OPERACAO_NAO_PERMITIDA\",\"state\":\"UNKNOWN\",\"financialState\":\"UNKNOWN\",\"retryAllowed\":false,\"retryReason\":\"TEF_UNKNOWN_NO_RETRY\",\"timestamp\":\"2026-12-02T13:39:29.037Z\"}"
+      },
+      {
+        "id": 290,
+        "tipo": "MRT06_LEASE",
+        "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"leaseId\":\"lease_48c74c10d67df74f\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_48c74c10d67df74f\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-02T13:39:26.327Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelos\":false,\"operacao\":\"autorizar\",\"modoRouter\":\"COMPAT_SINGLETON\"}},\"acao\":\"MARCAR_INCONCLUSIVO\"}}"
+      }
+    ],
+    "logsCicloFiltrados": [
+      {
+        "id": 286,
+        "tipo": "INICIO",
+        "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+        "criado_em": "2026-12-02 13:39:28",
+        "payload_head": "{\"venda_id\":105,\"tipo\":\"pix_tef\",\"valor\":1,\"parcelas\":1,\"idempotency_key\":\"pdv-op-e7b23d21-cac7-4c27-adbf-8f302c894f3d\",\"contextoFiscal\":{\"valorCentavos\":100,\"tipo\":\"pix_tef\"},\"pdv_id\":null,\"empresa_id\":null,\"loja_id\":null,\"confirmacao_manual_operador\":true,\"slot_id\":\"TEF27-PIX\",\"tef28_slot_id\":\"TEF27-PIX\",\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton (pdvId omitido) — fluxo TEF atual preservado — lease lease_48c74c10d67df74f adquirido\",\"modo\":\"ALLOCATE\",\"pdvId\":null,\"pdv\":null,\"empresaId\":null,\"lojaId\":null,\"terminalTefId\":\"singleton:instalacao\",\"dispositivoId\":null,\"provedor\":\"destaxa\",\"ambiente\":\"homologacao\",\"adapterBinding\":{\"fonte\":\"tef_configuracao_singleton\",\"modo\":\"COMPAT_SINGLETON\",\"registro\":{\"id\":1,\"habilitado\":1,\"provedor\":\"destaxa\",\"ambiente\":\"homologacao\",\"timeout\":60,\"tentativas\":1,\"empresa_codigo\":null,\"loja_codigo\":null,\"pdv_codigo\":null,\"terminal_codigo\":null,\"caixa_codigo\":null,\"criado_em\":\"2026-09-17 20:18:31\",\"atualizado_em\":\"2026-11-06 18:30:46\",\"tipo_integracao\":\"dll\",\"sdk_path\":null,\"exe_path\":null,\"ip_tef\":null,\"porta_tef\":\"\",\"pinpadHabilitado\":\"true\",\"pinpadModelo\":\"GERTEC_PPC930\",\"pinpadCodigo\""
+      },
+      {
+        "id": 287,
+        "tipo": "CICLO_CRT",
+        "mensagem": "Orquestração CRT Destaxa",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"passos\":[],\"continues\":0,\"finalizado\":false,\"vinculo\":{\"venda_id\":105,\"pdv_codigo\":null,\"caixa_codigo\":null,\"transactionId\":\"19\"},\"inconclusivo\":false,\"retryAllowed\":false}"
+      },
+      {
+        "id": 288,
+        "tipo": "RETORNO",
+        "mensagem": "Ciclo CRT recusou operação PIX",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"sucesso\":false,\"status\":\"erro\",\"nsu\":null,\"autorizacao\":null,\"cnpj_credenciadora\":null,\"provedor\":\"Destaxa\",\"adquirente\":null,\"bandeira\":null,\"comprovanteCliente\":null,\"comprovanteLoja\":null,\"transacaoId\":\"19\",\"codigo\":\"DESTAXA_OPERACAO_NAO_PERMITIDA\",\"mensagem\":\"Ciclo CRT recusou operação PIX\",\"payloadRetorno\":{\"operacao\":\"PIX\",\"codigoDestaxa\":null,\"estado\":null,\"acao\":null,\"parametros\":{},\"cnpj_credenciadora\":null,\"pix_copia_cola\":null,\"pix_qr_png_base64\":null,\"exibir_qr_tela\":false,\"txid\":null,\"evidenciasDestaxa00\":{\"transacao_nsu\":null,\"transacao_autorizacao\":null,\"transacao_comprovante_1via\":null,\"transacao_comprovante_2via\":null,\"transacao_rede_cnpj\":null,\"saidaOriginal\":null}},\"modo\":\"real\",\"financialState\":\"UNKNOWN\",\"protocolState\":\"UNKNOWN\",\"retryAllowed\":false,\"retryReason\":\"TEF_UNKNOWN_NO_RETRY\"}"
+      },
+      {
+        "id": 289,
+        "tipo": "DECISAO_RETRY",
+        "mensagem": "TEF_UNKNOWN_NO_RETRY",
+        "criado_em": "2026-12-02 13:39:29",
+        "payload_head": "{\"transactionId\":\"19\",\"provider\":\"destaxa\",\"operation\":\"pix_tef\",\"resultCode\":\"DESTAXA_OPERACAO_NAO_PERMITIDA\",\"state\":\"UNKNOWN\",\"financialState\":\"UNKNOWN\",\"retryAllowed\":false,\"retryReason\":\"TEF_UNKNOWN_NO_RETRY\",\"timestamp\":\"2026-12-02T13:39:29.037Z\"}"
+      }
+    ]
+  },
+  "eventosLedgerPix": [
+    {
+      "em": "2026-12-01T20:13:36.566Z",
+      "tipo": "sessao.ativada",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_58b4aeb8b1c2299a22470891",
+      "operador": {
+        "usuarioId": 1,
+        "usuarioNome": "tef33-homologacao"
+      },
+      "slots": [
+        "TEF27-DEBITO",
+        "TEF27-CREDITO",
+        "TEF27-PIX"
+      ]
+    },
+    {
+      "em": "2026-12-02T11:48:48.286Z",
+      "tipo": "sessao.ativada",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_aeadb3fe73162ea8c46609dd",
+      "operador": {
+        "usuarioId": null,
+        "usuarioNome": "homologacao-tef28-oficial"
+      },
+      "slots": [
+        "TEF27-DEBITO",
+        "TEF27-CREDITO",
+        "TEF27-PIX"
+      ]
+    },
+    {
+      "em": "2026-12-02T13:07:17.051Z",
+      "tipo": "sessao.ativada",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_86236a12719949cd68de97b9",
+      "operador": {
+        "usuarioId": null,
+        "usuarioNome": "homologacao-tef58"
+      },
+      "slots": [
+        "TEF27-DEBITO",
+        "TEF27-CREDITO",
+        "TEF27-PIX"
+      ]
+    },
+    {
+      "em": "2026-12-02T13:39:26.297Z",
+      "tipo": "slot.venda_vinculada",
+      "sprint": "TEF-28",
+      "slotId": "TEF27-PIX",
+      "vendaId": 105
+    },
+    {
+      "em": "2026-12-02T13:39:28.940Z",
+      "tipo": "permit.consumido",
+      "sprint": "TEF-28",
+      "sessaoId": "sessao_86236a12719949cd68de97b9",
+      "slotId": "TEF27-PIX",
+      "fase": "PAGAMENTO",
+      "permitId": "permit_03a2b39a817b67304e242a9a",
+      "vendaId": 105,
+      "tefTransacaoId": null,
+      "valorCentavos": 100,
+      "modalidade": "pix"
+    }
+  ],
+  "idsProibidos": {
+    "tefTransacaoIds": [
+      14,
+      15,
+      17
+    ],
+    "vendaIds": [
+      86,
+      87,
+      97,
+      99
+    ]
+  }
+}

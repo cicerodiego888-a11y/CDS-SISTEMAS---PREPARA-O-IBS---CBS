@@ -1,0 +1,17 @@
+{
+  "sprint": "TEF-38",
+  "registradoEm": "2026-12-01T23:58:53.568Z",
+  "estados": {
+    "AUSENTE": "AUSENTE",
+    "ISSUED": "ISSUED",
+    "CONSUMED": "CONSUMED"
+  },
+  "goId": "go37_e3ad9cb6110caf9793858194",
+  "emit_ok": true,
+  "consumo_ok": true,
+  "est_executado": false,
+  "crt_chamada": false,
+  "frase": "CONFIRMO GO TEF37 EST REAL VENDA87 TEF15 NSU2906",
+  "ui": "frontend/pdv/js/pdvTefEstornoUi.js",
+  "rota": "POST /api/tef/homologacao-tef28/go-est-real"
+}

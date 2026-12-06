@@ -1,0 +1,79 @@
+{
+  "geradoEm": "2026-12-01T20:53:16.494Z",
+  "causaPermitConsumido": {
+    "quando": "2026-12-01T20:29:04.264Z",
+    "permitId": "permit_f50bae621e613e00fcd96ba8",
+    "sequencia": [
+      "STATUS",
+      "LOAD ok (DLL no host)",
+      "permit.consumido EST",
+      "SECURITY_BOOTSTRAP",
+      "HOST_SECURITY_OPERATION_BLOCKED no cliente (permitAuthorized=false)",
+      "fase.recusada — sem TX_START no observability"
+    ],
+    "dll_est_chamada": false,
+    "tx_start_enviado": false,
+    "crt_chamada": false,
+    "reversao_ocorrida": false
+  },
+  "slotAntes": {
+    "estado": "RECUSADO",
+    "est": {
+      "permitId": "permit_f50bae621e613e00fcd96ba8",
+      "slotId": "TEF27-DEBITO",
+      "fase": "EST",
+      "modalidade": "cartao_debito",
+      "operacao": "EST",
+      "valorCentavos": 100,
+      "status": "CONSUMED",
+      "emitidoEm": "2026-12-01T20:13:36.565Z",
+      "consumidoEm": "2026-12-01T20:29:04.264Z",
+      "resultado": "RECUSADO",
+      "bloqueadoMotivo": null,
+      "resultadoEm": "2026-12-01T20:29:04.315Z",
+      "resultadoMensagem": "EST não concluído — código Destaxa HOST_SECURITY_OPERATION_BLOCKED."
+    }
+  },
+  "reconciliacao": {
+    "ok": true,
+    "slotId": "TEF27-DEBITO",
+    "vendaId": 87,
+    "tefTransacaoId": 15,
+    "estadoAnterior": "RECUSADO",
+    "estado": "PRONTO_REVERSAO",
+    "permitAnterior": {
+      "permitId": "permit_f50bae621e613e00fcd96ba8",
+      "consumidoEm": "2026-12-01T20:29:04.264Z",
+      "resultado": "RECUSADO",
+      "resultadoMensagem": "EST não concluído — código Destaxa HOST_SECURITY_OPERATION_BLOCKED.",
+      "resultadoEm": "2026-12-01T20:29:04.315Z"
+    },
+    "permitNovo": {
+      "permitId": "permit_1bd6c4fd950c5be50e3f6bb0",
+      "status": "ISSUED",
+      "fase": "EST"
+    },
+    "dll_chamada": false,
+    "dll_chamada_financeira": false,
+    "est_executado": false,
+    "crt_chamada": false,
+    "sefaz_acionada": false
+  },
+  "slotDepois": {
+    "estado": "PRONTO_REVERSAO",
+    "est": {
+      "permitId": "permit_1bd6c4fd950c5be50e3f6bb0",
+      "slotId": "TEF27-DEBITO",
+      "fase": "EST",
+      "modalidade": "cartao_debito",
+      "operacao": "EST",
+      "valorCentavos": 100,
+      "status": "ISSUED",
+      "emitidoEm": "2026-12-01T20:53:16.480Z",
+      "consumidoEm": null,
+      "resultado": null,
+      "bloqueadoMotivo": null
+    },
+    "pagamento": "CONSUMED"
+  }
+}

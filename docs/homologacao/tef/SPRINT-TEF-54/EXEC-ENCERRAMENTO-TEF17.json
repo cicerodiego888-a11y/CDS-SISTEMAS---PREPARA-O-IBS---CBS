@@ -1,0 +1,285 @@
+{
+  "geradoEm": "2026-12-02T12:42:13.410Z",
+  "sprint": "TEF-54",
+  "resultado": {
+    "sprint": "TEF-54",
+    "dll_chamada": false,
+    "dll_chamada_financeira": false,
+    "crt_chamada": false,
+    "est_executado": false,
+    "sefaz_acionada": false,
+    "transactionAttempted": false,
+    "gateGlobalLigado": false,
+    "ok": true,
+    "codigo": null,
+    "mensagem": "TEF-54 concluído: TEF-17 nao_realizada/INEXISTENT; slot crédito encerrado; permit antigo não reutilizado; gate global OFF.",
+    "tef": {
+      "ok": true,
+      "idempotente": false,
+      "alterado": true,
+      "transacaoId": 17,
+      "vendaId": 97,
+      "statusAnterior": "pendente",
+      "statusPosterior": "nao_realizada",
+      "financialState": "INEXISTENT",
+      "nsu": null,
+      "autorizacao": null,
+      "auditoria": {
+        "sprint": "TEF-54",
+        "cenario": "INEXISTENT",
+        "financialState": "INEXISTENT",
+        "statusAnterior": "pendente",
+        "statusPosterior": "nao_realizada",
+        "motivoAdministrativo": "Encerramento administrativo TEF-54: Destaxa V$PagueClient respondeu 78 (timeout aguardando aplicação comercial / cancelada pela Aplicação Comercial); sem senha, NSU ou autorização. Classificada como nao_realizada/INEXISTENT.",
+        "operador": "Operador Homologação CDS — autorização explícita TEF-54",
+        "observacao": "TEF-54: encerrar tentativa crédito TEF-17 / venda 97. Evidência V$PagueClient Destaxa: timeout aguardando resposta da aplicação comercial; mensagem \"Transação cancelada pela Aplicação Comercial\"; resposta 78; sem senha/NSU/autorização. Classificar INEXISTENT/nao_realizada e liberar homologação com permit crédito novo.",
+        "confirmacaoExplicitaOperador": true,
+        "evidenciaDestaxa78": true,
+        "evidenciaSemAutorizacaoFinanceira": true,
+        "referenciaLogDestaxa": "V$PagueClient Destaxa — crédito R$1,00: Timeout aguardando resposta da aplicação comercial; Transação cancelada pela Aplicação Comercial; resposta 78; sem senha/NSU/autorização.",
+        "evidenciaDestaxaEsperada": {
+          "canal": "V$PagueClient Destaxa",
+          "codigoResposta": "78",
+          "mensagem": "Timeout aguardando resposta da aplicação comercial — Transação cancelada pela Aplicação Comercial",
+          "semSenha": true,
+          "semNsu": true,
+          "semAutorizacao": true
+        },
+        "identidade": {
+          "id": 17,
+          "vendaId": 97,
+          "valor": 1,
+          "modalidade": "cartao_credito",
+          "provedor": "destaxa",
+          "idempotency_key": "pdv-op-ceb63428-32ef-425f-be89-4edd1210365c",
+          "slotId": "TEF27-CREDITO"
+        },
+        "preservacoes": {
+          "nsu": null,
+          "autorizacao": null,
+          "venda_id": 97,
+          "nsuDevePermanecerNull": true,
+          "autorizacaoDevePermanecerNull": true,
+          "vendaPermaneceSemPagamento": true,
+          "semLancamentoFinanceiro": true,
+          "semEventoFiscal": true,
+          "semChamadaDll": true,
+          "semTxStartNovo": true,
+          "logsOriginaisPreservados": true
+        },
+        "timestamps": {
+          "criado_em_original": "2026-12-02 11:57:24",
+          "atualizado_em_anterior": "2026-12-02 11:58:00",
+          "reconciliado_em": "2026-12-02T12:42:13.380Z"
+        },
+        "naoInventar": {
+          "nsu": true,
+          "autorizacao": true,
+          "comprovante": true,
+          "pagamentoVenda": true
+        }
+      },
+      "persistencia": {
+        "changes": 1,
+        "logTipo": "RECONCILIACAO_ADMINISTRATIVA_TEF54_INEXISTENTE",
+        "venda": {
+          "id": 97,
+          "status": "aguardando_pagamento",
+          "status_pagamento": "aguardando_pagamento",
+          "tef_transacao_id": null,
+          "venda_pagamentos": 0
+        }
+      },
+      "dll_chamada": false,
+      "transactionAttempted": false,
+      "mensagem": "TEF-17 encerrada administrativamente como nao_realizada/INEXISTENT."
+    },
+    "ledger": {
+      "ok": true,
+      "sprint": "TEF-54",
+      "slotId": "TEF27-CREDITO",
+      "vendaId": 97,
+      "tefTransacaoId": 17,
+      "estadoAnterior": "PAGAMENTO_EM_CURSO",
+      "estado": "AGUARDANDO_VINCULO",
+      "permitAnterior": {
+        "permitId": "permit_da0a25d269db72351e9b8f98",
+        "status": "CONSUMED",
+        "consumidoEm": "2026-12-02T11:57:24.392Z",
+        "resultado": null,
+        "resultadoMensagem": null
+      },
+      "permitNovo": {
+        "permitId": "permit_f5bb9a3e8d0f10382968e608",
+        "status": "ISSUED",
+        "fase": "PAGAMENTO"
+      },
+      "slot": {
+        "slotId": "TEF27-CREDITO",
+        "modalidade": "cartao_credito",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "proibeChamarEstDestaxa": false,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_f5bb9a3e8d0f10382968e608",
+            "slotId": "TEF27-CREDITO",
+            "fase": "PAGAMENTO",
+            "modalidade": "cartao_credito",
+            "operacao": "CRT",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-02T12:42:13.401Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          },
+          "EST": {
+            "permitId": "permit_aa7213a8b6f0f27f9b11721e",
+            "slotId": "TEF27-CREDITO",
+            "fase": "EST",
+            "modalidade": "cartao_credito",
+            "operacao": "EST",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-02T12:42:13.401Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          }
+        },
+        "encerramentoAnteriorTef54": {
+          "vendaId": 97,
+          "tefTransacaoId": 17,
+          "permitConsumido": "permit_da0a25d269db72351e9b8f98",
+          "resultado": "NAO_REALIZADA",
+          "encerradoEm": "2026-12-02T12:42:13.396Z"
+        }
+      },
+      "debitoPreservado": true,
+      "pixPreservado": true,
+      "dll_chamada": false,
+      "dll_chamada_financeira": false,
+      "crt_chamada": false,
+      "est_executado": false,
+      "sefaz_acionada": false,
+      "transactionAttempted": false
+    },
+    "idsProibidosAtualizados": {
+      "tefTransacaoIds": [
+        14,
+        15,
+        17
+      ],
+      "vendaIds": [
+        86,
+        87,
+        97
+      ]
+    },
+    "venda97": {
+      "permaneceSemPagamento": true,
+      "tef_transacao_id": null,
+      "naoConcluida": true
+    }
+  },
+  "pos": {
+    "tef17": {
+      "id": 17,
+      "venda_id": 97,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": "78",
+      "mensagem_resposta": "RECONCILIACAO_ADMINISTRATIVA TEF-54 INEXISTENT/nao_realizada — Destaxa 78 (cancelada pela Aplicação Comercial / timeout AC); sem NSU/autorização; sem nova TX."
+    },
+    "venda97": {
+      "id": 97,
+      "status": "aguardando_pagamento",
+      "status_pagamento": "aguardando_pagamento",
+      "tef_transacao_id": null
+    },
+    "logsRecentes": [
+      {
+        "id": 264,
+        "tipo": "RECONCILIACAO_ADMINISTRATIVA_TEF54_INEXISTENTE",
+        "mensagem": "TEF-54: encerramento administrativo INEXISTENT (crédito sem autorização financeira)",
+        "criado_em": "2026-12-02 12:42:13"
+      },
+      {
+        "id": 263,
+        "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+        "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+        "criado_em": "2026-12-02 12:20:31"
+      },
+      {
+        "id": 262,
+        "tipo": "MRT06_LEASE",
+        "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+        "criado_em": "2026-12-02 11:58:00"
+      },
+      {
+        "id": 261,
+        "tipo": "ERRO_FINANCEIRO_INCONCLUSIVO",
+        "mensagem": "Solicitação 99 não persistida: identidade completa da transação ausente",
+        "criado_em": "2026-12-02 11:58:00"
+      },
+      {
+        "id": 260,
+        "tipo": "CICLO_CRT_SOLICITACAO_99_PERSISTENCIA_FALHOU",
+        "mensagem": "Solicitação 99 não persistida: identidade completa da transação ausente",
+        "criado_em": "2026-12-02 11:58:00"
+      }
+    ],
+    "credito": {
+      "slotId": "TEF27-CREDITO",
+      "modalidade": "cartao_credito",
+      "valorCentavos": 100,
+      "produtoReferencia": "lixa d’água nº 120",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "proibeChamarEstDestaxa": false,
+      "fases": {
+        "PAGAMENTO": {
+          "permitId": "permit_f5bb9a3e8d0f10382968e608",
+          "slotId": "TEF27-CREDITO",
+          "fase": "PAGAMENTO",
+          "modalidade": "cartao_credito",
+          "operacao": "CRT",
+          "valorCentavos": 100,
+          "status": "ISSUED",
+          "emitidoEm": "2026-12-02T12:42:13.401Z",
+          "consumidoEm": null,
+          "resultado": null,
+          "bloqueadoMotivo": null
+        },
+        "EST": {
+          "permitId": "permit_aa7213a8b6f0f27f9b11721e",
+          "slotId": "TEF27-CREDITO",
+          "fase": "EST",
+          "modalidade": "cartao_credito",
+          "operacao": "EST",
+          "valorCentavos": 100,
+          "status": "ISSUED",
+          "emitidoEm": "2026-12-02T12:42:13.401Z",
+          "consumidoEm": null,
+          "resultado": null,
+          "bloqueadoMotivo": null
+        }
+      },
+      "encerramentoAnteriorTef54": {
+        "vendaId": 97,
+        "tefTransacaoId": 17,
+        "permitConsumido": "permit_da0a25d269db72351e9b8f98",
+        "resultado": "NAO_REALIZADA",
+        "encerradoEm": "2026-12-02T12:42:13.396Z"
+      }
+    }
+  },
+  "gate": "0",
+  "transactionAttempted": false
+}

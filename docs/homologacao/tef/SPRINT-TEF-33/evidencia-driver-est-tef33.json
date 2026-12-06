@@ -1,0 +1,44 @@
+{
+  "geradoEm": "2026-12-01T20:30:00.000Z",
+  "vendaPreservada": {
+    "vendaId": 87,
+    "tefTransacaoId": 15,
+    "nsu": "2906",
+    "autorizacao": "211139"
+  },
+  "causaRaiz": "resolverDriverEstTef28ServerSide exigia bridge._nativo.exports (in-process); CRT real usa DestaxaHostBridge sem exports no processo principal",
+  "componenteOficial": "DestaxaHostBridge → DestaxaNativeHost (TefManager/cliente compartilhado) → libdll-integracao-tef.dll (destaxaDllResolver)",
+  "resolucaoDll": {
+    "sucesso": true,
+    "dllPath": "C:\\projetos\\CDS-SISTEMAS - PREPARAÇÃO IBS - CBS\\resources\\tef\\destaxa\\win-x64\\libdll-integracao-tef.dll",
+    "dllExists": true,
+    "processArch": "x64",
+    "classeDiagnostico": "DLL_PRESENTE"
+  },
+  "correcao": {
+    "criarDriverEstFromBridge": true,
+    "fonteProducao": "native_host_bridge",
+    "frontendNaoEnviaDllNemDriver": true,
+    "rotaDiagnostico": "/api/tef/homologacao-tef28/driver-est/diagnostico"
+  },
+  "testesAutomatizados": {
+    "tef-33-driver-est-host-bridge": "6 ok",
+    "tef-33-preparacao-operacional-venda87": "6 ok",
+    "mockSomenteEmTestes": true
+  },
+  "limitacaoProbeNodePuro": "Native Host fora do Electron falha bootstrap de segurança (HOST_CRASHED); dllLoaded deve ser confirmado no processo Electron via modal/status",
+  "permit": {
+    "slot": "TEF27-DEBITO",
+    "estado": "PRONTO_REVERSAO",
+    "est": "ISSUED",
+    "pagamento": "CONSUMED",
+    "consumidoNestaSprint": false
+  },
+  "dll_chamada_financeira": false,
+  "est_executado": false,
+  "crt_chamada": false,
+  "gatesGlobais": {
+    "DESTAXA_REAL_TRANSACTION_ENABLED": "0",
+    "estornoComercialHabilitadoNoCds": false
+  }
+}

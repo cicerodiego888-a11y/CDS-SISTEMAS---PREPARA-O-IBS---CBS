@@ -19,6 +19,27 @@ function serializeStartupError(error) {
   };
   if (error.code !== undefined) serialized.error.code = error.code;
   if (error.stage !== undefined) serialized.error.stage = error.stage;
+  if (error.timeoutMs !== undefined) serialized.error.timeoutMs = error.timeoutMs;
+  if (error.logicalCancelOnly !== undefined) {
+    serialized.error.logicalCancelOnly = error.logicalCancelOnly;
+  }
+  if (error.initializationStage !== undefined) {
+    serialized.error.initializationStage = error.initializationStage;
+  }
+  if (error.pendingSqlOperations !== undefined) {
+    serialized.error.pendingSqlOperations = error.pendingSqlOperations;
+  }
+  if (Array.isArray(error.pendingSqlSnapshot)) {
+    serialized.error.pendingSqlSnapshot = error.pendingSqlSnapshot.map((op) => ({
+      id: op.id,
+      method: op.method,
+      stage: op.stage,
+      sqlKind: op.sqlKind,
+      callerCallbackProvided: op.callerCallbackProvided,
+      ageMs: op.ageMs
+    }));
+  }
+  if (error.sqliteContention) serialized.error.sqliteContention = error.sqliteContention;
   if (error.cause && error.cause.message) {
     serialized.error.causeMessage = error.cause.message;
     if (error.cause.code !== undefined) serialized.error.causeCode = error.cause.code;
@@ -40,10 +61,12 @@ function logStartupEvent(event, details = {}) {
     ...details,
     event,
     timestamp: new Date().toISOString(),
-    startupId,
+    startupId: details.startupId || startupId,
     pid: process.pid,
     station: os.hostname(),
-    durationMs: Math.max(0, Date.now() - startupStartedAt)
+    durationMs: details.durationMs !== undefined
+      ? details.durationMs
+      : Math.max(0, Date.now() - startupStartedAt)
   };
   console.info(`[CDS-STARTUP] ${JSON.stringify(payload)}`);
   return payload;

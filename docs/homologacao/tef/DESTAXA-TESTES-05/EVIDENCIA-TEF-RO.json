@@ -1,0 +1,280 @@
+{
+  "geradoEm": "2026-12-07T14:08:58.776Z",
+  "sprint": "DESTAXA-TESTES-05",
+  "readOnly": true,
+  "hostIniciadoPorEstaColeta": false,
+  "dllChamada": false,
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "pendentes": [],
+  "blockedIdentitiesDiagnostico": [],
+  "securityStateDiagnostico": "VALIDATED",
+  "porStatus": [
+    {
+      "status": "aprovado",
+      "n": 9
+    },
+    {
+      "status": "erro",
+      "n": 1
+    },
+    {
+      "status": "nao_realizada",
+      "n": 4
+    },
+    {
+      "status": "negado",
+      "n": 6
+    }
+  ],
+  "tef20": {
+    "id": 20,
+    "status": "nao_realizada",
+    "tipo": "pix_tef",
+    "venda_id": null,
+    "nsu": null,
+    "autorizacao": null,
+    "provedor": "DESTAXA",
+    "idempotency_key": "smoke1",
+    "codigo_transacao": "smoke1",
+    "payload_len": 97,
+    "mensagem_resposta": "RECONCILIACAO_ADMINISTRATIVA DESTAXA-TESTES-04 INEXISTENT/nao_realizada — TEF20 smoke1 sem NSU/autorização/vias; ref TESTES-03; sem DLL/Host/FINALIZE.",
+    "criado_em": "2026-12-05 19:59:21",
+    "atualizado_em": "2026-12-07 14:04:34"
+  },
+  "inconclusivasCandidatas": [],
+  "errosStatus": [
+    {
+      "id": 19,
+      "status": "erro",
+      "tipo": "pix_tef",
+      "venda_id": 105,
+      "nsu": null,
+      "autorizacao": null,
+      "atualizado_em": "2026-12-02 13:39:29"
+    }
+  ],
+  "pinpads": [
+    {
+      "id": 1,
+      "fabricante": "Gertec",
+      "modelo": "PPC930",
+      "codigo": "GERTEC_PPC930",
+      "porta_com": "COM4",
+      "habilitado": 1,
+      "ativo": 1,
+      "status": "desconhecido",
+      "ultima_conexao": null
+    }
+  ],
+  "logsRecentes": [
+    {
+      "id": 292,
+      "transacao_id": 20,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+      "mensagem": "DESTAXA-TESTES-04: reconciliação administrativa INEXISTENT (TEF 20 smoke1)",
+      "criado_em": "2026-12-07 14:04:34"
+    },
+    {
+      "id": 291,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "criado_em": "2026-12-02 18:04:17"
+    },
+    {
+      "id": 290,
+      "transacao_id": 19,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "criado_em": "2026-12-02 13:39:29"
+    },
+    {
+      "id": 289,
+      "transacao_id": 19,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_UNKNOWN_NO_RETRY",
+      "criado_em": "2026-12-02 13:39:29"
+    },
+    {
+      "id": 288,
+      "transacao_id": 19,
+      "tipo": "RETORNO",
+      "mensagem": "Ciclo CRT recusou operação PIX",
+      "criado_em": "2026-12-02 13:39:29"
+    },
+    {
+      "id": 287,
+      "transacao_id": 19,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "criado_em": "2026-12-02 13:39:29"
+    },
+    {
+      "id": 286,
+      "transacao_id": 19,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "2026-12-02 13:39:28"
+    },
+    {
+      "id": 285,
+      "transacao_id": 18,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:20"
+    },
+    {
+      "id": 284,
+      "transacao_id": 18,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:20"
+    },
+    {
+      "id": 283,
+      "transacao_id": 18,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:17"
+    },
+    {
+      "id": 282,
+      "transacao_id": 18,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:17"
+    },
+    {
+      "id": 281,
+      "transacao_id": 18,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:15"
+    },
+    {
+      "id": 280,
+      "transacao_id": 18,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:15"
+    },
+    {
+      "id": 279,
+      "transacao_id": 18,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:06"
+    },
+    {
+      "id": 278,
+      "transacao_id": 18,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:06"
+    },
+    {
+      "id": 277,
+      "transacao_id": 18,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta OPCAO persistida",
+      "criado_em": "2026-12-02 13:14:05"
+    },
+    {
+      "id": 276,
+      "transacao_id": 18,
+      "tipo": "CICLO_CRT_CONTINUE",
+      "mensagem": "Continuidade CRT PDV",
+      "criado_em": "2026-12-02 13:14:05"
+    },
+    {
+      "id": 275,
+      "transacao_id": 18,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "criado_em": "2026-12-02 13:13:09"
+    },
+    {
+      "id": 274,
+      "transacao_id": 18,
+      "tipo": "CONTINUIDADE_AGUARDANDO_PDV",
+      "mensagem": "Slot _emExecucao liberado para POST /tef/continuar",
+      "criado_em": "2026-12-02 13:13:09"
+    },
+    {
+      "id": 273,
+      "transacao_id": 18,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_ACTION_REQUIRED_NO_RETRY",
+      "criado_em": "2026-12-02 13:13:09"
+    }
+  ],
+  "logsPorTipoRelevante": [
+    {
+      "tipo": "TEF_RECONCILIACAO_LIBERADA",
+      "n": 3
+    },
+    {
+      "tipo": "TEF_RECONCILIACAO_COMMIT_CONFIRMADO",
+      "n": 3
+    },
+    {
+      "tipo": "TEF14_RECONCILIACAO_EXPLICITA",
+      "n": 3
+    },
+    {
+      "tipo": "RECONCILIACAO_RESULTADO_TARDIO",
+      "n": 3
+    },
+    {
+      "tipo": "ERRO_TIMEOUT",
+      "n": 3
+    },
+    {
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+      "n": 2
+    },
+    {
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_TEF54_INEXISTENTE",
+      "n": 1
+    },
+    {
+      "tipo": "ERRO_GENERICO",
+      "n": 1
+    },
+    {
+      "tipo": "ERRO_FINANCEIRO_INCONCLUSIVO",
+      "n": 1
+    }
+  ],
+  "logs20": [
+    {
+      "id": 292,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+      "mensagem": "DESTAXA-TESTES-04: reconciliação administrativa INEXISTENT (TEF 20 smoke1)",
+      "criado_em": "2026-12-07 14:04:34"
+    }
+  ],
+  "chaveEnvProcesso": {
+    "presenteNoEnvDoProcesso": false,
+    "formatoHex64": false,
+    "codigo": "TEF_RECONCILIACAO_SEGREDO_AUSENTE_OU_INVALIDO",
+    "nota": "Este processo de diagnóstico não carrega o env do Electron/CDS; ausência aqui ≠ ausência no runtime CDS."
+  },
+  "chaveModulo": {
+    "ok": false,
+    "fase": "obterChavePublica",
+    "codigo": "TEF_RECONCILIACAO_SEGREDO_AUSENTE_OU_INVALIDO",
+    "mensagem": "TEF_ENCRYPTION_KEY válido é obrigatório para assinar evidências TEF"
+  },
+  "descriptografiaAmostra": {
+    "ok": false,
+    "motivo": "cryptoService indisponível neste processo",
+    "erro": "Cannot find module '../../../../backend/services/cryptoService'\nRequire stack:\n- E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\DESTAXA-TESTES-05\\coletar-evidencias-ro.js"
+  },
+  "configuracoesTef": [
+    {
+      "chave": "tef_ativo",
+      "valor_head": "false"
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "geradoEm": "2026-12-07T19:04:34.559Z",
+  "sprint": "DESTAXA-BACKUP-04",
+  "readOnly": true,
+  "oficial": {
+    "label": "oficial-dados",
+    "dbPath": "C:/ProgramData/MercantilFiscal/dados/mercadao.db",
+    "exists": true,
+    "size": 20398080,
+    "mtimeUtc": "2026-11-30T13:13:04.000Z",
+    "tefCount": 1,
+    "tefPorStatus": [
+      {
+        "status": "pendente",
+        "n": 1
+      }
+    ],
+    "tefMinMax": {
+      "minId": 1,
+      "maxId": 1,
+      "minCriado": "2026-10-30 21:43:07",
+      "maxCriado": "2026-10-30 21:43:07",
+      "maxUpd": "2026-10-30 21:43:36"
+    },
+    "vendaCount": 3,
+    "tef19": null,
+    "tef20": null,
+    "pinpad": [
+      {
+        "id": 1,
+        "porta_com": "COM4",
+        "habilitado": 1,
+        "ativo": 1
+      }
+    ]
+  },
+  "bc": {
+    "label": "bc-stire",
+    "dbPath": "C:/ProgramData/MercantilFiscal/dados-bc stire novo/mercadao.db",
+    "exists": true,
+    "size": 52191232,
+    "mtimeUtc": "2026-12-07T15:46:57.099Z",
+    "tefCount": 20,
+    "tefPorStatus": [
+      {
+        "status": "aprovado",
+        "n": 9
+      },
+      {
+        "status": "erro",
+        "n": 1
+      },
+      {
+        "status": "nao_realizada",
+        "n": 4
+      },
+      {
+        "status": "negado",
+        "n": 6
+      }
+    ],
+    "tefMinMax": {
+      "minId": 1,
+      "maxId": 20,
+      "minCriado": "2026-11-09 16:58:43",
+      "maxCriado": "2026-12-05 19:59:21",
+      "maxUpd": "2026-12-07 14:04:34"
+    },
+    "vendaCount": 124,
+    "tef19": {
+      "id": 19,
+      "status": "erro",
+      "tipo": "pix_tef",
+      "venda_id": 105
+    },
+    "tef20": {
+      "id": 20,
+      "status": "nao_realizada",
+      "tipo": "pix_tef",
+      "venda_id": null
+    },
+    "pinpad": [
+      {
+        "id": 1,
+        "porta_com": "COM5",
+        "habilitado": 1,
+        "ativo": 1
+      }
+    ]
+  }
+}

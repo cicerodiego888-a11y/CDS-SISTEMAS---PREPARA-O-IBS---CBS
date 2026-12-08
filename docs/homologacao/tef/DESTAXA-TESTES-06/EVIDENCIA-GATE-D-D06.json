@@ -1,0 +1,41 @@
+{
+  "geradoEm": "2026-12-07T14:28:00.000Z",
+  "sprint": "DESTAXA-TESTES-06",
+  "etapa": "GATE_D",
+  "gateD": "BLOQUEADO",
+  "motivo": "Resposta formal Destaxa D-06 (PIX DLL 1.83) ausente no repositório e sem protocolo de envio arquivado.",
+  "fontesConsultadas": [
+    "docs/homologacao/tef/SPRINT-51.71/PENDENCIAS-FORMAIS-DESTAXA.md",
+    "docs/homologacao/tef/SPRINT-51.71/MATRIZ-PENDENCIAS.md",
+    "docs/homologacao/tef/SPRINT-51.73/CHECKLIST-PO.md",
+    "docs/homologacao/tef/SPRINT-51.73/MATRIZ-EVIDENCIAS.md",
+    "docs/homologacao/tef/DESTAXA-PIX-01/RELATORIO-PREPARACAO.md",
+    "docs/homologacao/tef/DESTAXA-TESTES-01/RELATORIO-PRECHECK-PIX-DEBITO-CREDITO.md"
+  ],
+  "achados": {
+    "textoProntoParaEnvio": true,
+    "cnpjPreenchido": false,
+    "envioArquivado": false,
+    "protocoloDataCanalId": false,
+    "respostaEscritaD06": false,
+    "matrizD06Status": "ABERTO / BLOQUEADA_DESTAXA"
+  },
+  "contratoDll183": {
+    "qrCode": "NÃO CONFIRMADO formalmente",
+    "txid": "NÃO CONFIRMADO formalmente",
+    "retorno99": "NÃO CONFIRMADO formalmente",
+    "retorno00": "NÃO CONFIRMADO formalmente",
+    "timeout": "NÃO CONFIRMADO formalmente",
+    "consultaSituacao": "NÃO CONFIRMADO formalmente",
+    "inconclusiva": "NÃO CONFIRMADO formalmente",
+    "estornoPix": "NÃO CONFIRMADO formalmente",
+    "nota": "RTF/docs locais descrevem operação; sem confirmação escrita de vigência na DLL 1.83. Sprint não inventa contrato."
+  },
+  "permitPix": {
+    "ledgerTef28EmDisco": false,
+    "permitTipadoIssuedVerificavel": false,
+    "operacoesReaisPermitidas": ["CRT"],
+    "ampliacaoAllowlistGlobal": "NÃO realizada (proibida e desnecessária sem D-06)"
+  },
+  "decisao": "Encerrar sem Host/cobrança. PIX REAL NÃO EXECUTADO."
+}

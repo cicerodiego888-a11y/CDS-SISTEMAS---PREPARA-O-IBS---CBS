@@ -334,6 +334,9 @@ describe('RTC-01 — calcularTributosRtc', () => {
     assert.match(fonte, /BigInt/);
     assert.match(fonte, /1000000n/);
     assert.doesNotMatch(fonte, /maximo:\s*9{1,8}\.99/);
+    assert.doesNotMatch(fonte, /Number\.EPSILON/);
+    assert.doesNotMatch(fonte, /\.toFixed\s*\(/);
+    assert.doesNotMatch(fonte, /Math\.round\(\s*\(\s*valor\s*\+/);
 
     const saida = calcularTributosRtc(entrada({
       baseCalculo: 9999999999.99,
@@ -349,6 +352,104 @@ describe('RTC-01 — calcularTributosRtc', () => {
       baseCalculo: 10000000000
     })));
     assert.equal(rejeitaAcima.codigo, 'PARAMETRO_INVALIDO');
+  });
+
+  it('aceita ruído binário de soma float e rejeita excesso real de casas', () => {
+    const comRuido = calcularTributosRtc(entrada({
+      baseCalculo: 0.1 + 0.2,
+      aliquotaIbsUf: 100,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 0
+    }));
+    assert.equal(comRuido.baseCalculoUtilizada, 0.3);
+    assert.equal(comRuido.ibsUf, 0.3);
+
+    const aliquotaComRuido = calcularTributosRtc(entrada({
+      baseCalculo: 100,
+      aliquotaIbsUf: 0.1 * 0.1,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 0
+    }));
+    assert.equal(aliquotaComRuido.aliquotaIbsUf, 0.01);
+    assert.equal(aliquotaComRuido.ibsUf, 0.01);
+
+    const baseComTresCasas = mensagem(() => calcularTributosRtc(entrada({
+      baseCalculo: 1.005,
+      aliquotaIbsUf: 0,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 0
+    })));
+    assert.equal(baseComTresCasas.codigo, 'PARAMETRO_INVALIDO');
+    assert.match(baseComTresCasas.message, /baseCalculo/);
+
+    const aliquotaComCincoCasas = mensagem(() => calcularTributosRtc(entrada({
+      aliquotaIbsUf: 12.34565,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 0
+    })));
+    assert.equal(aliquotaComCincoCasas.codigo, 'PARAMETRO_INVALIDO');
+    assert.match(aliquotaComCincoCasas.message, /aliquotaIbsUf/);
+  });
+
+  it('limites de alíquota/redução e decimais de 4 casas preservam escala', () => {
+    const aliquotaMax = calcularTributosRtc(entrada({
+      baseCalculo: 0.01,
+      aliquotaIbsUf: 99.9999,
+      aliquotaIbsMun: 0.0001,
+      aliquotaCbs: 0
+    }));
+    assert.equal(aliquotaMax.aliquotaIbsUf, 99.9999);
+    assert.equal(aliquotaMax.aliquotaIbsMun, 0.0001);
+    assert.equal(aliquotaMax.ibsUf, 0.01);
+    assert.equal(aliquotaMax.ibsMunicipio, 0);
+    assert.equal(aliquotaMax.ibsTotal, 0.01);
+
+    const reducaoLimite = calcularTributosRtc(entrada({
+      baseCalculo: 100,
+      reducaoBasePercentual: 100,
+      aliquotaIbsUf: 0,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 50
+    }));
+    assert.equal(reducaoLimite.baseCalculoUtilizada, 0);
+    assert.equal(reducaoLimite.cbs, 0);
+
+    const rejeitaAliquotaAcima = mensagem(() => calcularTributosRtc(entrada({
+      aliquotaCbs: 100.0001
+    })));
+    assert.equal(rejeitaAliquotaAcima.codigo, 'PARAMETRO_INVALIDO');
+
+    const rejeitaReducaoAcima = mensagem(() => calcularTributosRtc(entrada({
+      reducaoBasePercentual: 100.0001
+    })));
+    assert.equal(rejeitaReducaoAcima.codigo, 'PARAMETRO_INVALIDO');
+  });
+
+  it('produto intermediário no limite não usa Number (prova de regressão float)', () => {
+    // Em Number, baseCentavos×alíquotaEscala4 estoura MAX_SAFE_INTEGER e perde dígitos.
+    const baseCentavos = 999999999999; // 9999999999.99
+    const aliquotaEscala = 123456; // 12.3456%
+    const produtoNumber = baseCentavos * aliquotaEscala;
+    assert.equal(Number.isSafeInteger(produtoNumber), false);
+
+    const saida = calcularTributosRtc(entrada({
+      baseCalculo: 9999999999.99,
+      aliquotaIbsUf: 12.3456,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 0
+    }));
+    assert.equal(saida.ibsUf, 1234560000);
+    assert.equal(saida.totalRtc, 1234560000);
+
+    // Prova explícita do meio-para-cima na escala inteira no limite.
+    const meio = calcularTributosRtc(entrada({
+      baseCalculo: 9999999999.99,
+      aliquotaIbsUf: 0.0001,
+      aliquotaIbsMun: 0,
+      aliquotaCbs: 0
+    }));
+    // 9999999999.99 × 0.0001/100 = 9999.99999999 → 10000.00 (metade para cima)
+    assert.equal(meio.ibsUf, 10000);
   });
 });
 

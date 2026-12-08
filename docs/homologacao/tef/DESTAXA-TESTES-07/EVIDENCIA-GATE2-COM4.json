@@ -1,0 +1,38 @@
+{
+  "geradoEm": "2026-12-07T14:48:00.000Z",
+  "sprint": "DESTAXA-TESTES-07",
+  "etapa": "GATE_2",
+  "gate2": "BLOQUEADO",
+  "motivo": "COM4 não está operacional no Windows; única porta serial ativa é COM5 (Gertec VID_1753&PID_C902).",
+  "cadastroAlteradoNestaSprint": false,
+  "win32SerialPorts": [
+    {
+      "DeviceID": "COM5",
+      "Name": "PPC-920/930 CDC USB-to-Serial Port (COM5)",
+      "PNPDeviceID": "USB\\VID_1753&PID_C902\\6&388EC12&0&3",
+      "Status": "OK"
+    }
+  ],
+  "serialComm": {
+    "USBSER000": "COM5"
+  },
+  "gertecUsbInstances": [
+    { "instance": "6&1bfa2f3e&0&2", "PortName": "COM3", "ConfigFlags": 32, "emSerialComm": false },
+    { "instance": "6&388ec12&0&3", "PortName": "COM5", "ConfigFlags": 0, "emSerialComm": true, "ativo": true },
+    { "instance": "6&388ec12&0&4", "PortName": "COM4", "ConfigFlags": 0, "emSerialComm": false, "nota": "residual/ghost — PortName COM4 sem SERIALCOMM/Win32_SerialPort" }
+  ],
+  "cadastroTefPinpadsId1": {
+    "id": 1,
+    "codigo": "GERTEC_PPC930",
+    "porta_com_atual": "COM5",
+    "porta_com_anterior_nesta_sprint": "COM5",
+    "porta_com_final_nesta_sprint": "COM5",
+    "alteradoNestaSprint": false,
+    "origemCom5": "DESTAXA-TESTES-06 Gate B (COM4→COM5 quando COM5 era a única ativa)",
+    "nota": "Gate 2 desta sprint exige COM4 operacional. COM4 não está em SERIALCOMM/Win32_SerialPort — cadastro NÃO realinhado para COM4."
+  },
+  "ledgerTef28": false,
+  "clientVspagueUp": true,
+  "confDestaxaPresente": true,
+  "decisao": "Não alterar cadastro. Interromper antes de Host/cobrança."
+}

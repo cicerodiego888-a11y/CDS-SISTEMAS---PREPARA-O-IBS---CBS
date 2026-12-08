@@ -14,6 +14,13 @@ const { criarTefExternalOperationGuard } = require('./tefExternalOperationGuard'
 const {
   agruparPendenciasOperacoesExternas
 } = require('./tefExternalOperationRecovery');
+const {
+  ehPayloadIndecifravel,
+  ehMarcadorLeituraIndecifravel,
+  exigirPayloadFinanceiroLegivel,
+  extrairPayloadFinanceiroOuNulo,
+  CODIGO_PAYLOAD_INDECIFRAVEL
+} = require('./tefPayloadIntegridade');
 const tefEvents = require('./tefEvents');
 const tefContrato = require('./tefContrato');
 const TefFiscalValidator = require('./tefFiscalValidator');
@@ -82,7 +89,10 @@ function fingerprintDerivadoDeIdempotency(idempotencyKey) {
 }
 
 function identidadeTransacaoPersistida(linha) {
-  const payload = linha?.payload_retorno || {};
+  // Payload ilegível: identidade só a partir de colunas da linha — nunca do marcador sintético.
+  const payload = ehPayloadIndecifravel(linha)
+    ? {}
+    : (extrairPayloadFinanceiroOuNulo(linha) || {});
   const persistencia = payload.persistencia || {};
   if (linha?.idempotency_key
     && persistencia.idempotency_key
@@ -103,6 +113,12 @@ function identidadeTransacaoPersistida(linha) {
 }
 
 function validarRegistroReconciliacao(linha, dados, statusEsperado) {
+  if (ehPayloadIndecifravel(linha)) {
+    const error = new Error('Reconciliação recusada: payload TEF indecifrável (integridade)');
+    error.code = CODIGO_PAYLOAD_INDECIFRAVEL;
+    error.retryAllowed = false;
+    throw error;
+  }
   const identidade = identidadeTransacaoPersistida(linha);
   const reconciliacao = linha?.payload_retorno?.reconciliacao;
   const statusFinal = STATUS_POR_RECONCILIACAO[dados?.financialState];
@@ -353,21 +369,50 @@ class TefManager {
       });
       const porId = new Map(linhas.map((linha) => [String(linha.id), linha]));
       for (const trava of this._pendencias.values()) {
-        if (trava.reconciliacaoPersistenciaIncompleta !== true || porId.has(trava.transacaoId)) continue;
+        const temExterna = Array.isArray(trava.operacoesExternasInconclusivas)
+          && trava.operacoesExternasInconclusivas.length > 0;
+        const temReconciliacaoIncompleta = trava.reconciliacaoPersistenciaIncompleta === true;
+        if (!temExterna && !temReconciliacaoIncompleta) continue;
+
+        if (porId.has(trava.transacaoId)) {
+          const existente = porId.get(trava.transacaoId);
+          if (temExterna) {
+            existente.operacoesExternasInconclusivas = trava.operacoesExternasInconclusivas;
+            existente.payload_retorno = {
+              ...(existente.payload_retorno && typeof existente.payload_retorno === 'object'
+                ? existente.payload_retorno
+                : {}),
+              financialState: FINANCIAL_STATES.UNKNOWN
+            };
+          }
+          if (temReconciliacaoIncompleta) {
+            existente.reconciliacaoPersistenciaIncompleta = true;
+            if (trava.recuperacao) existente.recuperacao = trava.recuperacao;
+          }
+          continue;
+        }
+
         const identidade = trava.recuperacao || {};
+        const primeiraExterna = temExterna ? (trava.operacoesExternasInconclusivas[0] || {}) : {};
         porId.set(trava.transacaoId, {
           id: trava.transacaoId,
           status: tefContrato.STATUS.PENDENTE,
-          codigo_transacao: identidade.operation_id || null,
+          codigo_transacao: identidade.operation_id
+            || primeiraExterna.operationId
+            || null,
           idempotency_key: identidade.idempotency_key || null,
           payload_retorno: {
             financialState: FINANCIAL_STATES.UNKNOWN,
             persistencia: {
-              operation_id: identidade.operation_id || null,
+              operation_id: identidade.operation_id || primeiraExterna.operationId || null,
               idempotency_key: identidade.idempotency_key || null,
               fingerprint: identidade.fingerprint || null
             }
-          }
+          },
+          reconciliacaoPersistenciaIncompleta: temReconciliacaoIncompleta,
+          operacoesExternasInconclusivas: temExterna
+            ? trava.operacoesExternasInconclusivas
+            : []
         });
       }
       const linhasParaBloqueio = [...porId.values()];
@@ -412,14 +457,30 @@ class TefManager {
             resolve(err ? null : (row || null));
           });
         });
-        if (linhaEst && String(linhaEst.status || '').toLowerCase() === 'aprovado') {
+        // EST tipado exige aprovação + payload legível (nunca marcador indecifravel).
+        if (linhaEst
+          && String(linhaEst.status || '').toLowerCase() === 'aprovado'
+          && !ehPayloadIndecifravel(linhaEst)) {
           linhaAtiva = linhaEst;
         }
       }
+      if (linhaAtiva && transactionId && this._pendencias.has(transactionId)) {
+        const travaAtiva = this._pendencias.get(transactionId);
+        if (Array.isArray(travaAtiva.operacoesExternasInconclusivas)
+          && travaAtiva.operacoesExternasInconclusivas.length > 0) {
+          linhaAtiva.operacoesExternasInconclusivas = travaAtiva.operacoesExternasInconclusivas;
+        }
+        if (travaAtiva.reconciliacaoPersistenciaIncompleta === true) {
+          linhaAtiva.reconciliacaoPersistenciaIncompleta = true;
+        }
+      }
+      const linhaAtivaComExternaInconclusiva = Array.isArray(linhaAtiva?.operacoesExternasInconclusivas)
+        && linhaAtiva.operacoesExternasInconclusivas.length > 0;
       const execucaoAutorizada = Boolean(
         transactionId
         && linhaAtiva
         && linhaAtiva.reconciliacaoPersistenciaIncompleta !== true
+        && !linhaAtivaComExternaInconclusiva
         && this._emExecucao.has(transactionId)
         && String(intent?.transactionId || '') === transactionId
         && Array.isArray(intent?.allowedOperations)
@@ -447,16 +508,19 @@ class TefManager {
         .filter((linha) => !permitExcluiIdentidade(permit, linha))
         .map((linha) => {
           const identidade = identidadeTransacaoPersistida(linha);
-          const payload = linha.payload_retorno || {};
+          // Ilegível → UNKNOWN de bloqueio; nunca confiar em financialState sintético.
+          const payload = extrairPayloadFinanceiroOuNulo(linha) || {};
           return {
             transactionId: identidade.transactionId,
             operation_id: identidade.operation_id,
             idempotency_key: identidade.idempotency_key,
             fingerprint: identidade.fingerprint,
             status: 'pendente',
-            financialState: payload.resultadoTardio?.financialState
-              || payload.financialState
-              || FINANCIAL_STATES.UNKNOWN
+            financialState: ehPayloadIndecifravel(linha)
+              ? FINANCIAL_STATES.UNKNOWN
+              : (payload.resultadoTardio?.financialState
+                || payload.financialState
+                || FINANCIAL_STATES.UNKNOWN)
           };
         })
         .sort((a, b) => a.transactionId.localeCompare(b.transactionId));
@@ -2102,9 +2166,16 @@ class TefManager {
     let aplicacaoTardia = null;
     try {
       const linhaPrevia = await this._obterTransacaoPersistida(transacaoId);
+      exigirPayloadFinanceiroLegivel(linhaPrevia, '_registrarResultadoTardio');
+      const payloadPrevio = lerPayloadTransacao(linhaPrevia);
+      if (ehMarcadorLeituraIndecifravel(payloadPrevio)) {
+        throw Object.assign(new Error('Payload TEF indecifrável'), {
+          code: CODIGO_PAYLOAD_INDECIFRAVEL
+        });
+      }
       aplicacaoTardia = aplicarResultadoTardio({
         ...linhaPrevia,
-        payload_retorno: lerPayloadTransacao(linhaPrevia)
+        payload_retorno: payloadPrevio
       }, {
         transacaoId,
         codigo: retornoBruto.codigo,
@@ -2259,6 +2330,14 @@ class TefManager {
 
     const linhaAnterior = await this._obterTransacaoPersistida(transacaoId);
     if (!linhaAnterior) falhar('TEF_RECONCILIACAO_SEM_TRAVA', `Transação ${transacaoId} não existe na persistência`);
+    try {
+      exigirPayloadFinanceiroLegivel(linhaAnterior, 'reconciliarResultadoTardio');
+    } catch (erroIntegridade) {
+      falhar(
+        erroIntegridade.code || CODIGO_PAYLOAD_INDECIFRAVEL,
+        erroIntegridade.message
+      );
+    }
     const identidade = identidadeTransacaoPersistida(linhaAnterior);
     const reconciliacaoAnterior = linhaAnterior.payload_retorno?.reconciliacao;
     if (reconciliacaoAnterior) {
@@ -2829,7 +2908,27 @@ class TefManager {
       }
 
       // MRT-39.1 — enriquecer continuidade a partir do payload persistido (99/OPCAO)
+      if (ehPayloadIndecifravel(transacao)) {
+        return {
+          sucesso: false,
+          status: tefContrato.STATUS.PENDENTE,
+          codigo: CODIGO_PAYLOAD_INDECIFRAVEL,
+          mensagem: 'Continuidade recusada: payload TEF indecifrável',
+          retryAllowed: false,
+          financialState: FINANCIAL_STATES.UNKNOWN
+        };
+      }
       const payloadAnterior = lerPayloadTransacao(transacao);
+      if (ehMarcadorLeituraIndecifravel(payloadAnterior)) {
+        return {
+          sucesso: false,
+          status: tefContrato.STATUS.PENDENTE,
+          codigo: CODIGO_PAYLOAD_INDECIFRAVEL,
+          mensagem: 'Continuidade recusada: payload TEF indecifrável',
+          retryAllowed: false,
+          financialState: FINANCIAL_STATES.UNKNOWN
+        };
+      }
       const contPersistida = payloadAnterior.continuidade
         && typeof payloadAnterior.continuidade === 'object'
         ? payloadAnterior.continuidade

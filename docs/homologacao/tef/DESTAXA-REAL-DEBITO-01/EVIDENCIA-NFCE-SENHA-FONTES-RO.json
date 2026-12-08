@@ -1,0 +1,195 @@
+{
+  "lidoEm": "2026-12-08T00:05:20.556Z",
+  "pfxOficial": "C:\\ProgramData\\MercantilFiscal\\dados\\fiscal\\certificados\\certificado.pfx",
+  "totalFontes": 17,
+  "comSenhaNaoVazia": 15,
+  "queAbremPfxOficial": [
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-SARMENTO27-010\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-nando\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-CREMOLICIA\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados PREÇO CERTO\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-açaiteria\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-CASA DA MOTO\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-CASA DA MOTO 2\\mercadao.db",
+      "len": 6
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-MOTOPEÇAS\\mercadao.db",
+      "len": 6
+    }
+  ],
+  "fontes": [
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 0,
+      "vazio": true,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados - Copia merc. bezerra\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 9,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-SARMENTO\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 8,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-SARMENTO27-010\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-joão\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 9,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-LEO CONSTRUÇÃO\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 9,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-MERCANTIL MENEZES\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 8,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-nando\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-CREMOLICIA\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados PREÇO CERTO\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-açaiteria\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 4,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-cada da moto\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 4,
+      "vazio": false,
+      "abrePfxOficial": false,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-CASA DA MOTO\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-CASA DA MOTO 2\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-MOTOPEÇAS\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 6,
+      "vazio": false,
+      "abrePfxOficial": true,
+      "erro": null
+    },
+    {
+      "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados-PASTELARIA\\mercadao.db",
+      "exists": true,
+      "temChave": true,
+      "len": 0,
+      "vazio": true,
+      "abrePfxOficial": false,
+      "erro": null
+    }
+  ]
+}

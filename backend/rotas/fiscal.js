@@ -4,7 +4,11 @@ const db = require('../database');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
-const { getFiscalConfig, setConfiguracao } = require('../services/fiscal/configService');
+const {
+  getFiscalConfig,
+  setConfiguracao,
+  redigirConfigFiscalParaCliente
+} = require('../services/fiscal/configService');
 const { carregarCertificadoPfx } = require('../services/fiscal/certificateService');
 const { emitirPorVendaId, obterDanfeHtmlAtualizado } = require('../services/fiscal/emissor');
 const cancelarNfce = require('../services/fiscal/cancelarNfce');
@@ -17,6 +21,22 @@ const {
   limparExportacaoTemporaria
 } = require('../services/fiscal/exportarContabilidadeService');
 const { criarHandlerExportarContabilidade } = require('../services/fiscal/exportarContabilidadeHandler');
+const cscService = require('../services/fiscal/cscService');
+
+const CHAVES_CSC_PROIBIDAS_PUT_GENERICO = new Set([
+  'fiscal_token_csc',
+  'fiscal_token_csc_homologacao',
+  'fiscal_id_csc',
+  'fiscal_id_csc_homologacao',
+  'fiscal_csc_meta_producao',
+  'fiscal_csc_meta_homologacao',
+  'tokenCSC',
+  'tokenCSCProducao',
+  'tokenCSCHomologacao',
+  'idCSC',
+  'idCSCProducao',
+  'idCSCHomologacao'
+]);
 
 // Middleware para carregar perfil do usuário
 function carregarPerfilUsuario(req, res, next) {
@@ -114,15 +134,100 @@ router.post('/certificado/upload', upload.single('certificado'), async (req, res
 router.get('/config', async (req, res) => {
   try {
     const config = await getFiscalConfig({ validarUrls: false });
-    res.json(config);
+    res.json(redigirConfigFiscalParaCliente(config));
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/csc/status', carregarPerfilUsuario, async (req, res) => {
+  try {
+    const status = await cscService.obterStatusCsc();
+    res.json(status);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message, code: error.code || null });
+  }
+});
+
+router.put('/csc/:ambiente', carregarPerfilUsuario, async (req, res) => {
+  try {
+    const usuario = req.user || {};
+    if (usuario.perfil !== 'SUPER_ADMIN') {
+      return res.status(403).json({
+        error: 'Apenas SUPER ADMIN pode cadastrar ou substituir o CSC.',
+        code: 'FISCAL_CSC_FORBIDDEN'
+      });
+    }
+    const substituir = Boolean(req.body?.substituir || req.query?.substituir === '1');
+    const resultado = await cscService.cadastrarOuSubstituirCsc({
+      ambiente: req.params.ambiente,
+      idCsc: req.body?.idCsc ?? req.body?.id_csc,
+      token: req.body?.token ?? req.body?.tokenCsc ?? req.body?.token_csc,
+      operador: usuario.username || usuario.nome || String(usuario.id || ''),
+      substituir
+    });
+    gravarAuditoria({
+      usuario_id: usuario.id || null,
+      usuario_nome: usuario.username || usuario.nome || null,
+      modulo: 'fiscal',
+      acao: substituir ? 'csc_substituir' : 'csc_cadastrar',
+      referencia_tipo: 'csc',
+      referencia_id: resultado.ambiente,
+      detalhes: {
+        ambiente: resultado.ambiente,
+        status: resultado.status,
+        // sem token
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.json(resultado);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message, code: error.code || null });
+  }
+});
+
+router.post('/csc/:ambiente/validar', carregarPerfilUsuario, async (req, res) => {
+  try {
+    const usuario = req.user || {};
+    if (usuario.perfil !== 'SUPER_ADMIN') {
+      return res.status(403).json({
+        error: 'Apenas SUPER ADMIN pode validar o CSC.',
+        code: 'FISCAL_CSC_FORBIDDEN'
+      });
+    }
+    const resultado = await cscService.validarCsc({
+      ambiente: req.params.ambiente,
+      operador: usuario.username || usuario.nome || String(usuario.id || '')
+    });
+    gravarAuditoria({
+      usuario_id: usuario.id || null,
+      usuario_nome: usuario.username || usuario.nome || null,
+      modulo: 'fiscal',
+      acao: 'csc_validar',
+      referencia_tipo: 'csc',
+      referencia_id: resultado.ambiente,
+      detalhes: { ambiente: resultado.ambiente, status: resultado.status, ip: req.ip || null },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.json(resultado);
+  } catch (error) {
+    res.status(error.status || 500).json({ error: error.message, code: error.code || null });
   }
 });
 
 router.put('/config', carregarPerfilUsuario, async (req, res) => {
   try {
     const payload = req.body || {};
+
+    for (const chave of Object.keys(payload)) {
+      if (CHAVES_CSC_PROIBIDAS_PUT_GENERICO.has(chave)) {
+        return res.status(400).json({
+          error: 'CSC deve ser gerenciado pelos endpoints /api/fiscal/csc (cadastro/substituição). Tokens não são aceitos em PUT /fiscal/config.',
+          code: 'FISCAL_CSC_USE_DEDICATED_ENDPOINT'
+        });
+      }
+    }
 
     // Validação do número NFC-e
     if (payload.fiscal_numero_atual !== undefined) {
@@ -193,7 +298,13 @@ router.put('/config', carregarPerfilUsuario, async (req, res) => {
       if (proximoNfeUi != null) payload.fiscal_numero_atual_nfe = String(proximoNfeUi);
     }
 
-    const entries = Object.entries(payload);
+    const entries = Object.entries(payload).filter(([chave, valor]) => {
+      // Não sobrescrever senha do PFX com string vazia (UI costuma reenviar o campo em branco).
+      if (chave === 'fiscal_certificado_senha' && String(valor ?? '').trim() === '') {
+        return false;
+      }
+      return true;
+    });
 
     for (const [chave, valor] of entries) {
       await setConfiguracao(chave, String(valor ?? ''), 'string', `Configuração fiscal: ${chave}`);

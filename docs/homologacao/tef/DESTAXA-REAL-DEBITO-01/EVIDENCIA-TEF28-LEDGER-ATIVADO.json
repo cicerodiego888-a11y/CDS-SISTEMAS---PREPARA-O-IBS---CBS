@@ -1,0 +1,212 @@
+{
+  "registradoEm": "2026-12-07T22:37:20.164Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "dll_chamada": false,
+  "vendaExecutada": false,
+  "gateGlobal": {
+    "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "raw": "0",
+    "normalizado": "0",
+    "habilitado": false,
+    "ambiguo": false
+  },
+  "ledgerPathAntes": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+  "ledgerExistia": false,
+  "inicializacao": {
+    "ok": true,
+    "codigo": null,
+    "ledgerState": "LEDGER_VALID",
+    "mensagem": null,
+    "sessaoId": "sessao_bed2704ea13ebd2f17129eea",
+    "status": "ATIVA",
+    "slots": [
+      "TEF27-DEBITO",
+      "TEF27-CREDITO",
+      "TEF27-PIX"
+    ],
+    "gates": {
+      "destaxaRealTransactionEnabled": false,
+      "destaxaRealRaw": "0",
+      "estornoComercialHabilitadoNoCds": false,
+      "tef28NaoLigaGateGlobal": true,
+      "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "confirmadoGatesGlobaisOff": true
+    }
+  },
+  "ok": true,
+  "codigo": null,
+  "sessao": {
+    "id": "sessao_bed2704ea13ebd2f17129eea",
+    "status": "ATIVA",
+    "ativa": true,
+    "ativadoEm": "2026-12-07T22:37:20.169Z",
+    "ativadoPor": {
+      "usuarioId": 1,
+      "usuarioNome": "destaxa-real-debito-01"
+    },
+    "expiraEm": "2026-12-08T06:37:20.169Z",
+    "encerradoEm": null,
+    "motivoEncerramento": null,
+    "totalPagamentosAutorizadosCentavos": 300,
+    "slots": {
+      "TEF27-DEBITO": {
+        "slotId": "TEF27-DEBITO",
+        "modalidade": "cartao_debito",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "proibeChamarEstDestaxa": false,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_ab89b9a4e7bec8335a966570",
+            "slotId": "TEF27-DEBITO",
+            "fase": "PAGAMENTO",
+            "modalidade": "cartao_debito",
+            "operacao": "CRT",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-07T22:37:20.169Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          },
+          "EST": {
+            "permitId": "permit_6e9b8eebbf12bdbece626662",
+            "slotId": "TEF27-DEBITO",
+            "fase": "EST",
+            "modalidade": "cartao_debito",
+            "operacao": "EST",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-07T22:37:20.169Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          }
+        }
+      },
+      "TEF27-CREDITO": {
+        "slotId": "TEF27-CREDITO",
+        "modalidade": "cartao_credito",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "proibeChamarEstDestaxa": false,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_80aed657df503b4fafebd19a",
+            "slotId": "TEF27-CREDITO",
+            "fase": "PAGAMENTO",
+            "modalidade": "cartao_credito",
+            "operacao": "CRT",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-07T22:37:20.169Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          },
+          "EST": {
+            "permitId": "permit_2f3382d729fcbc7d3c6a51b3",
+            "slotId": "TEF27-CREDITO",
+            "fase": "EST",
+            "modalidade": "cartao_credito",
+            "operacao": "EST",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-07T22:37:20.169Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          }
+        }
+      },
+      "TEF27-PIX": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "proibeChamarEstDestaxa": true,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_0706a2f16d095e263b7389e5",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "modalidade": "pix",
+            "operacao": "PIX",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-07T22:37:20.169Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          },
+          "DEVOLUCAO_PIX": {
+            "permitId": "permit_e1c7791c6b6842c5487b3ff8",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX",
+            "modalidade": "pix",
+            "operacao": "DEVOLUCAO_PIX",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-07T22:37:20.169Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null
+          }
+        }
+      }
+    }
+  },
+  "ledgerExisteDepois": true,
+  "inspecaoPos": {
+    "status": "ATIVA",
+    "ativa": true,
+    "sessaoId": "sessao_bed2704ea13ebd2f17129eea",
+    "debito": {
+      "slotId": "TEF27-DEBITO",
+      "modalidade": "cartao_debito",
+      "valorCentavos": 100,
+      "produtoReferencia": "lixa d’água nº 120",
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "proibeChamarEstDestaxa": false,
+      "fases": {
+        "PAGAMENTO": {
+          "permitId": "permit_ab89b9a4e7bec8335a966570",
+          "slotId": "TEF27-DEBITO",
+          "fase": "PAGAMENTO",
+          "modalidade": "cartao_debito",
+          "operacao": "CRT",
+          "valorCentavos": 100,
+          "status": "ISSUED",
+          "emitidoEm": "2026-12-07T22:37:20.169Z",
+          "consumidoEm": null,
+          "resultado": null,
+          "bloqueadoMotivo": null
+        },
+        "EST": {
+          "permitId": "permit_6e9b8eebbf12bdbece626662",
+          "slotId": "TEF27-DEBITO",
+          "fase": "EST",
+          "modalidade": "cartao_debito",
+          "operacao": "EST",
+          "valorCentavos": 100,
+          "status": "ISSUED",
+          "emitidoEm": "2026-12-07T22:37:20.169Z",
+          "consumidoEm": null,
+          "resultado": null,
+          "bloqueadoMotivo": null
+        }
+      }
+    }
+  }
+}

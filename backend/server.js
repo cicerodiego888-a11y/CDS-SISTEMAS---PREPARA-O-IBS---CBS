@@ -359,31 +359,40 @@ function falharStartupBackend(error, stage) {
     if (startupSettled) return false;
     startupSettled = true;
     if (error && !error.stage) error.stage = stage;
+    const pendingSqlSnapshot = typeof db.getStartupPendingSnapshot === 'function'
+        ? db.getStartupPendingSnapshot()
+        : [];
     logStartupEvent('BACKEND_STARTUP_FAILED', {
         stage,
         port: Number(PORT),
         backendDurationMs: Date.now() - backendStartedAt,
+        logicalCancelOnly: true,
+        physicalCancelClaimed: false,
+        pendingSqlOperations: pendingSqlSnapshot.length,
+        pendingSqlSnapshot,
         ...serializeStartupError(error)
     });
     rejectStartup(error);
     process.exitCode = 1;
 
-    if (stage !== 'sqlite-open' && db && typeof db.close === 'function') {
-        try {
-            db.close((closeError) => {
-                if (closeError) {
-                    logStartupEvent('DATABASE_CLOSE_ERROR', {
-                        stage: 'startup-failure-cleanup',
-                        ...serializeStartupError(closeError)
-                    });
-                }
+    // Não fechar imediatamente: aguarda drenagem lógica das ops SQLite (teto curto).
+    // Timeout de drenagem NÃO declara cancelamento físico das operações pendentes.
+    // Também fecha em falha durante DATABASE_OPENING/sqlite-open: open tardio pode
+    // completar depois do timeout e precisa liberar o lock do arquivo.
+    if (db && typeof db.closeDatabaseAfterStartupFailure === 'function') {
+        Promise.resolve()
+            .then(() => db.closeDatabaseAfterStartupFailure({
+                logEvent: logStartupEvent,
+                reason: stage || 'backend-startup-failed'
+            }))
+            .catch((closeError) => {
+                logStartupEvent('DATABASE_CLOSE_ERROR', {
+                    stage: 'startup-failure-cleanup',
+                    logicalCancelOnly: true,
+                    physicalCancelClaimed: false,
+                    ...serializeStartupError(closeError)
+                });
             });
-        } catch (closeError) {
-            logStartupEvent('DATABASE_CLOSE_ERROR', {
-                stage: 'startup-failure-cleanup',
-                ...serializeStartupError(closeError)
-            });
-        }
     }
     return true;
 }

@@ -1,0 +1,190 @@
+{
+  "lidoEm": "2026-12-07T22:41:19.966Z",
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "readOnly": true,
+  "pinpads": [
+    {
+      "id": 1,
+      "codigo": "GERTEC_PPC930",
+      "porta_com": "COM5",
+      "habilitado": 1,
+      "ativo": 1,
+      "status": "desconhecido"
+    }
+  ],
+  "venda6": [
+    {
+      "id": 6,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    }
+  ],
+  "vendasRecentes": [
+    {
+      "id": 6,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 5,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 4,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 3,
+      "status": "concluida",
+      "total": 12,
+      "forma_pagamento": "cartao_credito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-11-13"
+    },
+    {
+      "id": 2,
+      "status": "concluida",
+      "total": 35,
+      "forma_pagamento": "pix",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-07-21"
+    },
+    {
+      "id": 1,
+      "status": "cancelada",
+      "total": 20,
+      "forma_pagamento": "pix",
+      "tef_transacao_id": null,
+      "cancelada": 1,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-06-23"
+    }
+  ],
+  "tefRecentes": [
+    {
+      "id": 1,
+      "status": "nao_realizada",
+      "tipo": "credito",
+      "valor": 1,
+      "provedor": "destaxa",
+      "venda_id": null,
+      "nsu": null,
+      "autorizacao": null,
+      "criado_em": "2026-10-30 21:43:07",
+      "atualizado_em": "2026-12-07 20:04:02"
+    }
+  ],
+  "pendentes": [],
+  "logs": [
+    {
+      "id": 12,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "criado_em": "2026-12-07 22:39:22"
+    },
+    {
+      "id": 11,
+      "transacao_id": 1,
+      "tipo": "PAYLOAD_CIPHERTEXT_DESCARTADO_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: ciphertext TEF #1 indecifravel descartado apos KEY-RECOVERY-04; status permanece nao_realizada.",
+      "criado_em": "2026-12-07 20:04:02"
+    },
+    {
+      "id": 10,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "criado_em": "2026-12-07 20:03:32"
+    },
+    {
+      "id": 9,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "criado_em": "2026-12-07 20:03:08"
+    },
+    {
+      "id": 8,
+      "transacao_id": 1,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: pendente legado indecifravel apos KEY-RECOVERY-04; encerrada como nao_realizada/INEXISTENT sem FINALIZE DLL.",
+      "criado_em": "2026-12-07 20:03:02"
+    },
+    {
+      "id": 7,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "criado_em": "2026-10-31 00:15:43"
+    },
+    {
+      "id": 6,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "criado_em": "2026-10-30 23:00:05"
+    },
+    {
+      "id": 5,
+      "transacao_id": 1,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 4,
+      "transacao_id": 1,
+      "tipo": "RETORNO",
+      "mensagem": "Ação OPCAO exige resposta explícita na fila respostasContinuidade — 99 não é aprovação",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 3,
+      "transacao_id": 1,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_ACTION_REQUIRED_NO_RETRY",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 2,
+      "transacao_id": 1,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 1,
+      "transacao_id": 1,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "2026-10-30 21:43:07"
+    }
+  ]
+}

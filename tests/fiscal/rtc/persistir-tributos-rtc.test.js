@@ -26,10 +26,14 @@ const {
   NATUREZA_CALCULADO,
   TABELAS_RTC,
   _paraCentavos,
+  _deCentavos,
   _paraEscala4,
+  _deEscala4,
   _ehErroUnicidadeSqlite,
   _reutilizarSeCompativel
 } = require(SERVICO_RTC_ABS);
+
+const { calcularTributosRtc } = require('../../../backend/services/fiscal/rtc/calcularTributosRtc');
 
 const COLUNAS_PROIBIDAS = [
   'valor_pago',
@@ -802,5 +806,122 @@ describe('RTC-02 — persistirTributosRtc', () => {
       const abs = path.join(__dirname, '../../..', rel);
       assert.ok(fs.existsSync(abs));
     });
+  });
+});
+
+describe('RTC-02 — precisão numérica da persistência (sem banco)', () => {
+  it('paraCentavos aceita ruído binário e rejeita terceira casa real', () => {
+    assert.equal(_paraCentavos(0.1 + 0.2, 'totais.ibsUf'), 30);
+    assert.equal(_paraCentavos(1.23, 'totais.cbs'), 123);
+    assert.equal(_paraCentavos(0, 'totais.cbs'), 0);
+    assert.equal(_paraCentavos(-0, 'totais.cbs'), 0);
+
+    const meio = mensagem(() => _paraCentavos(1.005, 'totais.ibsUf'));
+    assert.equal(meio.codigo, 'PARAMETRO_INVALIDO');
+    assert.match(meio.message, /2 casas|arredondamento silencioso/i);
+
+    const tresCasas = mensagem(() => _paraCentavos(1.239, 'totais.ibsUf'));
+    assert.equal(tresCasas.codigo, 'PARAMETRO_INVALIDO');
+
+    const negativo = mensagem(() => _paraCentavos(-0.01, 'totais.ibsUf'));
+    assert.equal(negativo.codigo, 'PARAMETRO_INVALIDO');
+  });
+
+  it('paraEscala4 rejeita quinta casa real e aceita escala RTC-01', () => {
+    assert.equal(_paraEscala4(0.1234, 'aliquotaIbsUf'), 1234);
+    assert.equal(_paraEscala4(12.3456, 'aliquotaIbsUf'), 123456);
+    assert.equal(_paraEscala4(0.1 * 0.1, 'aliquotaIbsUf'), 100);
+    assert.equal(_paraEscala4(0.0001, 'aliquotaIbsMun'), 1);
+    assert.equal(_paraEscala4(99.9999, 'aliquotaCbs'), 999999);
+    assert.equal(_paraEscala4(100, 'aliquotaCbs'), 1000000);
+    assert.equal(_paraEscala4(-0, 'aliquotaCbs'), 0);
+
+    const quinta = mensagem(() => _paraEscala4(0.12345, 'aliquotaIbsUf'));
+    assert.equal(quinta.codigo, 'PARAMETRO_INVALIDO');
+    assert.match(quinta.message, /4 casas|arredondamento silencioso/i);
+
+    const cinco = mensagem(() => _paraEscala4(12.34565, 'aliquotaIbsUf'));
+    assert.equal(cinco.codigo, 'PARAMETRO_INVALIDO');
+
+    const acima = mensagem(() => _paraEscala4(100.0001, 'aliquotaCbs'));
+    assert.equal(acima.codigo, 'PARAMETRO_INVALIDO');
+  });
+
+  it('deCentavos/deEscala4 reconstruem sem divisão float e aceitam BigInt', () => {
+    assert.equal(_deCentavos(101), 1.01);
+    assert.equal(_deCentavos(999999999999), 9999999999.99);
+    assert.equal(_deCentavos(123456000000), 1234560000);
+    assert.equal(_deCentavos(0n), 0);
+    assert.equal(_deCentavos(101n), 1.01);
+    assert.equal(_deEscala4(123456), 12.3456);
+    assert.equal(_deEscala4(1), 0.0001);
+    assert.equal(_deEscala4(1000000n), 100);
+    assert.equal(_deEscala4(null), null);
+    assert.equal(_deCentavos(null), null);
+  });
+
+  it('round-trip com saída de calcularTributosRtc (RTC-01) sem perda', () => {
+    const saida = calcularTributosRtc({
+      cstIbsCbs: '000',
+      cClassTrib: '000001',
+      baseCalculo: 9999999999.99,
+      aliquotaIbsUf: 12.3456,
+      aliquotaIbsMun: 0.0001,
+      aliquotaCbs: 0.1,
+      reducaoBasePercentual: 0.0001,
+      parametrosVersao: 'rtc-02-compat-01',
+      modalidade: 'ad_valorem',
+      is: {
+        aplicavel: true,
+        modalidade: 'ad_valorem',
+        cstIs: '000',
+        cClassTribIs: '000001',
+        baseCalculo: 80.05,
+        aliquota: 2.5
+      }
+    });
+
+    const monetarios = [
+      ['baseCalculoUtilizada', saida.baseCalculoUtilizada],
+      ['ibsUf', saida.ibsUf],
+      ['ibsMunicipio', saida.ibsMunicipio],
+      ['ibsTotal', saida.ibsTotal],
+      ['cbs', saida.cbs],
+      ['totalRtc', saida.totalRtc],
+      ['is.valor', saida.is.valor]
+    ];
+    monetarios.forEach(([nome, valor]) => {
+      const centavos = _paraCentavos(valor, nome);
+      assert.equal(Number.isSafeInteger(centavos), true, nome);
+      assert.equal(_deCentavos(centavos), valor, nome);
+    });
+
+    const aliquotas = [
+      ['aliquotaIbsUf', saida.aliquotaIbsUf],
+      ['aliquotaIbsMun', saida.aliquotaIbsMun],
+      ['aliquotaCbs', saida.aliquotaCbs],
+      ['reducaoBasePercentual', saida.reducaoBasePercentual],
+      ['is.aliquota', saida.is.aliquota]
+    ];
+    aliquotas.forEach(([nome, valor]) => {
+      const escala = _paraEscala4(valor, nome);
+      assert.equal(Number.isSafeInteger(escala), true, nome);
+      assert.equal(_deEscala4(escala), valor, nome);
+    });
+
+    // Evidência: base reduzida 9999989999.99 × 12.3456% → 1234558765.44
+    assert.equal(saida.baseCalculoUtilizada, 9999989999.99);
+    assert.equal(saida.ibsUf, 1234558765.44);
+    assert.equal(_paraCentavos(saida.ibsUf, 'ibsUf'), 123455876544);
+    assert.equal(Number.isSafeInteger(123455876544), true);
+  });
+
+  it('fonte da persistência não usa EPSILON nem toFixed na conversão', () => {
+    const fonte = fs.readFileSync(SERVICO_RTC_ABS, 'utf8');
+    assert.doesNotMatch(fonte, /Number\.EPSILON/);
+    assert.doesNotMatch(fonte, /\.toFixed\s*\(/);
+    assert.match(fonte, /1e-8/);
+    assert.match(fonte, /BigInt/);
+    assert.match(fonte, /Number\.isSafeInteger/);
   });
 });

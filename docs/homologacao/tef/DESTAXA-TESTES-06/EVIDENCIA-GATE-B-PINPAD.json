@@ -1,0 +1,41 @@
+{
+  "ok": true,
+  "sprint": "DESTAXA-TESTES-06",
+  "etapa": "GATE_B",
+  "alteradoEm": "2026-12-07T14:27:52.580Z",
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "pinpadId": 1,
+  "valorAnterior": "COM4",
+  "valorNovo": "COM5",
+  "changes": 1,
+  "vidPid": "VID_1753&PID_C902",
+  "evidenciaRuntime": {
+    "win32SerialUnico": "COM5",
+    "serialComm": "USBSER000→COM5",
+    "instanciaAtiva": "USB\\VID_1753&PID_C902\\6&388EC12&0&3"
+  },
+  "pre": {
+    "id": 1,
+    "fabricante": "Gertec",
+    "modelo": "PPC930",
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM4",
+    "habilitado": 1,
+    "ativo": 1,
+    "status": "desconhecido",
+    "ultima_conexao": null
+  },
+  "pos": {
+    "id": 1,
+    "fabricante": "Gertec",
+    "modelo": "PPC930",
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM5",
+    "habilitado": 1,
+    "ativo": 1,
+    "status": "desconhecido",
+    "ultima_conexao": null
+  },
+  "outrosPinpadsIntocados": [],
+  "gateB": "APROVADO"
+}

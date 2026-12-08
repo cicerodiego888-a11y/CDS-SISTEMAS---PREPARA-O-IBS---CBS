@@ -55,24 +55,33 @@ function exigirInteiroPositivo(valor, campo) {
   return valor;
 }
 
+/**
+ * Converte reais (Number) em centavos INTEGER seguros.
+ * Mesma regra do contrato RTC-01: só tolera ruído binário (≤1e-8 na escala);
+ * excesso real de casas é rejeitado — nunca arredondado em silêncio.
+ * Compatível com a saída pública do módulo de cálculo RTC-01.
+ */
 function paraCentavos(valor, campo) {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) {
     falhar('PARAMETRO_INVALIDO', `${campo} deve ser número finito em reais.`);
   }
+  if (Object.is(valor, -0)) {
+    return 0;
+  }
   if (valor < 0) {
     falhar('PARAMETRO_INVALIDO', `${campo} não pode ser negativo.`);
   }
-  // Rejeita >2 casas sem arredondar em silêncio (ex.: 1.239).
   const emCentavos = valor * 100;
   const centavos = Math.round(emCentavos);
+  if (!Number.isSafeInteger(centavos)) {
+    falhar('PARAMETRO_INVALIDO', `${campo} excede a faixa segura de centavos.`);
+  }
+  // 1e-8 cobre ruído binário (ex.: 0.1+0.2) e rejeita meia unidade (ex.: 1.005 → 0.5).
   if (Math.abs(emCentavos - centavos) > 1e-8) {
     falhar(
       'PARAMETRO_INVALIDO',
       `${campo} deve ter no máximo 2 casas decimais; arredondamento silencioso não é permitido.`
     );
-  }
-  if (!Number.isSafeInteger(centavos)) {
-    falhar('PARAMETRO_INVALIDO', `${campo} excede a faixa segura de centavos.`);
   }
   return centavos;
 }
@@ -139,6 +148,11 @@ function reutilizarSeCompativel(db, idempotencyKey, documentoTipo, documentoRefI
   return null;
 }
 
+/**
+ * Converte alíquota/redução (Number, 0–100) em INTEGER na escala 4.
+ * Rejeita quinta casa decimal real (ex.: 0.12345) sem arredondar.
+ * Aceita ruído binário compatível com a saída RTC-01 (ex.: 12.3456, 0.1*0.1).
+ */
 function paraEscala4(valor, campo, { obrigatorio = true, permitirNull = false } = {}) {
   if (valor == null || valor === '') {
     if (permitirNull || !obrigatorio) return null;
@@ -147,42 +161,57 @@ function paraEscala4(valor, campo, { obrigatorio = true, permitirNull = false } 
   if (typeof valor !== 'number' || !Number.isFinite(valor)) {
     falhar('PARAMETRO_INVALIDO', `${campo} deve ser número finito.`);
   }
+  if (Object.is(valor, -0)) {
+    return 0;
+  }
   if (valor < 0 || valor > 100) {
     falhar('PARAMETRO_INVALIDO', `${campo} fora do intervalo 0 a 100.`);
   }
-  // Rejeita >4 casas sem arredondar em silêncio (ex.: 0.12345). Tolerância só para ruído binário.
   const emEscala = valor * 10000;
   const escala = Math.round(emEscala);
+  if (!Number.isSafeInteger(escala)) {
+    falhar('PARAMETRO_INVALIDO', `${campo} inválido na escala 4.`);
+  }
+  // 1e-8 cobre ruído binário (ex.: 12.3456×10000) e rejeita meia unidade (0.5).
   if (Math.abs(emEscala - escala) > 1e-8) {
     falhar(
       'PARAMETRO_INVALIDO',
       `${campo} deve ter no máximo 4 casas decimais; arredondamento silencioso não é permitido.`
     );
   }
-  if (!Number.isSafeInteger(escala)) {
-    falhar('PARAMETRO_INVALIDO', `${campo} inválido na escala 4.`);
-  }
   return escala;
 }
 
+/** Reconstrói reais a partir de centavos INTEGER/BigInt sem divisão float intermediária. */
 function deCentavos(centavos) {
   if (centavos == null) return null;
-  const c = Number(centavos);
-  const negativos = c < 0;
-  const abs = Math.abs(c);
-  const reais = Math.trunc(abs / 100);
-  const frac = String(abs % 100).padStart(2, '0');
-  return Number(`${negativos ? '-' : ''}${reais}.${frac}`);
+  let c;
+  try {
+    c = typeof centavos === 'bigint' ? centavos : BigInt(centavos);
+  } catch (_) {
+    falhar('PARAMETRO_INVALIDO', 'centavos inválidos na reconstrução pública.');
+  }
+  const negativo = c < 0n;
+  const abs = negativo ? -c : c;
+  const reais = abs / 100n;
+  const frac = abs % 100n;
+  return Number(`${negativo ? '-' : ''}${reais.toString()}.${frac.toString().padStart(2, '0')}`);
 }
 
+/** Reconstrói alíquota/redução a partir da escala 4 INTEGER/BigInt (borda pública). */
 function deEscala4(escala) {
   if (escala == null) return null;
-  const n = Number(escala);
-  const negativos = n < 0;
-  const abs = Math.abs(n);
-  const inteiro = Math.trunc(abs / 10000);
-  const frac = String(abs % 10000).padStart(4, '0');
-  return Number(`${negativos ? '-' : ''}${inteiro}.${frac}`);
+  let n;
+  try {
+    n = typeof escala === 'bigint' ? escala : BigInt(escala);
+  } catch (_) {
+    falhar('PARAMETRO_INVALIDO', 'escala 4 inválida na reconstrução pública.');
+  }
+  const negativo = n < 0n;
+  const abs = negativo ? -n : n;
+  const inteiro = abs / 10000n;
+  const frac = abs % 10000n;
+  return Number(`${negativo ? '-' : ''}${inteiro.toString()}.${frac.toString().padStart(4, '0')}`);
 }
 
 function prepararItem(item, indice) {

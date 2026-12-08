@@ -1,0 +1,36 @@
+{
+  "geradoEm": "2026-12-07T22:42:13.772Z",
+  "sprint": "DESTAXA-TESTES-09",
+  "idempotente": true,
+  "changes": 0,
+  "valorAnterior": "COM5",
+  "valorNovo": "COM5",
+  "evidenciaRuntime": {
+    "serialComm": "USBSER000→COM5",
+    "win32": "COM5 OK",
+    "vidPid": "VID_1753&PID_C902",
+    "instancia": "USB\\VID_1753&PID_C902\\6&388EC12&0&3"
+  },
+  "pre": {
+    "id": 1,
+    "fabricante": "Gertec",
+    "modelo": "PPC930",
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM5",
+    "habilitado": 1,
+    "ativo": 1,
+    "status": "desconhecido"
+  },
+  "pos": {
+    "id": 1,
+    "fabricante": "Gertec",
+    "modelo": "PPC930",
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM5",
+    "habilitado": 1,
+    "ativo": 1,
+    "status": "desconhecido"
+  },
+  "outrosPinpads": [],
+  "gatePinpad": "APROVADO"
+}

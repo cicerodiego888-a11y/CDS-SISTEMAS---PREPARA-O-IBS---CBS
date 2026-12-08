@@ -1,0 +1,98 @@
+{
+  "registradoEm": "2026-12-08T00:30:43.504Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "pedido": "liberar credito agora",
+  "dll_chamada": false,
+  "vendaExecutada": false,
+  "gateAntes": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": "1",
+      "normalizado": "1",
+      "habilitado": true,
+      "ambiguo": false
+    },
+    "user": "1"
+  },
+  "tef28Antes": {
+    "sessaoId": "sessao_2e66b069cc6e3de74a991a90",
+    "status": "ENCERRADA",
+    "ativa": false,
+    "credito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_ae42cf5e791a17858d686781",
+      "permitStatus": "BLOQUEADO",
+      "modalidade": "cartao_credito"
+    },
+    "debito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 8,
+      "tefTransacaoId": 2,
+      "permitId": "permit_1fd78d4f532cf36444168cb8",
+      "permitStatus": "CONSUMED",
+      "modalidade": "cartao_debito"
+    },
+    "erro": null
+  },
+  "gateAposDesligar": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": "0",
+      "normalizado": "0",
+      "habilitado": false,
+      "ambiguo": false
+    },
+    "user": ""
+  },
+  "reativacao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "TEF-58: sessão TEF-28 reativada; slot crédito livre com permit ISSUED novo. Crie venda NOVA de R$1,00 crédito (≠ 86/87/97/99) e vincule no PDV via TEF-53.",
+    "sessaoId": "sessao_1ad8df9c2b2cf3e68f830995",
+    "encerramentoOk": null
+  },
+  "gateDepois": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": "0",
+      "normalizado": "0",
+      "habilitado": false,
+      "ambiguo": false
+    },
+    "user": ""
+  },
+  "tef28Depois": {
+    "sessaoId": "sessao_1ad8df9c2b2cf3e68f830995",
+    "status": "ATIVA",
+    "ativa": true,
+    "credito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_b91bd1ab7b0d488b76c5a5aa",
+      "permitStatus": "ISSUED",
+      "modalidade": "cartao_credito"
+    },
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_1fbb7f1aa39ccdf43a43c5cf",
+      "permitStatus": "ISSUED",
+      "modalidade": "cartao_debito"
+    }
+  },
+  "ok": true,
+  "reinicioPdvObrigatorio": true,
+  "restricoes": {
+    "modalidade": "cartao_credito",
+    "slot": "TEF27-CREDITO",
+    "valorCentavos": 100,
+    "permitUsoUnico": true,
+    "gateGlobal": "OFF (obrigatório para TEF-28)",
+    "observacao": "Crédito liberado só via permit TEF27-CREDITO ISSUED; gate contínuo de débito foi desligado."
+  },
+  "mensagem": "Crédito liberado: gate User OFF + TEF-28 ATIVA com TEF27-CREDITO ISSUED. Reinicie o PDV (npm start) antes da tentativa."
+}

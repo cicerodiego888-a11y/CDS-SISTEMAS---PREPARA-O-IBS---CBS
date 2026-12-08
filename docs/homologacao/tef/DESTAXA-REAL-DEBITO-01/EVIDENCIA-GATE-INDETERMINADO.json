@@ -1,0 +1,208 @@
+{
+  "registradoEm": "2026-12-07T23:40:23.156Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "pedido": "libere o gate financeiro por tempo indeterminado",
+  "dll_chamada": false,
+  "vendaExecutada": false,
+  "contextoDebitoRealPrevio": {
+    "vendaId": 8,
+    "tefId": 2,
+    "statusDb": "aprovado/concluida",
+    "slotAntesEsperado": "PRONTO_REVERSAO / PAGAMENTO CONSUMED"
+  },
+  "gateAntes": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": null,
+      "normalizado": "",
+      "habilitado": false,
+      "ambiguo": false
+    },
+    "user": ""
+  },
+  "tef28Antes": {
+    "sessaoId": "sessao_2e66b069cc6e3de74a991a90",
+    "status": "ATIVA",
+    "ativa": true,
+    "debito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 8,
+      "tefTransacaoId": 2,
+      "permitStatus": "CONSUMED",
+      "resultado": "CONFIRMADO"
+    },
+    "erro": null
+  },
+  "encerramento": {
+    "ok": true,
+    "mensagem": "Sessão TEF-28 encerrada. Permits restantes revogados; nenhuma nova operação autorizada.",
+    "permitsRevogados": 5,
+    "sessao": {
+      "id": "sessao_2e66b069cc6e3de74a991a90",
+      "status": "ENCERRADA",
+      "ativa": false,
+      "ativadoEm": "2026-12-07T22:44:53.214Z",
+      "ativadoPor": {
+        "usuarioId": 1,
+        "usuarioNome": "destaxa-real-debito-01"
+      },
+      "expiraEm": "2026-12-08T06:44:53.214Z",
+      "encerradoEm": "2026-12-07T23:40:23.489Z",
+      "motivoEncerramento": "DESTAXA_REAL_DEBITO_01_GATE_INDETERMINADO",
+      "totalPagamentosAutorizadosCentavos": 300,
+      "slots": {
+        "TEF27-DEBITO": {
+          "slotId": "TEF27-DEBITO",
+          "modalidade": "cartao_debito",
+          "valorCentavos": 100,
+          "produtoReferencia": "lixa d’água nº 120",
+          "estado": "PRONTO_REVERSAO",
+          "vendaId": 8,
+          "tefTransacaoId": 2,
+          "proibeChamarEstDestaxa": false,
+          "fases": {
+            "PAGAMENTO": {
+              "permitId": "permit_1fd78d4f532cf36444168cb8",
+              "slotId": "TEF27-DEBITO",
+              "fase": "PAGAMENTO",
+              "modalidade": "cartao_debito",
+              "operacao": "CRT",
+              "valorCentavos": 100,
+              "status": "CONSUMED",
+              "emitidoEm": "2026-12-07T22:44:53.214Z",
+              "consumidoEm": "2026-12-07T22:46:16.178Z",
+              "resultado": "CONFIRMADO",
+              "bloqueadoMotivo": null,
+              "resultadoEm": "2026-12-07T22:47:04.224Z",
+              "resultadoMensagem": "Resultado derivado de transação TEF persistida pelo TefManager."
+            },
+            "EST": {
+              "permitId": "permit_2b3cf76c06970f8eb3a345ef",
+              "slotId": "TEF27-DEBITO",
+              "fase": "EST",
+              "modalidade": "cartao_debito",
+              "operacao": "EST",
+              "valorCentavos": 100,
+              "status": "BLOQUEADO",
+              "emitidoEm": "2026-12-07T22:44:53.214Z",
+              "consumidoEm": null,
+              "resultado": null,
+              "bloqueadoMotivo": "DESTAXA_REAL_DEBITO_01_GATE_INDETERMINADO"
+            }
+          }
+        },
+        "TEF27-CREDITO": {
+          "slotId": "TEF27-CREDITO",
+          "modalidade": "cartao_credito",
+          "valorCentavos": 100,
+          "produtoReferencia": "lixa d’água nº 120",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "proibeChamarEstDestaxa": false,
+          "fases": {
+            "PAGAMENTO": {
+              "permitId": "permit_ae42cf5e791a17858d686781",
+              "slotId": "TEF27-CREDITO",
+              "fase": "PAGAMENTO",
+              "modalidade": "cartao_credito",
+              "operacao": "CRT",
+              "valorCentavos": 100,
+              "status": "BLOQUEADO",
+              "emitidoEm": "2026-12-07T22:44:53.214Z",
+              "consumidoEm": null,
+              "resultado": null,
+              "bloqueadoMotivo": "DESTAXA_REAL_DEBITO_01_GATE_INDETERMINADO"
+            },
+            "EST": {
+              "permitId": "permit_5ffa210bddab07f8f4100c0a",
+              "slotId": "TEF27-CREDITO",
+              "fase": "EST",
+              "modalidade": "cartao_credito",
+              "operacao": "EST",
+              "valorCentavos": 100,
+              "status": "BLOQUEADO",
+              "emitidoEm": "2026-12-07T22:44:53.214Z",
+              "consumidoEm": null,
+              "resultado": null,
+              "bloqueadoMotivo": "DESTAXA_REAL_DEBITO_01_GATE_INDETERMINADO"
+            }
+          }
+        },
+        "TEF27-PIX": {
+          "slotId": "TEF27-PIX",
+          "modalidade": "pix",
+          "valorCentavos": 100,
+          "produtoReferencia": "lixa d’água nº 120",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "proibeChamarEstDestaxa": true,
+          "fases": {
+            "PAGAMENTO": {
+              "permitId": "permit_dd8e34966467eceef69f9439",
+              "slotId": "TEF27-PIX",
+              "fase": "PAGAMENTO",
+              "modalidade": "pix",
+              "operacao": "PIX",
+              "valorCentavos": 100,
+              "status": "BLOQUEADO",
+              "emitidoEm": "2026-12-07T22:44:53.214Z",
+              "consumidoEm": null,
+              "resultado": null,
+              "bloqueadoMotivo": "DESTAXA_REAL_DEBITO_01_GATE_INDETERMINADO"
+            },
+            "DEVOLUCAO_PIX": {
+              "permitId": "permit_dcafcb9f6ba169bc8f59cc2c",
+              "slotId": "TEF27-PIX",
+              "fase": "DEVOLUCAO_PIX",
+              "modalidade": "pix",
+              "operacao": "DEVOLUCAO_PIX",
+              "valorCentavos": 100,
+              "status": "BLOQUEADO",
+              "emitidoEm": "2026-12-07T22:44:53.214Z",
+              "consumidoEm": null,
+              "resultado": null,
+              "bloqueadoMotivo": "DESTAXA_REAL_DEBITO_01_GATE_INDETERMINADO"
+            }
+          }
+        }
+      }
+    },
+    "dll_chamada": false,
+    "sefaz_acionada": false
+  },
+  "gateDepois": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": "1",
+      "normalizado": "1",
+      "habilitado": true,
+      "ambiguo": false
+    },
+    "user": "1"
+  },
+  "tef28Depois": {
+    "sessaoId": "sessao_2e66b069cc6e3de74a991a90",
+    "status": "ENCERRADA",
+    "ativa": false,
+    "debito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 8,
+      "tefTransacaoId": 2,
+      "permitStatus": "CONSUMED",
+      "resultado": "CONFIRMADO"
+    }
+  },
+  "restricoesPersistentesAdapter": {
+    "valorCentavos": 100,
+    "operacoesPermitidasGate": [
+      "CRT"
+    ],
+    "pixExigeTef28": true,
+    "observacao": "Gate ON libera CRT R$1,00 de forma contínua até desligar User/Process"
+  },
+  "ok": true,
+  "reinicioPdvObrigatorio": true,
+  "mensagem": "Gate User=1 persistido; sessão TEF-28 encerrada. Reinicie o PDV (npm start) para o processo carregar o gate."
+}

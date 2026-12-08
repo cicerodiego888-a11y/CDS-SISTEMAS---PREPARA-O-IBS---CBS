@@ -1,4 +1,8 @@
 const db = require('../../database');
+const {
+  eCiphertextCsc,
+  resolverTokenEmClaro
+} = require('./cscCrypto');
 
 function getConfiguracoes(chaves) {
   return new Promise((resolve, reject) => {
@@ -19,6 +23,19 @@ function getConfiguracoes(chaves) {
       }
     );
   });
+}
+
+/** Alias explícito para leituras brutas (CSC meta/tokens cifrados). */
+const getConfiguracoesRaw = getConfiguracoes;
+
+function resolverTokenCscArmazenado(valor) {
+  if (valor == null || String(valor).trim() === '') return '';
+  try {
+    return resolverTokenEmClaro(valor);
+  } catch (_) {
+    // Ciphertext ilegível: emissão falhará no QR; não vazar ciphertext.
+    return '';
+  }
 }
 
 async function getFiscalConfig({ validarUrls = true } = {}) {
@@ -42,6 +59,8 @@ async function getFiscalConfig({ validarUrls = true } = {}) {
     'fiscal_id_csc',
     'fiscal_token_csc_homologacao',
     'fiscal_id_csc_homologacao',
+    'fiscal_csc_meta_producao',
+    'fiscal_csc_meta_homologacao',
     'fiscal_certificado_path',
     'fiscal_certificado_senha',
     'fiscal_regime_tributario',
@@ -71,15 +90,11 @@ async function getFiscalConfig({ validarUrls = true } = {}) {
     'fiscal_emitente_bairro'
   ]);
 
-  console.log('[FISCAL CONFIG] Configurações carregadas:', JSON.stringify(cfg, null, 2));
-
   if (!cfg.fiscal_ambiente) {
     throw new Error('Ambiente fiscal não configurado. Selecione Produção ou Homologação.');
   }
 
   const ambienteFiscal = Number(cfg.fiscal_ambiente);
-
-  console.log('[FISCAL CONFIG] Ambiente fiscal:', ambienteFiscal);
 
   if (![1, 2].includes(ambienteFiscal)) {
     throw new Error('Ambiente fiscal inválido. Escolha 1 Produção ou 2 Homologação.');
@@ -131,17 +146,24 @@ async function getFiscalConfig({ validarUrls = true } = {}) {
         proximoNumero: Number(cfg.fiscal_numero_atual_nfe || 0) || 1
       }
     },
-    // A SEFAZ emite CSC distinto por ambiente; homologação usa o próprio par quando cadastrado.
-    tokenCSC: (ambienteFiscal === 2 && cfg.fiscal_id_csc_homologacao && cfg.fiscal_token_csc_homologacao)
-      ? cfg.fiscal_token_csc_homologacao
-      : (cfg.fiscal_token_csc || ''),
-    idCSC: (ambienteFiscal === 2 && cfg.fiscal_id_csc_homologacao && cfg.fiscal_token_csc_homologacao)
-      ? cfg.fiscal_id_csc_homologacao
-      : (cfg.fiscal_id_csc || ''),
-    tokenCSCProducao: cfg.fiscal_token_csc || '',
+    // Tokens resolvidos em claro apenas no processo servidor (emissão/QR).
+    // Homologação e produção permanecem independentes — sem fallback cruzado de token.
+    tokenCSCProducao: resolverTokenCscArmazenado(cfg.fiscal_token_csc),
     idCSCProducao: cfg.fiscal_id_csc || '',
-    tokenCSCHomologacao: cfg.fiscal_token_csc_homologacao || '',
+    tokenCSCHomologacao: resolverTokenCscArmazenado(cfg.fiscal_token_csc_homologacao),
     idCSCHomologacao: cfg.fiscal_id_csc_homologacao || '',
+    tokenCSC: (ambienteFiscal === 2
+      && cfg.fiscal_id_csc_homologacao
+      && cfg.fiscal_token_csc_homologacao)
+      ? resolverTokenCscArmazenado(cfg.fiscal_token_csc_homologacao)
+      : resolverTokenCscArmazenado(cfg.fiscal_token_csc),
+    idCSC: (ambienteFiscal === 2
+      && cfg.fiscal_id_csc_homologacao
+      && cfg.fiscal_token_csc_homologacao)
+      ? (cfg.fiscal_id_csc_homologacao || '')
+      : (cfg.fiscal_id_csc || ''),
+    tokenCSCProducaoCriptografado: eCiphertextCsc(cfg.fiscal_token_csc || ''),
+    tokenCSCHomologacaoCriptografado: eCiphertextCsc(cfg.fiscal_token_csc_homologacao || ''),
     certificadoPath: cfg.fiscal_certificado_path || '',
     certificadoSenha: cfg.fiscal_certificado_senha || '',
     crt: String(cfg.fiscal_regime_tributario || '1'),
@@ -244,8 +266,28 @@ async function incrementaNumeroFiscal() {
   return reserva.numero;
 }
 
+/**
+ * Resposta segura para o navegador: remove tokens/senhas em claro.
+ */
+function redigirConfigFiscalParaCliente(config) {
+  if (!config || typeof config !== 'object') return config;
+  const out = { ...config };
+  const tokenProdPresente = Boolean(out.tokenCSCProducao);
+  const tokenHomPresente = Boolean(out.tokenCSCHomologacao);
+  delete out.tokenCSC;
+  delete out.tokenCSCProducao;
+  delete out.tokenCSCHomologacao;
+  delete out.certificadoSenha;
+  out.tokenCSCProducaoPresente = tokenProdPresente;
+  out.tokenCSCHomologacaoPresente = tokenHomPresente;
+  out.certificadoSenhaPresente = Boolean(config.certificadoSenha);
+  return out;
+}
+
 module.exports = {
   getFiscalConfig,
+  getConfiguracoesRaw,
   setConfiguracao,
-  incrementaNumeroFiscal
+  incrementaNumeroFiscal,
+  redigirConfigFiscalParaCliente
 };

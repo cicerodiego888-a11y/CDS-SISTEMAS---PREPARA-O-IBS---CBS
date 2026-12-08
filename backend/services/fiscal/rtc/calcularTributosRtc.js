@@ -8,8 +8,9 @@
  * RTC-04: confere CST IBS/CBS e cClassTrib no catálogo oficial (via RTC-03B) antes de calcular.
  * Não classifica produto nem inventa códigos. A mesma entrada válida produz a mesma saída.
  *
- * Arredondamento em centavos, metade para cima, em inteiros.
+ * Arredondamento em centavos, metade para cima, em inteiros (BigInt).
  * Alíquota e redução aceitam no máximo 4 casas decimais.
+ * Entrada Number só é convertida para escala inteira; produtos intermediários não usam float.
  *
  * Fórmulas (somente ad valorem, parâmetros explícitos):
  *   baseUtilizada = baseInformada, se reducaoBasePercentual estiver ausente
@@ -85,24 +86,52 @@ function exigirTexto(valor, campo, pattern, descricao) {
   return valor;
 }
 
-function casasCompativeis(valor, casas) {
+/**
+ * Converte Number de entrada na escala inteira (BigInt).
+ * Na faixa do contrato (base ≤ 1e10−0.01, alíquota/redução ≤ 100) o produto
+ * abs×10^casas cabe em Number seguro; o arredondamento só tolera ruído binário.
+ * Excesso de casas decimais é rejeitado — nunca arredondado em silêncio.
+ * Evita epsilon de ponto flutuante e toFixed (half-even), que divergem do contrato.
+ */
+function paraEscala(valor, casas, campo) {
+  const negativo = valor < 0 || Object.is(valor, -0);
+  const abs = Math.abs(valor);
   const fator = 10 ** casas;
-  const ajustado = Math.round((valor + Number.EPSILON) * fator) / fator;
-  return Math.abs(valor - ajustado) <= 1e-8;
+  const bruto = abs * fator;
+  const arredondado = Math.round(bruto);
+  if (!Number.isSafeInteger(arredondado)) {
+    falhar('PARAMETRO_INVALIDO', `${campo} inválido na escala de ${casas} casas.`);
+  }
+  // 1e-8 cobre ruído binário (ex.: 12.3456×10000) e rejeita meia unidade (0.5).
+  if (Math.abs(bruto - arredondado) > 1e-8) {
+    falhar(
+      'PARAMETRO_INVALIDO',
+      `${campo} excede ${casas} casas decimais e não pode ser arredondado em silêncio.`
+    );
+  }
+  const escalado = BigInt(arredondado);
+  return negativo ? -escalado : escalado;
 }
 
-function exigirNumero(valor, campo, { minimo, maximo, casas }) {
+/** Number público reconstruído a partir da escala inteira (somente na borda de saída). */
+function deEscala(escala, casas) {
+  const c = typeof escala === 'bigint' ? escala : BigInt(escala);
+  const negativo = c < 0n;
+  const abs = negativo ? -c : c;
+  const fator = 10n ** BigInt(casas);
+  const inteiro = abs / fator;
+  const frac = abs % fator;
+  return Number(`${negativo ? '-' : ''}${inteiro.toString()}.${frac.toString().padStart(casas, '0')}`);
+}
+
+function exigirEscala(valor, campo, { minimo, maximo, casas }) {
   if (typeof valor !== 'number' || !Number.isFinite(valor)) {
     falhar('PARAMETRO_INVALIDO', `${campo} deve ser um número finito informado explicitamente.`);
   }
   if (valor < minimo || valor > maximo) {
     falhar('PARAMETRO_INVALIDO', `${campo} fora do intervalo permitido (${minimo} a ${maximo}).`);
   }
-  if (!casasCompativeis(valor, casas)) {
-    falhar('PARAMETRO_INVALIDO', `${campo} excede ${casas} casas decimais e não pode ser arredondado em silêncio.`);
-  }
-  const fator = 10 ** casas;
-  return Math.round((valor + Number.EPSILON) * fator) / fator;
+  return paraEscala(valor, casas, campo);
 }
 
 function exigirModalidade(valor, campo) {
@@ -114,59 +143,46 @@ function exigirModalidade(valor, campo) {
   }
 }
 
-/**
- * Converte número já validado pelo contrato em inteiro na escala pedida (BigInt).
- * Usa toFixed para preservar as casas aceitas sem multiplicação float intermediária.
- */
-function paraEscala(valor, casas) {
-  const texto = Number(valor).toFixed(casas);
-  const negativo = texto.charAt(0) === '-';
-  const limpo = negativo ? texto.slice(1) : texto;
-  const partes = limpo.split('.');
-  const inteiro = partes[0] || '0';
-  const fracao = (partes[1] || '').padEnd(casas, '0').slice(0, casas);
-  const digitos = `${inteiro}${fracao}` || '0';
-  const escalado = BigInt(digitos);
-  return negativo ? -escalado : escalado;
-}
-
 /** Divisão inteira com arredondamento metade para cima; numerador/denominador em BigInt. */
 function dividirMeioParaCima(numerador, denominador) {
   const n = typeof numerador === 'bigint' ? numerador : BigInt(numerador);
   const d = typeof denominador === 'bigint' ? denominador : BigInt(denominador);
+  if (d <= 0n) {
+    falhar('PARAMETRO_INVALIDO', 'Denominador de arredondamento inválido.');
+  }
+  if (n < 0n) {
+    // Contrato RTC-01 não admite bases/alíquotas negativas; guarda defensiva.
+    const positivo = dividirMeioParaCima(-n, d);
+    return -positivo;
+  }
   const inteiro = n / d;
   const resto = n % d;
   if (resto * 2n >= d) return inteiro + 1n;
   return inteiro;
 }
 
-function reduzirBaseCentavos(baseCentavos, reducaoPercentual) {
-  const reducaoEscala = paraEscala(reducaoPercentual, 4);
-  const complemento = 1000000n - reducaoEscala;
+function reduzirBaseCentavos(baseCentavos, reducaoEscala4) {
+  const complemento = 1000000n - reducaoEscala4;
   // Aritmética inteira segura: base × (1 − redução/100) sem overflow de Number.
   return dividirMeioParaCima(baseCentavos * complemento, 1000000n);
 }
 
-function percentualEmCentavos(baseCentavos, aliquotaPercentual) {
-  const aliquotaEscala = paraEscala(aliquotaPercentual, 4);
+function percentualEmCentavos(baseCentavos, aliquotaEscala4) {
   // Aritmética inteira segura: base × alíquota/100 na escala de 4 casas.
-  return dividirMeioParaCima(baseCentavos * aliquotaEscala, 1000000n);
+  return dividirMeioParaCima(baseCentavos * aliquotaEscala4, 1000000n);
 }
 
-/** Converte centavos (BigInt/Number) para o formato público em reais somente ao final. */
+/** Converte centavos (BigInt) para o formato público em reais somente ao final. */
 function deCentavos(centavos) {
-  const c = typeof centavos === 'bigint' ? centavos : BigInt(centavos);
-  const negativo = c < 0n;
-  const abs = negativo ? -c : c;
-  const reais = abs / 100n;
-  const frac = abs % 100n;
-  const texto = `${negativo ? '-' : ''}${reais.toString()}.${frac.toString().padStart(2, '0')}`;
-  return Number(texto);
+  return deEscala(centavos, 2);
 }
 
 function resolverBase(baseCalculo, reducaoInformada, campoBase, campoReducao) {
-  const base = exigirNumero(baseCalculo, campoBase, { minimo: 0, maximo: 9999999999.99, casas: 2 });
-  const baseCentavos = paraEscala(base, 2);
+  const baseCentavos = exigirEscala(baseCalculo, campoBase, {
+    minimo: 0,
+    maximo: 9999999999.99,
+    casas: 2
+  });
   if (!reducaoInformada.presente) {
     return {
       informada: deCentavos(baseCentavos),
@@ -174,11 +190,15 @@ function resolverBase(baseCalculo, reducaoInformada, campoBase, campoReducao) {
       utilizadaCentavos: baseCentavos
     };
   }
-  const reducao = exigirNumero(reducaoInformada.valor, campoReducao, { minimo: 0, maximo: 100, casas: 4 });
+  const reducaoEscala = exigirEscala(reducaoInformada.valor, campoReducao, {
+    minimo: 0,
+    maximo: 100,
+    casas: 4
+  });
   return {
     informada: deCentavos(baseCentavos),
-    reducao,
-    utilizadaCentavos: reduzirBaseCentavos(baseCentavos, reducao)
+    reducao: deEscala(reducaoEscala, 4),
+    utilizadaCentavos: reduzirBaseCentavos(baseCentavos, reducaoEscala)
   };
 }
 
@@ -230,21 +250,21 @@ function resolverIs(bloco) {
     /^\d{6}$/,
     'Use 6 dígitos. O módulo não consulta a tabela oficial.'
   );
-  const aliquota = exigirNumero(bloco.aliquota, 'is.aliquota', { minimo: 0, maximo: 100, casas: 4 });
+  const aliquotaEscala = exigirEscala(bloco.aliquota, 'is.aliquota', { minimo: 0, maximo: 100, casas: 4 });
   const base = resolverBase(
     bloco.baseCalculo,
     reducaoExplicita(bloco, 'reducaoBasePercentual'),
     'is.baseCalculo',
     'is.reducaoBasePercentual'
   );
-  const valorCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquota);
+  const valorCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaEscala);
 
   return {
     aplicavel: true,
     modalidade: MODALIDADE_SUPORTADA,
     cstIs,
     cClassTribIs,
-    aliquota,
+    aliquota: deEscala(aliquotaEscala, 4),
     baseCalculoInformada: base.informada,
     reducaoBasePercentual: base.reducao,
     baseCalculoUtilizada: deCentavos(base.utilizadaCentavos),
@@ -307,9 +327,21 @@ function calcularTributosRtc(entrada, opcoes = {}) {
     'Informe um identificador de 1 a 80 caracteres (letras, números, ponto, hífen, sublinhado ou dois-pontos).'
   );
 
-  const aliquotaIbsUf = exigirNumero(entrada.aliquotaIbsUf, 'aliquotaIbsUf', { minimo: 0, maximo: 100, casas: 4 });
-  const aliquotaIbsMun = exigirNumero(entrada.aliquotaIbsMun, 'aliquotaIbsMun', { minimo: 0, maximo: 100, casas: 4 });
-  const aliquotaCbs = exigirNumero(entrada.aliquotaCbs, 'aliquotaCbs', { minimo: 0, maximo: 100, casas: 4 });
+  const aliquotaIbsUfEscala = exigirEscala(entrada.aliquotaIbsUf, 'aliquotaIbsUf', {
+    minimo: 0,
+    maximo: 100,
+    casas: 4
+  });
+  const aliquotaIbsMunEscala = exigirEscala(entrada.aliquotaIbsMun, 'aliquotaIbsMun', {
+    minimo: 0,
+    maximo: 100,
+    casas: 4
+  });
+  const aliquotaCbsEscala = exigirEscala(entrada.aliquotaCbs, 'aliquotaCbs', {
+    minimo: 0,
+    maximo: 100,
+    casas: 4
+  });
   const base = resolverBase(
     entrada.baseCalculo,
     reducaoExplicita(entrada, 'reducaoBasePercentual'),
@@ -317,9 +349,9 @@ function calcularTributosRtc(entrada, opcoes = {}) {
     'reducaoBasePercentual'
   );
 
-  const ibsUfCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaIbsUf);
-  const ibsMunCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaIbsMun);
-  const cbsCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaCbs);
+  const ibsUfCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaIbsUfEscala);
+  const ibsMunCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaIbsMunEscala);
+  const cbsCentavos = percentualEmCentavos(base.utilizadaCentavos, aliquotaCbsEscala);
   const is = resolverIs(entrada.is);
   const isCentavos = is.aplicavel ? is.valorCentavos : 0n;
   const ibsTotalCentavos = ibsUfCentavos + ibsMunCentavos;
@@ -350,9 +382,9 @@ function calcularTributosRtc(entrada, opcoes = {}) {
     baseCalculoInformada: base.informada,
     reducaoBasePercentual: base.reducao,
     baseCalculoUtilizada: deCentavos(base.utilizadaCentavos),
-    aliquotaIbsUf,
-    aliquotaIbsMun,
-    aliquotaCbs,
+    aliquotaIbsUf: deEscala(aliquotaIbsUfEscala, 4),
+    aliquotaIbsMun: deEscala(aliquotaIbsMunEscala, 4),
+    aliquotaCbs: deEscala(aliquotaCbsEscala, 4),
     ibsUf: deCentavos(ibsUfCentavos),
     ibsMunicipio: deCentavos(ibsMunCentavos),
     ibsTotal: deCentavos(ibsTotalCentavos),

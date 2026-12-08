@@ -552,9 +552,49 @@ async function provisionarChaveTef({
   }
 }
 
+/**
+ * FIRST_INSTALL pode abrir o ERP sem TEF quando a chave ainda não existe
+ * (instalação nova). Se o store já existe e a recuperação falhou
+ * (descriptografia/verificação/formato), o contexto é órfão — fail-closed:
+ * não soft-continuar com TEF "off" opaco.
+ */
+function avaliarSoftFailFirstInstallSemTef({
+  firstInstall = false,
+  codigo = null,
+  storeExiste = false
+} = {}) {
+  if (!firstInstall || typeof codigo !== 'string') {
+    return { soft: false, motivo: 'nao-first-install' };
+  }
+
+  const codigosStoreIrrecuperavel = new Set([
+    'TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU',
+    'TEF_CHAVE_VERIFICACAO_FALHOU',
+    'TEF_CHAVE_INVALIDA'
+  ]);
+  if (storeExiste && codigosStoreIrrecuperavel.has(codigo)) {
+    return { soft: false, motivo: 'store-presente-irrecuperavel' };
+  }
+
+  const codigosSoftPrimeiraInstalacao = new Set([
+    'TEF_CONTEXTO_LOCAL_STATE_AUSENTE',
+    'TEF_CHAVE_ARMAZENAMENTO_INDISPONIVEL',
+    'TEF_CHAVE_AUSENTE_SEM_FALLBACK',
+    'TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU',
+    'TEF_CHAVE_VERIFICACAO_FALHOU',
+    'TEF_CHAVE_INVALIDA',
+    'TEF_CHAVE_PROVISIONAMENTO_FALHOU'
+  ]);
+  if (!codigosSoftPrimeiraInstalacao.has(codigo)) {
+    return { soft: false, motivo: 'codigo-nao-elegivel' };
+  }
+  return { soft: true, motivo: 'first-install-sem-chave' };
+}
+
 module.exports = {
   KEY_FILENAME,
   lerChaveTefPersistida,
   consultarEvidenciasPersistidas,
-  provisionarChaveTef
+  provisionarChaveTef,
+  avaliarSoftFailFirstInstallSemTef
 };

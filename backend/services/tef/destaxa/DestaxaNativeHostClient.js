@@ -502,6 +502,26 @@ class DestaxaNativeHostClient extends EventEmitter {
       return Promise.resolve(false);
     }
 
+    // Sem chave pública não há como assinar/validar SECURITY_BOOTSTRAP.
+    // Recusar o spawn evita HOST_READY → kill opaco quando TEF_ENCRYPTION_KEY
+    // está ausente (ex.: store safeStorage órfão / contexto OSCrypt irrecuperável).
+    if (!somenteHostReady && !this._reconciliationPublicKey) {
+      this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
+      this._estado = ESTADOS_CLIENTE.CRASHED;
+      this._ultimaSaida = {
+        motivo: 'Bootstrap de segurança impossível: chave pública de reconciliação ausente (TEF_CRIPTOGRAFIA_INDISPONIVEL)',
+        codigo: 'TEF_CRIPTOGRAFIA_INDISPONIVEL',
+        em: new Date().toISOString()
+      };
+      this._registrarEventoCliente('host.security.bootstrap.failed', {
+        pidHost: null,
+        motivo: this._ultimaSaida.motivo,
+        codigo: this._ultimaSaida.codigo,
+        fase: 'pre-spawn'
+      });
+      return Promise.resolve(false);
+    }
+
     this._estado = ESTADOS_CLIENTE.STARTING;
     this._hostReadyOnly = false;
     if (somenteHostReady) this._hostReadyOnlyRetryAllowed = true;
@@ -638,8 +658,14 @@ class DestaxaNativeHostClient extends EventEmitter {
             if (!resultado.ok) {
               this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
               this._estado = ESTADOS_CLIENTE.CRASHED;
-              this._ultimaSaida = { motivo: resultado.mensagem || 'Bootstrap de segurança falhou', em: new Date().toISOString() };
-              this._matarEConfirmarSaida(processo, 'bootstrap de segurança falhou')
+              const motivoDetalhado = resultado.mensagem || 'Bootstrap de segurança falhou';
+              this._ultimaSaida = { motivo: motivoDetalhado, em: new Date().toISOString() };
+              this._registrarEventoCliente('host.security.bootstrap.failed', {
+                pidHost: processo?.pid || this._info?.pid || null,
+                motivo: motivoDetalhado,
+                fase: 'pos-host-ready'
+              });
+              this._matarEConfirmarSaida(processo, `bootstrap de segurança falhou: ${motivoDetalhado}`)
                 .then(() => concluir(false));
               return;
             }
@@ -649,9 +675,15 @@ class DestaxaNativeHostClient extends EventEmitter {
           }).catch((error) => {
             if (concluido || geracao !== this._geracao) return;
             this._securityBootstrapState = 'SECURITY_BOOTSTRAP_FAILED';
-            this._estado = ESTADOS_CLIENTE.CRASHED;
-            this._ultimaSaida = { motivo: `Bootstrap de segurança falhou: ${error.message}`, em: new Date().toISOString() };
-            this._matarEConfirmarSaida(processo, 'bootstrap de segurança lançou exceção')
+            const motivoDetalhado = `Bootstrap de segurança falhou: ${error.message}`;
+            this._ultimaSaida = { motivo: motivoDetalhado, em: new Date().toISOString() };
+            this._registrarEventoCliente('host.security.bootstrap.failed', {
+              pidHost: processo?.pid || this._info?.pid || null,
+              motivo: motivoDetalhado,
+              fase: 'pos-host-ready-exception',
+              exception: { name: error.name || 'Error', code: error.code || null }
+            });
+            this._matarEConfirmarSaida(processo, `bootstrap de segurança lançou exceção: ${error.message}`)
               .then(() => concluir(false));
           });
           return;

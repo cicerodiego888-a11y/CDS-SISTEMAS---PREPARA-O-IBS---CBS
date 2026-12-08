@@ -1,0 +1,58 @@
+{
+  "ok": true,
+  "pendentes": [],
+  "externas": {
+    "inconsistencias": [
+      {
+        "codigo": "TEF_EXTERNAL_OPERATION_PAYLOAD_UNREADABLE",
+        "transacaoId": "1",
+        "mensagem": "Payload TEF ilegível; operações externas não podem ser descartadas"
+      }
+    ],
+    "pendenciasCount": 1,
+    "marcadoresCount": 0,
+    "legadosCount": 0
+  },
+  "travas": [
+    {
+      "transacaoId": "1",
+      "estado": "RECONCILIACAO_PENDENTE",
+      "provedor": "destaxa",
+      "operacao": "operacao_externa",
+      "financialState": "UNKNOWN",
+      "codigo": null,
+      "resultadoTardio": null,
+      "terminalTefId": null,
+      "pdvId": null,
+      "operacoesExternasInconclusivas": [
+        {
+          "tipo": "INCONSISTENTE",
+          "transacaoId": "1",
+          "status": "nao_realizada",
+          "provedor": "destaxa",
+          "vendaId": null,
+          "operacao": null,
+          "operationId": null,
+          "estado": null,
+          "codigo": "TEF_EXTERNAL_OPERATION_PAYLOAD_UNREADABLE",
+          "mensagem": "Payload TEF ilegível; operações externas não podem ser descartadas",
+          "inconclusiva": true,
+          "bloqueiaNovasAutorizacoes": true
+        }
+      ]
+    }
+  ],
+  "claims": {
+    "securityState": "SECURITY_BLOCKED",
+    "blockedIdentities": [
+      {
+        "transactionId": "1",
+        "operation_id": null,
+        "idempotency_key": null,
+        "fingerprint": null,
+        "status": "pendente",
+        "financialState": "UNKNOWN"
+      }
+    ]
+  }
+}

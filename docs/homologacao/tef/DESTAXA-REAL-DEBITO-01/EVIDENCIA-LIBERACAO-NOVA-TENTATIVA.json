@@ -1,0 +1,33 @@
+{
+  "registradoEm": "2026-12-07T22:42:30.000Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "reconciliacaoNecessaria": false,
+  "motivoSemReconciliacao": [
+    "Slot TEF27-DEBITO em PRONTO_PAGAMENTO (não BLOQUEADO_RECONCILIACAO)",
+    "Permit PAGAMENTO permit_ab89b9a4e7bec8335a966570 permanece ISSUED (não consumido)",
+    "tefTransacaoId do slot = null — sem TX financeira nova",
+    "0 transações TEF pendentes no mercadao.db",
+    "Única TEF #1 continua nao_realizada (legado)",
+    "MRT06_LEASE em 22:39:22 liberou ocupação (falha confirmada)"
+  ],
+  "ultimaTentativa": {
+    "bloqueioUi": "PinPad detectado em COM5, configurado em COM4",
+    "vendaId": 6,
+    "vendaStatus": "aguardando_pagamento",
+    "total": 1,
+    "permitConsumido": false,
+    "dllFinanceira": false
+  },
+  "estadoAtual": {
+    "gateGlobal": "OFF",
+    "sessaoTef28": "sessao_bed2704ea13ebd2f17129eea ATIVA",
+    "slotDebito": "PRONTO_PAGAMENTO / PAGAMENTO ISSUED",
+    "pinpadDb": "COM5",
+    "pinpadHw": "COM5 OK (PPC-920/930)",
+    "pinpadGate": "APROVADO (idempotente)",
+    "novaEmissaoPermit": false,
+    "motivoSemNovaEmissao": "Permit original ainda ISSUED — já autoriza a próxima tentativa"
+  },
+  "vendaExecutada": false,
+  "dllChamada": false
+}

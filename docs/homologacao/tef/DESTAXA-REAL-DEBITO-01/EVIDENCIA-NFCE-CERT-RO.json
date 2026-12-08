@@ -1,0 +1,95 @@
+{
+  "lidoEm": "2026-12-08T00:04:27.799Z",
+  "readOnly": true,
+  "fiscalConfig": [],
+  "pathHint": null,
+  "numeracao": [
+    {
+      "id": 1,
+      "empresa_cnpj": "47627408000151",
+      "ambiente": 1,
+      "modelo": "65",
+      "serie": 1,
+      "proximo_numero": 1000002,
+      "updated_at": "2026-12-08 00:00:31"
+    },
+    {
+      "id": 3,
+      "empresa_cnpj": "47627408000151",
+      "ambiente": 1,
+      "modelo": "55",
+      "serie": 1,
+      "proximo_numero": 1,
+      "updated_at": "2026-12-07 23:59:28"
+    }
+  ],
+  "notas8_11_12": [
+    {
+      "id": 4,
+      "venda_id": 8,
+      "numero": 3,
+      "serie": 1,
+      "status": "rejeitada_duplicidade",
+      "chave_acesso": "23261247627408000151650010000000031750081541",
+      "retorno": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:xsi=\"htt",
+      "created_at": "2026-12-07 19:47:05"
+    },
+    {
+      "id": 5,
+      "venda_id": 11,
+      "numero": 4,
+      "serie": 1,
+      "status": "rejeitada_duplicidade",
+      "chave_acesso": "23261247627408000151650010000000041015203843",
+      "retorno": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:xsi=\"htt",
+      "created_at": "2026-12-07 20:57:21"
+    },
+    {
+      "id": 6,
+      "venda_id": 12,
+      "numero": 1000001,
+      "serie": 1,
+      "status": "configuracao_pendente",
+      "chave_acesso": "23261247627408000151650010010000011053609371",
+      "retorno": "PKCS#12 MAC could not be verified. Invalid password?",
+      "created_at": "2026-12-07 21:00:31"
+    }
+  ],
+  "pfxProbe": [
+    {
+      "pasta": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp\\certificados",
+      "existsDir": false,
+      "pfxExists": false,
+      "pfxBytes": null,
+      "pfxMtime": null
+    },
+    {
+      "pasta": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\certificados",
+      "existsDir": false,
+      "pfxExists": false,
+      "pfxBytes": null,
+      "pfxMtime": null
+    },
+    {
+      "pasta": "C:\\ProgramData\\MercantilFiscal\\certificados",
+      "existsDir": false,
+      "pfxExists": false,
+      "pfxBytes": null,
+      "pfxMtime": null
+    },
+    {
+      "pasta": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\certificados",
+      "existsDir": false,
+      "pfxExists": false,
+      "pfxBytes": null,
+      "pfxMtime": null
+    },
+    {
+      "pasta": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\backend\\certificados",
+      "existsDir": false,
+      "pfxExists": false,
+      "pfxBytes": null,
+      "pfxMtime": null
+    }
+  ]
+}

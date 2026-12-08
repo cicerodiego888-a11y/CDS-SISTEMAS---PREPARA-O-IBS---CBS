@@ -1,0 +1,425 @@
+{
+  "lidoEm": "2026-12-08T00:02:40.125Z",
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "readOnly": true,
+  "xmlInformado": {
+    "chave": "23261247627408000151650010000000041015203843",
+    "nNF": 4,
+    "serie": 1,
+    "dhEmi": "2026-12-07T20:56:13-03:00",
+    "vNF": 1,
+    "cAut": "211139",
+    "sefaz": {
+      "cStatLote": 104,
+      "cStatProt": 539,
+      "xMotivo": "Duplicidade de NF-e, com diferença na Chave de Acesso",
+      "chaveDuplicadaRef": "23240647627408000151650010000000041496827511"
+    }
+  },
+  "ui": {
+    "venda": 12,
+    "erro": "PKCS#12 MAC could not be verified. Invalid password?"
+  },
+  "tables": [
+    "auditoria_pedido_estoque_fiscal",
+    "canais_venda",
+    "canais_venda_auditoria",
+    "fechamentos_fiscais_previa_vendas",
+    "fechamentos_fiscais_recebimentos_vendas",
+    "fiscal_numeracao",
+    "nfce_notas",
+    "nfce_numeros_ocupados_sefaz",
+    "nfe_cce_eventos",
+    "nfe_devolucao_compra_auditoria",
+    "nfe_devolucao_compra_eventos",
+    "nfe_devolucao_compra_itens",
+    "nfe_devolucao_compra_rascunhos",
+    "nfe_devolucao_manifestacoes",
+    "nfe_devolucao_substituicao_auditoria",
+    "nfe_devolucoes_compra",
+    "nfe_devolucoes_substituicoes",
+    "nfe_notas",
+    "nfe_operacional_logs",
+    "notas_recebidas",
+    "notas_recebidas_dfe",
+    "tef_alertas_fraude",
+    "tef_alertas_monitoramento",
+    "tef_auditoria_acesso",
+    "tef_backups",
+    "tef_conciliacao",
+    "tef_conciliacoes",
+    "tef_configuracao",
+    "tef_configuracoes",
+    "tef_fechamentos",
+    "tef_locks",
+    "tef_logs",
+    "tef_metricas",
+    "tef_notificacoes_falha",
+    "tef_operacoes",
+    "tef_pinpad_catalogo",
+    "tef_pinpads",
+    "tef_servidores",
+    "tef_tokens",
+    "tef_tokens_cartao",
+    "tef_transacoes",
+    "venda_estoque_reservas",
+    "venda_ficha_consumo",
+    "venda_ficha_consumo_estornos",
+    "venda_ficha_consumo_itens",
+    "venda_lotes",
+    "venda_pagamentos",
+    "venda_recebimentos",
+    "vendas",
+    "vendas_canceladas",
+    "vendas_devolucoes",
+    "vendas_itens"
+  ],
+  "vendaCols": [
+    "id",
+    "codigo",
+    "data_venda",
+    "cliente_id",
+    "total",
+    "desconto",
+    "forma_pagamento",
+    "status",
+    "valor_recebido",
+    "caixa_id",
+    "cpf_cnpj_nota",
+    "cancelada",
+    "data_cancelamento",
+    "desconto_autorizado_por_id",
+    "desconto_autorizado_por",
+    "desconto_autorizado_em",
+    "created_at",
+    "terminal_id",
+    "operador_id",
+    "caixa_sessao_id",
+    "status_pagamento",
+    "tef_transacao_id",
+    "valor_fiscal",
+    "valor_nao_fiscal",
+    "tipo_venda",
+    "status_entrega",
+    "pagamento_previsto",
+    "entregador",
+    "endereco_entrega",
+    "referencia_entrega",
+    "observacao_entrega",
+    "taxa_entrega",
+    "leva_maquineta",
+    "troco_para",
+    "prestacao_realizada",
+    "prestado_por",
+    "prestado_em",
+    "telefone_entrega",
+    "status_venda",
+    "origem",
+    "pedido_id",
+    "mpfc_politica_snapshot",
+    "nome_cliente_entrega",
+    "cpf_cnpj_cliente_entrega",
+    "email_cliente_entrega",
+    "cep_entrega",
+    "numero_entrega",
+    "complemento_entrega",
+    "bairro_entrega",
+    "cidade_entrega",
+    "uf_entrega",
+    "documento_solicitado",
+    "status_fiscal_entrega",
+    "idempotency_fingerprint",
+    "idempotency_response_json",
+    "idempotency_key",
+    "empresa_id",
+    "acrescimo",
+    "valor_outros",
+    "observacao",
+    "dados_pdv",
+    "suspensa_em",
+    "retomada_em"
+  ],
+  "venda12": [
+    {
+      "id": 12,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": 4,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-12-07"
+    }
+  ],
+  "vendasRecentes": [
+    {
+      "id": 12,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": 4,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 11,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": 3,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 10,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 9,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 8,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": 2,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 7,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 6,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 5,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 4,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento",
+      "data_venda": "2026-12-07"
+    },
+    {
+      "id": 3,
+      "status": "concluida",
+      "total": 12,
+      "forma_pagamento": "cartao_credito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-11-13"
+    },
+    {
+      "id": 2,
+      "status": "concluida",
+      "total": 35,
+      "forma_pagamento": "pix",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-07-21"
+    },
+    {
+      "id": 1,
+      "status": "cancelada",
+      "total": 20,
+      "forma_pagamento": "pix",
+      "tef_transacao_id": null,
+      "cancelada": 1,
+      "status_pagamento": "quitada",
+      "data_venda": "2026-06-23"
+    }
+  ],
+  "tefVenda12": [
+    {
+      "id": 4,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "provedor": "destaxa",
+      "venda_id": 12,
+      "nsu": "3090",
+      "autorizacao": "211139",
+      "criado_em": "2026-12-08 00:00:06",
+      "atualizado_em": "2026-12-08 00:00:30"
+    }
+  ],
+  "tefAuth211139": [
+    {
+      "id": 2,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "venda_id": 8,
+      "nsu": "3088",
+      "autorizacao": "211139",
+      "criado_em": "2026-12-07 22:46:16"
+    },
+    {
+      "id": 3,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "venda_id": 11,
+      "nsu": "3089",
+      "autorizacao": "211139",
+      "criado_em": "2026-12-07 23:55:52"
+    },
+    {
+      "id": 4,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "venda_id": 12,
+      "nsu": "3090",
+      "autorizacao": "211139",
+      "criado_em": "2026-12-08 00:00:06"
+    }
+  ],
+  "fiscais": {},
+  "extras": {
+    "nfce_notas": {
+      "ok": true,
+      "rows": [
+        {
+          "id": 5,
+          "venda_id": 11,
+          "numero": 4,
+          "serie": 1,
+          "chave_acesso": "23261247627408000151650010000000041015203843",
+          "ambiente": 1,
+          "status": "rejeitada_duplicidade",
+          "xml_enviado": "<NFe xmlns=\"http://www.portalfiscal.inf.br/nfe\"><infNFe versao=\"4.00\" Id=\"NFe23261247627408000151650010000000041015203843\"><ide><cUF>23</cUF><cNF>01520384</cNF><natOp>VENDA NFC-E</natOp><mod>65</mod><serie>1</serie><nNF>4</nNF><dhEmi>2026-12-07T20:56:13-03:00</dhEmi><tpNF>1</tpNF><idDest>1</idDest><…",
+          "xml_retorno": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:soap=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"><soap:Body><nfeResultMsg xmlns=\"http://www.portalfiscal.inf.br/nfe/wsdl/NFeAutorizacao4\"><retEn…",
+          "protocolo": null,
+          "recibo": null,
+          "qr_code_url": "https://nfce.sefaz.ce.gov.br/pages/consultaNota.jsf?p=23261247627408000151650010000000041015203843|2|1|1|A72EEB222C258574B971FA5A0BF24D5E113C3D0F",
+          "danfe_html": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>DANFE NFC-e termico</title>\n  <style>\n    @page { size: 80mm auto; margin: 0; }\n    html, body {\n      margin: 0; padding: 0;\n      width: 72mm; max-width: 72mm;\n      background: #fff; color: #000;\n      -webkit-print-color-adjust: e…",
+          "created_at": "2026-12-07 20:57:21",
+          "updated_at": "2026-12-07 20:57:21",
+          "fechamento_fiscal_id": null,
+          "origem": "venda",
+          "fechamento_documento_id": null,
+          "xml_autorizado": null
+        },
+        {
+          "id": 6,
+          "venda_id": 12,
+          "numero": 1000001,
+          "serie": 1,
+          "chave_acesso": "23261247627408000151650010010000011053609371",
+          "ambiente": 1,
+          "status": "configuracao_pendente",
+          "xml_enviado": null,
+          "xml_retorno": "PKCS#12 MAC could not be verified. Invalid password?",
+          "protocolo": null,
+          "recibo": null,
+          "qr_code_url": null,
+          "danfe_html": "<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"UTF-8\" />\n  <title>DANFE NFC-e termico</title>\n  <style>\n    @page { size: 80mm auto; margin: 0; }\n    html, body {\n      margin: 0; padding: 0;\n      width: 72mm; max-width: 72mm;\n      background: #fff; color: #000;\n      -webkit-print-color-adjust: e…",
+          "created_at": "2026-12-07 21:00:31",
+          "updated_at": "2026-12-07 21:00:31",
+          "fechamento_fiscal_id": null,
+          "origem": "venda",
+          "fechamento_documento_id": null,
+          "xml_autorizado": null
+        }
+      ]
+    },
+    "nfce_numeros_ocupados_sefaz": {
+      "ok": true,
+      "rows": [
+        {
+          "id": 179,
+          "cnpj": "47627408000151",
+          "ambiente": 1,
+          "serie": 1,
+          "numero": 4,
+          "chave": "23261247627408000151650010000000041015203843",
+          "origem": "539-local",
+          "cstat": "539",
+          "xmotivo": "Rejeicao: Duplicidade de NF-e, com diferença na Chave de Acesso [chNFe:23240647627408000151650010000000041496827511]",
+          "created_at": "2026-12-07 23:57:21"
+        }
+      ]
+    },
+    "nfe_cce_eventos": {
+      "ok": true,
+      "rows": []
+    },
+    "nfe_devolucao_compra_rascunhos": {
+      "ok": true,
+      "rows": []
+    },
+    "nfe_devolucao_manifestacoes": {
+      "ok": true,
+      "rows": []
+    },
+    "nfe_devolucoes_compra": {
+      "ok": true,
+      "rows": []
+    },
+    "nfe_devolucoes_substituicoes": {
+      "ok": true,
+      "rows": []
+    },
+    "nfe_notas": {
+      "ok": true,
+      "rows": []
+    },
+    "nfe_operacional_logs": {
+      "ok": true,
+      "rows": []
+    },
+    "notas_recebidas": {
+      "ok": true,
+      "rows": []
+    },
+    "notas_recebidas_dfe": {
+      "ok": true,
+      "rows": []
+    }
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "geradoEm": "2026-12-07T14:04:34.664Z",
+  "sprint": "DESTAXA-TESTES-04",
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "frase": "CONFIRMO RECONCILIACAO INEXISTENT TEF20 SMOKE1 SEM NSU SEM AUTORIZACAO",
+  "dll_chamada": false,
+  "transactionAttempted": false,
+  "hostIniciado": false,
+  "permitsLiberados": false,
+  "resultado": {
+    "ok": true,
+    "idempotente": false,
+    "alterado": true,
+    "transacaoId": 20,
+    "statusAnterior": "pendente",
+    "statusPosterior": "nao_realizada",
+    "financialState": "INEXISTENT",
+    "nsu": null,
+    "autorizacao": null,
+    "venda_id": null,
+    "auditoria": {
+      "sprint": "DESTAXA-TESTES-04",
+      "cenario": "INEXISTENT",
+      "financialState": "INEXISTENT",
+      "statusAnterior": "pendente",
+      "statusPosterior": "nao_realizada",
+      "motivoAdministrativo": "TEF 20 smoke1 órfã (pix_tef pendente): sem NSU/autorização/vias/tef_logs; classificada INEXISTENT conforme DESTAXA-TESTES-03. Sem cobrança/EST/FINALIZE.",
+      "operador": "Product Owner — CDS (DESTAXA-TESTES-04)",
+      "observacao": "Reconciliação administrativa exclusiva TEF 20: smoke1 órfã sem NSU/autorização/vias; classificação INEXISTENT conforme DESTAXA-TESTES-03; fail-closed preservado; sem Host/DLL/permits/slots; vendas e ledger TEF-28 intocados.",
+      "confirmacaoExplicitaPo": true,
+      "fraseConfirmacao": "CONFIRMO RECONCILIACAO INEXISTENT TEF20 SMOKE1 SEM NSU SEM AUTORIZACAO",
+      "referenciaRelatorioTestes03": "docs/homologacao/tef/DESTAXA-TESTES-03/RELATORIO-RECONCILIACAO-TEF20.md",
+      "identidade": {
+        "id": 20,
+        "valor": 1,
+        "modalidade": "pix_tef",
+        "provedor": "destaxa",
+        "codigo_transacao": "smoke1",
+        "idempotency_key": "smoke1"
+      },
+      "preservacoes": {
+        "nsu": null,
+        "autorizacao": null,
+        "venda_id": null,
+        "nsuDevePermanecerNull": true,
+        "autorizacaoDevePermanecerNull": true,
+        "vendaDevePermanecerNull": true,
+        "comprovantesIntocados": true,
+        "payloadRetornoPreservado": true,
+        "vendasNaoAlteradas": true,
+        "ledgerTef28NaoAlterado": true,
+        "semLancamentoFinanceiro": true,
+        "semEventoFiscal": true,
+        "semChamadaDll": true,
+        "semHost": true,
+        "semPermitSlotLease": true
+      },
+      "timestamps": {
+        "criado_em_original": "2026-12-05 19:59:21",
+        "atualizado_em_anterior": "2026-12-05 19:59:21",
+        "reconciliado_em": "2026-12-07T14:04:34.635Z"
+      },
+      "naoInventar": {
+        "FINALIZE": true,
+        "EST": true,
+        "nsu": true,
+        "autorizacao": true,
+        "comprovante": true,
+        "pixDebitoCredito": true
+      }
+    },
+    "persistencia": {
+      "changes": 1,
+      "logTipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+      "hashIntegridade": "1d9a6a0b7d5edb4b2cb82be1fbde40d34d9e99a3a615c743d7dd83de4ed796d9",
+      "transacaoId": 20
+    },
+    "dll_chamada": false,
+    "transactionAttempted": false,
+    "mensagem": "TEF 20 encerrada administrativamente como nao_realizada/INEXISTENT."
+  },
+  "pre": {
+    "tef20": {
+      "id": 20,
+      "status": "pendente",
+      "tipo": "pix_tef",
+      "valor": 1,
+      "venda_id": null,
+      "nsu": null,
+      "autorizacao": null,
+      "provedor": "DESTAXA",
+      "codigo_transacao": "smoke1",
+      "idempotency_key": "smoke1",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "via1_len": 0,
+      "via2_len": 0,
+      "payload_len": 97,
+      "criado_em": "2026-12-05 19:59:21",
+      "atualizado_em": "2026-12-05 19:59:21"
+    },
+    "pendentes": [
+      {
+        "id": 20,
+        "status": "pendente",
+        "tipo": "pix_tef"
+      }
+    ],
+    "logs20": [],
+    "tef19": {
+      "id": 19,
+      "status": "erro",
+      "venda_id": 105
+    }
+  },
+  "pos": {
+    "tef20": {
+      "id": 20,
+      "status": "nao_realizada",
+      "tipo": "pix_tef",
+      "valor": 1,
+      "venda_id": null,
+      "nsu": null,
+      "autorizacao": null,
+      "provedor": "DESTAXA",
+      "codigo_transacao": "smoke1",
+      "idempotency_key": "smoke1",
+      "codigo_resposta": null,
+      "mensagem_resposta": "RECONCILIACAO_ADMINISTRATIVA DESTAXA-TESTES-04 INEXISTENT/nao_realizada — TEF20 smoke1 sem NSU/autorização/vias; ref TESTES-03; sem DLL/Host/FINALIZE.",
+      "via1_len": 0,
+      "via2_len": 0,
+      "payload_len": 97,
+      "criado_em": "2026-12-05 19:59:21",
+      "atualizado_em": "2026-12-07 14:04:34"
+    },
+    "pendentes": [],
+    "logs20": [
+      {
+        "id": 292,
+        "tipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+        "mensagem": "DESTAXA-TESTES-04: reconciliação administrativa INEXISTENT (TEF 20 smoke1)",
+        "criado_em": "2026-12-07 14:04:34",
+        "payload_head": "{\"sprint\":\"DESTAXA-TESTES-04\",\"cenario\":\"INEXISTENT\",\"financialState\":\"INEXISTENT\",\"statusAnterior\":\"pendente\",\"statusPosterior\":\"nao_realizada\",\"motivoAdministrativo\":\"TEF 20 smoke1 órfã (pix_tef pendente): sem NSU/autorização/vias/tef_logs; classificada INEXISTENT conforme DESTAXA-TESTES-03. Sem cobrança/EST/FINALIZE.\",\"operador\":\"Product Owner — CDS (DESTAXA-TESTES-04)\",\"observacao\":\"Reconcilia"
+      }
+    ],
+    "tef19": {
+      "id": 19,
+      "status": "erro",
+      "venda_id": 105
+    }
+  },
+  "posCondicoes": {
+    "statusNaoRealizada": true,
+    "auditoriaPresente": true,
+    "pendentesSem20": true,
+    "tef19Intocado": true,
+    "nsuNull": true,
+    "autorizacaoNull": true
+  }
+}

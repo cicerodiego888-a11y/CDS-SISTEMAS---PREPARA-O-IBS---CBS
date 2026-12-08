@@ -1,0 +1,62 @@
+{
+  "geradoEm": "2026-12-07T15:11:37.115Z",
+  "sprint": "DESTAXA-TESTES-08",
+  "readOnly": true,
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "pendentes": [],
+  "porStatus": [
+    {
+      "status": "aprovado",
+      "n": 9
+    },
+    {
+      "status": "erro",
+      "n": 1
+    },
+    {
+      "status": "nao_realizada",
+      "n": 4
+    },
+    {
+      "status": "negado",
+      "n": 6
+    }
+  ],
+  "tef19": {
+    "id": 19,
+    "status": "erro",
+    "tipo": "pix_tef",
+    "venda_id": 105,
+    "nsu": null,
+    "autorizacao": null,
+    "atualizado_em": "2026-12-02 13:39:29"
+  },
+  "tef20": {
+    "id": 20,
+    "status": "nao_realizada",
+    "tipo": "pix_tef",
+    "venda_id": null,
+    "nsu": null,
+    "autorizacao": null,
+    "atualizado_em": "2026-12-07 14:04:34"
+  },
+  "pinpad": {
+    "id": 1,
+    "fabricante": "Gertec",
+    "modelo": "PPC930",
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM4",
+    "habilitado": 1,
+    "ativo": 1,
+    "status": "desconhecido"
+  },
+  "aprovadosOrfaos": [],
+  "venda105": {
+    "id": 105,
+    "status": "cancelada",
+    "total": 1
+  },
+  "ressalvaTef19": "TEF19 permanece erro/inconclusiva até reconciliação comprovada; sem NSU/auth no CDS",
+  "blockedIdentitiesDiagnostico": [],
+  "securityStateDiagnostico": "VALIDATED"
+}

@@ -1439,6 +1439,21 @@ class DestaxaRealAdapter extends BaseAdapter {
       };
     }
 
+    const {
+      ehPayloadIndecifravel: payloadTefIndecifravel
+    } = require('../tefPayloadIntegridade');
+    if (payloadTefIndecifravel(atual)) {
+      return {
+        ok: false,
+        confirmada: false,
+        duravel: false,
+        codigo: 'TEF_PAYLOAD_INDECIFRAVEL',
+        mensagem: `Persistência de evidências 00 bloqueada: payload TEF ${txId} indecifrável`,
+        evidencias: evid,
+        transactionId: txId
+      };
+    }
+
     if (idempotencyKey
       && atual.idempotency_key
       && String(atual.idempotency_key) !== String(idempotencyKey)) {

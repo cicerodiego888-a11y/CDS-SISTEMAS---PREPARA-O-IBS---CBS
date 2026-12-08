@@ -1,0 +1,297 @@
+{
+  "lidoEm": "2026-12-08T00:05:09.876Z",
+  "pfx": {
+    "path": "C:\\ProgramData\\MercantilFiscal\\dados\\fiscal\\certificados\\certificado.pfx",
+    "exists": true,
+    "bytes": 9098,
+    "mtime": "2026-07-27T13:49:38.000Z"
+  },
+  "configKeys": [
+    {
+      "chave": "cnpj",
+      "len": 14,
+      "vazio": false,
+      "prefixo": "476274080001"
+    },
+    {
+      "chave": "empresa_controla_validade",
+      "len": 7,
+      "vazio": false,
+      "prefixo": "ATIVADO"
+    },
+    {
+      "chave": "empresa_permite_venda_sem_estoque",
+      "len": 10,
+      "vazio": false,
+      "prefixo": "DESATIVADO"
+    },
+    {
+      "chave": "fechamento_fiscal_do_dia",
+      "len": 7,
+      "vazio": false,
+      "prefixo": "ATIVADO"
+    },
+    {
+      "chave": "fiscal_ambiente",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "fiscal_certificado_path",
+      "len": 72,
+      "vazio": false,
+      "prefixo": "C:\\ProgramDa"
+    },
+    {
+      "chave": "fiscal_certificado_senha",
+      "len": 0,
+      "vazio": true,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_cnae",
+      "len": 0,
+      "vazio": true,
+      "prefixo": ""
+    },
+    {
+      "chave": "fiscal_codigo_uf",
+      "len": 2,
+      "vazio": false,
+      "prefixo": "23"
+    },
+    {
+      "chave": "fiscal_consulta_chave_url_homologacao",
+      "len": 84,
+      "vazio": false,
+      "prefixo": "URL consulta"
+    },
+    {
+      "chave": "fiscal_consulta_chave_url_producao",
+      "len": 80,
+      "vazio": false,
+      "prefixo": "URL consulta"
+    },
+    {
+      "chave": "fiscal_csc_meta_homologacao",
+      "len": 0,
+      "vazio": true,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_csc_meta_producao",
+      "len": 0,
+      "vazio": true,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_csc_qrcode_url_homologacao",
+      "len": 52,
+      "vazio": false,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_csc_qrcode_url_producao",
+      "len": 51,
+      "vazio": false,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_cst_icms_padrao",
+      "len": 0,
+      "vazio": true,
+      "prefixo": ""
+    },
+    {
+      "chave": "fiscal_emitente_bairro",
+      "len": 10,
+      "vazio": false,
+      "prefixo": "Tiradentes"
+    },
+    {
+      "chave": "fiscal_emitente_cep",
+      "len": 9,
+      "vazio": false,
+      "prefixo": "63031-140"
+    },
+    {
+      "chave": "fiscal_emitente_logradouro",
+      "len": 40,
+      "vazio": false,
+      "prefixo": "Rua Professo"
+    },
+    {
+      "chave": "fiscal_emitente_numero",
+      "len": 3,
+      "vazio": false,
+      "prefixo": "393"
+    },
+    {
+      "chave": "fiscal_id_csc",
+      "len": 6,
+      "vazio": false,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_id_csc_homologacao",
+      "len": 0,
+      "vazio": true,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_ie",
+      "len": 9,
+      "vazio": false,
+      "prefixo": "070814554"
+    },
+    {
+      "chave": "fiscal_im",
+      "len": 0,
+      "vazio": true,
+      "prefixo": ""
+    },
+    {
+      "chave": "fiscal_municipio_codigo",
+      "len": 7,
+      "vazio": false,
+      "prefixo": "2307304"
+    },
+    {
+      "chave": "fiscal_municipio_nome",
+      "len": 17,
+      "vazio": false,
+      "prefixo": "Juazeiro do "
+    },
+    {
+      "chave": "fiscal_numero_atual",
+      "len": 7,
+      "vazio": false,
+      "prefixo": "1000001"
+    },
+    {
+      "chave": "fiscal_numero_atual_nfe",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "fiscal_regime_tributario",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "fiscal_serie",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "fiscal_serie_nfe",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "fiscal_token_csc",
+      "len": 36,
+      "vazio": false,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_token_csc_homologacao",
+      "len": 0,
+      "vazio": true,
+      "prefixo": "[REDACTED]"
+    },
+    {
+      "chave": "fiscal_tp_imp",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "4"
+    },
+    {
+      "chave": "fiscal_uf_sigla",
+      "len": 2,
+      "vazio": false,
+      "prefixo": "CE"
+    },
+    {
+      "chave": "fiscal_ws_autorizacao_homologacao",
+      "len": 78,
+      "vazio": false,
+      "prefixo": "https://nfce"
+    },
+    {
+      "chave": "fiscal_ws_autorizacao_producao",
+      "len": 66,
+      "vazio": false,
+      "prefixo": "https://nfce"
+    },
+    {
+      "chave": "fiscal_ws_retorno_homologacao",
+      "len": 84,
+      "vazio": false,
+      "prefixo": "https://nfce"
+    },
+    {
+      "chave": "fiscal_ws_retorno_producao",
+      "len": 72,
+      "vazio": false,
+      "prefixo": "https://nfce"
+    },
+    {
+      "chave": "fiscal_ws_status_homologacao",
+      "len": 82,
+      "vazio": false,
+      "prefixo": "https://nfce"
+    },
+    {
+      "chave": "fiscal_ws_status_producao",
+      "len": 70,
+      "vazio": false,
+      "prefixo": "https://nfce"
+    },
+    {
+      "chave": "migracao_item_fiscal_compras_itens",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "migracao_modo_fiscal_padrao_ativo",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "modo_dashboard_fiscal",
+      "len": 1,
+      "vazio": false,
+      "prefixo": "1"
+    },
+    {
+      "chave": "nome_empresa",
+      "len": 8,
+      "vazio": false,
+      "prefixo": "BC STORE"
+    },
+    {
+      "chave": "pdv_permitir_transferencia_nao_fiscal_fiscal",
+      "len": 10,
+      "vazio": false,
+      "prefixo": "DESATIVADO"
+    }
+  ],
+  "certificadoPathLen": 72,
+  "certificadoSenhaVazia": true,
+  "certificadoSenhaLen": 0,
+  "probe": {
+    "senhaVaziaOpensPfx": {
+      "ok": false,
+      "message": "PKCS#12 MAC could not be verified. Invalid password?"
+    },
+    "senhaPersistidaOpensPfx": null
+  }
+}

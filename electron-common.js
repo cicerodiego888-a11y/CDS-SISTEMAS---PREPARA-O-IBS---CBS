@@ -7,6 +7,10 @@ const {
   startupId
 } = require('./backend/startupDiagnostics');
 const {
+  abortStartup,
+  isStartupAborted
+} = require('./backend/startupLifecycleGate');
+const {
   aguardarBackendPronto,
   carregarJanelaComDiagnostico
 } = require('./electron-load-lifecycle');
@@ -71,7 +75,11 @@ try {
 }
 
 const { resolverIconeJanela } = require('./electron-icon');
-const { provisionarChaveTef } = require('./backend/services/tef/tefSigningKeyProvisioner');
+const {
+  KEY_FILENAME: TEF_SIGNING_KEY_FILENAME,
+  provisionarChaveTef,
+  avaliarSoftFailFirstInstallSemTef
+} = require('./backend/services/tef/tefSigningKeyProvisioner');
 const { configurarAberturaJanelas, registrarIpcAbrirModulo, registrarIpcForcarReflow, registrarIpcAbrirComprovante, registrarIpcImprimirRelatorioHtml, registrarJanelaPrincipalComoModulo, nomeImpressoraTermicaValido, enriquecerHtmlImpressaoTermica } = require('./electron-janelas-modulo');
 const fs = require('fs');
 const http = require('http');
@@ -93,8 +101,7 @@ const {
 } = require('./electron-auditoria-rc3164');
 const {
   garantirIntegridadeOuAbortar,
-  registrarHandlersDiagnostico,
-  coletarDiagnostico
+  registrarHandlersDiagnostico
 } = require('./electron-diagnostico');
 
 process.env.DB_DIR = process.env.DB_DIR || path.join(
@@ -106,7 +113,40 @@ process.env.DB_DIR = process.env.DB_DIR || path.join(
 let mainWindow;
 let appModuloAtual = 'erp';
 let appShutdownRequested = false;
+/** idle | cleaning | done — coordena close SQLite antes de destruir o isolate. */
+let encerramentoSeguroEstado = 'idle';
 const servidoresMonitorados = new WeakSet();
+
+function resolverModuloSeCarregado(modulePath) {
+  try {
+    const resolved = require.resolve(modulePath);
+    return require.cache[resolved] ? resolved : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function encerrarConnectionManagerSeCarregado() {
+  const loaded = resolverModuloSeCarregado(
+    './backend/motores/equipamentos/connection/ConnectionManager'
+  );
+  if (!loaded) return;
+  try {
+    const cm = require('./backend/motores/equipamentos/connection/ConnectionManager');
+    if (cm && typeof cm.closeAll === 'function') {
+      cm.closeAll().catch(() => {});
+    }
+  } catch (_) { /* ignore */ }
+}
+
+function encerrarElectronAposAbortoStartup() {
+  appShutdownRequested = true;
+  if (encerramentoSeguroEstado === 'done') {
+    app.exit(process.exitCode || 1);
+    return;
+  }
+  app.quit();
+}
 
 // Registrar handlers IPC globalmente (antes de criar a janela)
 ipcMain.removeHandler('listar-impressoras');
@@ -390,23 +430,31 @@ async function prepararChaveCriptograficaTef() {
     const firstInstall = contextoPerfilTef
       && (contextoPerfilTef.modo === 'FIRST_INSTALL'
         || contextoPerfilTef.firstInstallPendente === true);
+    const dbDirChave = typeof process.env.DB_DIR === 'string' ? process.env.DB_DIR.trim() : '';
+    let storeExiste = false;
+    if (dbDirChave) {
+      try {
+        storeExiste = fs.existsSync(path.join(dbDirChave, TEF_SIGNING_KEY_FILENAME));
+      } catch (_) {
+        storeExiste = false;
+      }
+    }
+    const softFail = avaliarSoftFailFirstInstallSemTef({
+      firstInstall,
+      codigo,
+      storeExiste
+    });
 
-    // Instalação nova: ERP pode abrir sem TEF se a chave/contexto ainda não puder
-    // ser concluído com segurança. Migração/contexto corrompido permanece fail-closed.
-    // Sem showErrorBox aqui: evita alarme falso ao cliente a cada abertura; TEF fica off.
-    if (firstInstall
-        && (codigo === 'TEF_CONTEXTO_LOCAL_STATE_AUSENTE'
-          || codigo === 'TEF_CHAVE_ARMAZENAMENTO_INDISPONIVEL'
-          || codigo === 'TEF_CHAVE_AUSENTE_SEM_FALLBACK'
-          || codigo === 'TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU'
-          || codigo === 'TEF_CHAVE_VERIFICACAO_FALHOU'
-          || codigo === 'TEF_CHAVE_INVALIDA'
-          || codigo === 'TEF_CHAVE_PROVISIONAMENTO_FALHOU')) {
+    // Instalação nova sem store: ERP pode abrir sem TEF.
+    // Store presente + decrypt/verify inválido: fail-closed (não soft-continuar).
+    if (softFail.soft) {
       console.error('[TEF] FIRST_INSTALL: TEF indisponível; ERP segue sem chave TEF:', {
         modulo: MODULO_ELECTRON,
         etapa,
         codigo,
         mensagem,
+        softFailMotivo: softFail.motivo,
+        storeExiste,
         causaNativa: error.cause ? {
           nome: error.cause.name || null,
           codigo: error.cause.code || null
@@ -424,6 +472,11 @@ async function prepararChaveCriptograficaTef() {
         nome: error.cause.name || null,
         codigo: error.cause.code || null
       } : null
+    });
+    abortStartup({
+      code: codigo || 'TEF_STARTUP_BLOQUEADO',
+      stage: etapa || 'provisionamento-da-chave',
+      detail: 'tef-hard-fail'
     });
     dialog.showErrorBox('TEF indisponível', `${mensagem}\n\nEtapa: ${etapa}\nCódigo: ${codigo}`);
     resultadoProvisionamentoChaveTef = false;
@@ -468,6 +521,12 @@ function agendarInitClientErpOficialSeAutorizado() {
 }
 
 function iniciarBackendLocal(tituloJanela) {
+  if (isStartupAborted() || appShutdownRequested) {
+    const abortError = new Error('Startup abortado: backend local não será iniciado.');
+    abortError.code = 'CDS_STARTUP_ABORTED';
+    abortError.stage = 'backend-local';
+    return Promise.reject(abortError);
+  }
   aplicarRecuperacaoModoLocal();
   const portaPreferida = obterPortaServidor();
   logStartupEvent('PORT_SELECTION_STARTED', {
@@ -477,6 +536,12 @@ function iniciarBackendLocal(tituloJanela) {
   });
   return selecionarPortaBackend(portaPreferida)
     .then(async (portaLivre) => {
+      if (isStartupAborted() || appShutdownRequested) {
+        const abortError = new Error('Startup abortado antes de carregar o backend.');
+        abortError.code = 'CDS_STARTUP_ABORTED';
+        abortError.stage = 'port-selection';
+        throw abortError;
+      }
       process.env.PORT = String(portaLivre);
       logStartupEvent('PORT_SELECTED', { stage: 'port-selection', port: portaLivre });
       try {
@@ -485,11 +550,20 @@ function iniciarBackendLocal(tituloJanela) {
         error.stage = error.stage || 'tef-key-validation';
         throw error;
       }
+      if (isStartupAborted() || appShutdownRequested) {
+        const abortError = new Error('Startup abortado antes de carregar o backend.');
+        abortError.code = 'CDS_STARTUP_ABORTED';
+        abortError.stage = 'tef-key-validation';
+        throw abortError;
+      }
       const server = require('./backend/server');
       monitorarEncerramentoBackend(server);
       return aguardarListening(server).then(() => server);
     })
     .then((server) => {
+      if (isStartupAborted() || appShutdownRequested) {
+        return null;
+      }
       const address = server.address();
       const portaReal = address && typeof address === 'object' ? address.port : obterPortaServidor();
       logStartupEvent('BACKEND_READY', {
@@ -757,9 +831,97 @@ function iniciarAplicacaoElectron(options = {}) {
   }
   appModuloAtual = modulo;
   appShutdownRequested = false;
-  app.once('before-quit', () => {
+
+  // Evita 2ª instância abrindo o mesmo mercadao.db (SQLITE_BUSY / open >60s).
+  const possuiLockInstancia = app.requestSingleInstanceLock();
+  if (!possuiLockInstancia) {
+    logStartupEvent('ELECTRON_SECOND_INSTANCE_ABORTED', {
+      stage: 'single-instance',
+      module: modulo
+    });
+    console.error('[CDS-STARTUP] Outra instância do CDS já está em execução. Encerrando este processo.');
+    app.quit();
+    return;
+  }
+  app.on('second-instance', () => {
+    logStartupEvent('ELECTRON_SECOND_INSTANCE_FOCUS', {
+      stage: 'single-instance',
+      module: modulo
+    });
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.on('before-quit', (event) => {
     appShutdownRequested = true;
-    logStartupEvent('ELECTRON_SHUTDOWN_REQUESTED', { stage: 'app-shutdown' });
+    if (!isStartupAborted()) {
+      abortStartup({ code: 'ELECTRON_SHUTDOWN', stage: 'app-shutdown' });
+    }
+    logStartupEvent('ELECTRON_SHUTDOWN_REQUESTED', {
+      stage: 'app-shutdown',
+      startupAborted: isStartupAborted(),
+      encerramentoSeguroEstado
+    });
+
+    if (encerramentoSeguroEstado === 'done') {
+      return;
+    }
+    if (encerramentoSeguroEstado === 'cleaning') {
+      event.preventDefault();
+      return;
+    }
+
+    // Nunca carregar ConnectionManager/database sob demanda no shutdown:
+    // ConnectionRepository faz require top-level de backend/database e abre SQLite
+    // durante a destruição do isolate → napi_throw.
+    const dbResolved = resolverModuloSeCarregado('./backend/database');
+    if (!dbResolved) {
+      encerrarConnectionManagerSeCarregado();
+      encerramentoSeguroEstado = 'done';
+      return;
+    }
+
+    event.preventDefault();
+    encerramentoSeguroEstado = 'cleaning';
+    let db;
+    try {
+      db = require('./backend/database');
+    } catch (loadError) {
+      logStartupEvent('DATABASE_CLOSE_ERROR', {
+        stage: 'app-shutdown',
+        reason: 'require-during-quit',
+        ...serializeStartupError(loadError)
+      });
+      encerrarConnectionManagerSeCarregado();
+      encerramentoSeguroEstado = 'done';
+      app.exit(process.exitCode || 0);
+      return;
+    }
+
+    Promise.resolve()
+      .then(() => {
+        if (typeof db.closeDatabaseAfterStartupFailure === 'function') {
+          return db.closeDatabaseAfterStartupFailure({
+            logEvent: logStartupEvent,
+            reason: 'electron-before-quit'
+          });
+        }
+        return null;
+      })
+      .catch((closeError) => {
+        logStartupEvent('DATABASE_CLOSE_ERROR', {
+          stage: 'app-shutdown',
+          reason: 'electron-before-quit',
+          ...serializeStartupError(closeError)
+        });
+      })
+      .finally(() => {
+        encerrarConnectionManagerSeCarregado();
+        encerramentoSeguroEstado = 'done';
+        app.exit(process.exitCode || 0);
+      });
   });
   logStartupEvent('ELECTRON_STARTING', {
     stage: 'entrypoint',
@@ -777,7 +939,16 @@ function iniciarAplicacaoElectron(options = {}) {
   app.whenReady().then(async () => {
     try {
       if (!(await prepararChaveCriptograficaTef())) {
-        app.quit();
+        logStartupEvent('ELECTRON_STARTUP_ABORTED', {
+          stage: 'tef-key-validation',
+          code: process.env.CDS_STARTUP_ABORT_CODE || 'TEF_STARTUP_BLOQUEADO'
+        });
+        process.exitCode = 1;
+        encerrarElectronAposAbortoStartup();
+        return;
+      }
+
+      if (isStartupAborted() || appShutdownRequested) {
         return;
       }
 
@@ -797,23 +968,32 @@ function iniciarAplicacaoElectron(options = {}) {
       const auditoria = registrarAuditoriaStartup({ modulo: appModuloAtual });
       await invalidarCachesSessao();
 
+      if (isStartupAborted() || appShutdownRequested) {
+        return;
+      }
+
       // RC3.16.5 — manifesto/hashes: pacote inconsistente não inicia o ERP (asar)
+      // CDS-STARTUP-PERF-02: uma única coleta/varredura; reutiliza diagnostico no log.
       const integridade = garantirIntegridadeOuAbortar({ modulo: appModuloAtual });
       if (!integridade.ok) {
-        app.quit();
+        abortStartup({ code: 'INTEGRIDADE_PACOTE', stage: 'package-integrity' });
+        process.exitCode = 1;
+        encerrarElectronAposAbortoStartup();
         return;
       }
 
       const avisoPacote = mensagemPacoteDesatualizado(auditoria.ausentes);
       if (avisoPacote && auditoria.meta.rodandoDeAsar) {
         dialog.showErrorBox('Pacote Electron desatualizado (RC3.16.4)', avisoPacote);
-        app.quit();
+        abortStartup({ code: 'PACOTE_DESATUALIZADO', stage: 'package-integrity' });
+        process.exitCode = 1;
+        encerrarElectronAposAbortoStartup();
         return;
       } else if (avisoPacote) {
         console.error(avisoPacote);
       }
 
-      console.log('[RC3.16.5] diagnostico-resumo', coletarDiagnostico());
+      console.log('[RC3.16.5] diagnostico-resumo', integridade.diagnostico);
 
       const configServidor = carregarConfiguracaoServidor(appModuloAtual);
 
@@ -827,13 +1007,19 @@ function iniciarAplicacaoElectron(options = {}) {
           encerrarApp: () => app.quit()
         }).catch((error) => {
           dialog.showErrorBox('Erro ao conectar no servidor', error.message || String(error));
-          app.quit();
+          abortStartup({ code: 'CLIENTE_REMOTO_FALHOU', stage: 'remote-client' });
+          process.exitCode = 1;
+          encerrarElectronAposAbortoStartup();
         });
         return;
       }
 
       if (modulo === 'pdv') {
         console.log('PDV local: iniciando backend compartilhado...');
+      }
+
+      if (isStartupAborted() || appShutdownRequested) {
+        return;
       }
 
       const portaPreferida = obterPortaServidor();
@@ -843,6 +1029,12 @@ function iniciarAplicacaoElectron(options = {}) {
       });
       selecionarPortaBackend(portaPreferida)
         .then(async (portaLivre) => {
+          if (isStartupAborted() || appShutdownRequested) {
+            const abortError = new Error('Startup abortado antes de carregar o backend.');
+            abortError.code = 'CDS_STARTUP_ABORTED';
+            abortError.stage = 'port-selection';
+            throw abortError;
+          }
           process.env.PORT = String(portaLivre);
           logStartupEvent('PORT_SELECTED', { stage: 'port-selection', port: portaLivre });
           try {
@@ -851,11 +1043,20 @@ function iniciarAplicacaoElectron(options = {}) {
             error.stage = error.stage || 'tef-key-validation';
             throw error;
           }
+          if (isStartupAborted() || appShutdownRequested) {
+            const abortError = new Error('Startup abortado antes de carregar o backend.');
+            abortError.code = 'CDS_STARTUP_ABORTED';
+            abortError.stage = 'tef-key-validation';
+            throw abortError;
+          }
           const server = require('./backend/server');
           monitorarEncerramentoBackend(server);
           return aguardarListening(server).then(() => server);
         })
         .then((server) => {
+          if (isStartupAborted() || appShutdownRequested) {
+            return;
+          }
           const address = server.address();
           const portaReal = address && typeof address === 'object' ? address.port : obterPortaServidor();
           logStartupEvent('BACKEND_READY', {
@@ -867,7 +1068,17 @@ function iniciarAplicacaoElectron(options = {}) {
           agendarInitClientErpOficialSeAutorizado();
         })
         .catch((error) => {
+          if (error && error.code === 'CDS_STARTUP_ABORTED') {
+            logStartupEvent('ELECTRON_STARTUP_ABORTED', {
+              stage: error.stage || 'backend-startup',
+              code: error.code
+            });
+            process.exitCode = 1;
+            encerrarElectronAposAbortoStartup();
+            return;
+          }
           const stage = error.stage || 'backend-startup';
+          abortStartup({ code: error.code || 'BACKEND_STARTUP_FAILED', stage });
           logStartupEvent('BACKEND_STARTUP_FAILED', {
             stage,
             port: Number(process.env.PORT) || null,
@@ -877,35 +1088,31 @@ function iniciarAplicacaoElectron(options = {}) {
             'Erro ao iniciar o backend',
             `Falha na etapa: ${stage}\nCódigo: ${error.code || 'desconhecido'}\nDetalhe: ${error.message || String(error)}`
           );
-          app.quit();
+          process.exitCode = 1;
+          encerrarElectronAposAbortoStartup();
         });
     } catch (error) {
+      abortStartup({
+        code: error.code || 'ELECTRON_STARTUP_FAILED',
+        stage: error.stage || 'electron-bootstrap'
+      });
       logStartupEvent('ELECTRON_STARTUP_FAILED', {
         stage: error.stage || 'electron-bootstrap',
         ...serializeStartupError(error)
       });
       dialog.showErrorBox('Erro ao iniciar o sistema', error.stack || String(error));
-      app.quit();
+      process.exitCode = 1;
+      encerrarElectronAposAbortoStartup();
     }
   });
 
   app.on('window-all-closed', () => {
-    try {
-      const cm = require('./backend/motores/equipamentos/connection/ConnectionManager');
-      if (cm && typeof cm.closeAll === 'function') {
-        cm.closeAll().catch(() => {});
-      }
-    } catch (_) { /* ignore */ }
+    encerrarConnectionManagerSeCarregado();
     if (process.platform !== 'darwin') app.quit();
   });
 
   app.on('will-quit', () => {
-    try {
-      const cm = require('./backend/motores/equipamentos/connection/ConnectionManager');
-      if (cm && typeof cm.closeAll === 'function') {
-        cm.closeAll().catch(() => {});
-      }
-    } catch (_) { /* ignore */ }
+    encerrarConnectionManagerSeCarregado();
   });
 }
 

@@ -1,0 +1,37 @@
+{
+  "geradoEm": "2026-12-07T14:04:34.602Z",
+  "pre": {
+    "tef20": {
+      "id": 20,
+      "status": "pendente",
+      "tipo": "pix_tef",
+      "valor": 1,
+      "venda_id": null,
+      "nsu": null,
+      "autorizacao": null,
+      "provedor": "DESTAXA",
+      "codigo_transacao": "smoke1",
+      "idempotency_key": "smoke1",
+      "codigo_resposta": null,
+      "mensagem_resposta": null,
+      "via1_len": 0,
+      "via2_len": 0,
+      "payload_len": 97,
+      "criado_em": "2026-12-05 19:59:21",
+      "atualizado_em": "2026-12-05 19:59:21"
+    },
+    "pendentes": [
+      {
+        "id": 20,
+        "status": "pendente",
+        "tipo": "pix_tef"
+      }
+    ],
+    "logs20": [],
+    "tef19": {
+      "id": 19,
+      "status": "erro",
+      "venda_id": 105
+    }
+  }
+}

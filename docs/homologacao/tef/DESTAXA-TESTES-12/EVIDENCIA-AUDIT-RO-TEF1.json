@@ -1,0 +1,137 @@
+{
+  "sprint": "DESTAXA-TESTES-12",
+  "geradoEm": "2026-12-07T20:39:39.581Z",
+  "modo": "READ_ONLY",
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "tef1": {
+    "id": 1,
+    "status": "nao_realizada",
+    "provedor": "destaxa",
+    "tipo": "credito",
+    "valor": 1,
+    "venda_id": null,
+    "idempotency_key": "mrt36_e50313b50c697f37",
+    "codigo_transacao": "1",
+    "adquirente": null,
+    "bandeira": null,
+    "nsu": null,
+    "autorizacao": null,
+    "len_comp_cli": 0,
+    "len_comp_est": 0,
+    "plen": null,
+    "tem_payload": 0,
+    "criado_em": "2026-10-30 21:43:07",
+    "atualizado_em": "2026-12-07 20:04:02",
+    "reversao_executada": 0
+  },
+  "logsTef1": [
+    {
+      "id": 1,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "plen_log": 6319,
+      "payload_prefix": "{\"tipo\":\"credito\",\"valor\":1,\"parcelas\":1,\"venda_id\":null,\"idempotency_key\":\"mrt36_e50313b50c697f37\",\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton (pdvId omitido) — fluxo TEF atual preservado — lease lease_e0d501d66cfdbc8d adquirido\",\"modo\":\"ALLOCATE\",\"pdvId\":null,\"pdv\":null,\"empresaId\":null,\"lojaId\":null,\"terminalTefId\":\"singleton:instal",
+      "hash_integridade": "b621c98e78eddd81fcb30c6c55537052891fdefd4c7198d0da2ba3a4aa265d22",
+      "criado_em": "2026-10-30 21:43:07"
+    },
+    {
+      "id": 2,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "plen_log": 385,
+      "payload_prefix": "{\"passos\":[{\"passo\":\"TX_START\",\"em\":\"2026-10-30T21:43:07.267Z\",\"operacao\":\"CRT\",\"transactionId\":\"1\"},{\"passo\":\"TX_START_RESULT\",\"em\":\"2026-10-30T21:43:36.715Z\",\"codigoDestaxa\":\"99\",\"requerContinuacao\":true,\"sucesso\":false}],\"continues\":0,\"finalizado\":false,\"vinculo\":{\"venda_id\":null,\"pdv_codigo\":null,\"caixa_codigo\":null,\"transactionId\":\"1\"},\"inconclusivo\":false,\"retryAllowed\":false}",
+      "hash_integridade": "dcb620d7fd191ff7a8198dd9dbe51d166d6a814aea523c69ffa6b33d9e4ac9b4",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 3,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_ACTION_REQUIRED_NO_RETRY",
+      "plen_log": 269,
+      "payload_prefix": "{\"transactionId\":\"1\",\"provider\":\"destaxa\",\"operation\":\"credito\",\"resultCode\":\"DESTAXA_CICLO_CONTINUIDADE_SEM_RESPOSTA\",\"state\":\"UNKNOWN\",\"financialState\":\"PENDING\",\"retryAllowed\":false,\"retryReason\":\"TEF_ACTION_REQUIRED_NO_RETRY\",\"timestamp\":\"2026-10-30T21:43:36.724Z\"}",
+      "hash_integridade": "fbae8c0ffa1b00630ef267b1e7930df216bbcee908c59c19e7546b420e1eb1af",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 4,
+      "tipo": "RETORNO",
+      "mensagem": "Ação OPCAO exige resposta explícita na fila respostasContinuidade — 99 não é aprovação",
+      "plen_log": 831,
+      "payload_prefix": "{\"sucesso\":false,\"status\":\"pendente\",\"nsu\":null,\"autorizacao\":null,\"cnpj_credenciadora\":null,\"provedor\":\"Destaxa\",\"adquirente\":null,\"bandeira\":null,\"comprovanteCliente\":null,\"comprovanteLoja\":null,\"transacaoId\":\"1\",\"codigo\":\"DESTAXA_CICLO_CONTINUIDADE_SEM_RESPOSTA\",\"mensagem\":\"Ação OPCAO exige resposta explícita na fila respostasContinuidade — 99 não é aprovação\",\"payloadRetorno\":{\"operacao\":\"CRT\"",
+      "hash_integridade": "b312c023aeb11b1ddaa1dc3092d6945e9da9319a616d08cef950cfa75848f81e",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 5,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "plen_log": 164,
+      "payload_prefix": "{\"leaseId\":\"lease_e0d501d66cfdbc8d\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":false,\"codigo\":\"LEASE_NAO_ENCONTRADO\",\"acao\":\"MARCAR_INCONCLUSIVO\"}}",
+      "hash_integridade": "b01209f1b78d637ab86d90f7e247c1aeeca427cc8568e9badbbe53917c72cd4c",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 6,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "plen_log": 223,
+      "payload_prefix": "{\"transactionId\":\"1\",\"status\":\"pendente\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"PENDING\",\"resultCode\":\"99\",\"provider\":\"destaxa\",\"criadoEm\":\"2026-10-30 21:43:07\",\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "hash_integridade": "d7d51dc17fba9df38adc65fa5567e4da275ff420082c900f9c9929aaedd3f060",
+      "criado_em": "2026-10-30 23:00:05"
+    },
+    {
+      "id": 7,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "plen_log": 223,
+      "payload_prefix": "{\"transactionId\":\"1\",\"status\":\"pendente\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"PENDING\",\"resultCode\":\"99\",\"provider\":\"destaxa\",\"criadoEm\":\"2026-10-30 21:43:07\",\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "hash_integridade": "b99bd980a74a25a92ea9251020b8e41dd65b6140486f2dbaab1889bf0db12ee2",
+      "criado_em": "2026-10-31 00:15:43"
+    },
+    {
+      "id": 8,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: pendente legado indecifravel apos KEY-RECOVERY-04; encerrada como nao_realizada/INEXISTENT sem FINALIZE DLL.",
+      "plen_log": 327,
+      "payload_prefix": "{\"sprint\":\"DESTAXA-TESTES-11\",\"motivo\":\"KEY-RECOVERY-04_PAYLOAD_INDECIFRAVEL\",\"fingerprintNova\":\"abfd6c4be7598aa8\",\"autorizacaoPo\":\"CRIAR_NOVA\",\"acao\":\"marcar_nao_realizada_sem_dll\",\"financialState\":\"INEXISTENT\",\"payloadIndecifravel\":true,\"plen\":2849,\"idempotency_key\":\"mrt36_e50313b50c697f37\",\"semNsu\":true,\"semCobranca\":true}",
+      "hash_integridade": "b8a56ed176d39640e648fa6ac95c526b779db94e7cc77ddc3a2c8b5b7b239aa7",
+      "criado_em": "2026-12-07 20:03:02"
+    },
+    {
+      "id": 9,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "plen_log": 211,
+      "payload_prefix": "{\"transactionId\":\"1\",\"status\":\"nao_realizada\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"UNKNOWN\",\"resultCode\":null,\"provider\":\"destaxa\",\"criadoEm\":null,\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "hash_integridade": "eafd74245d90b9715ee939690e5a5c22a635e4dd238113020f9db7fc7e293c37",
+      "criado_em": "2026-12-07 20:03:08"
+    },
+    {
+      "id": 10,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "plen_log": 211,
+      "payload_prefix": "{\"transactionId\":\"1\",\"status\":\"nao_realizada\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"UNKNOWN\",\"resultCode\":null,\"provider\":\"destaxa\",\"criadoEm\":null,\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "hash_integridade": "300ad56486b7d812dec4dcfd91deb794976ba84f67fe50c5065be2dc0b4cea92",
+      "criado_em": "2026-12-07 20:03:32"
+    },
+    {
+      "id": 11,
+      "tipo": "PAYLOAD_CIPHERTEXT_DESCARTADO_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: ciphertext TEF #1 indecifravel descartado apos KEY-RECOVERY-04; status permanece nao_realizada.",
+      "plen_log": 129,
+      "payload_prefix": "{\"sprint\":\"DESTAXA-TESTES-11\",\"motivo\":\"DESCARTAR_CIPHERTEXT_CHAVE_ANTIGA\",\"plenAntes\":2849,\"fingerprintNova\":\"abfd6c4be7598aa8\"}",
+      "hash_integridade": "d0dd310dd22dff1dee1f2d3e594be6fab86c46fac5bd11ce2fae68a4b0b7ece1",
+      "criado_em": "2026-12-07 20:04:02"
+    }
+  ],
+  "pendentesCount": 0,
+  "pendentes": [],
+  "storeAtual": {
+    "path": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+    "bytes": 205,
+    "mtime": "2026-12-07T19:57:37.908Z",
+    "sha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060"
+  },
+  "nota": "Sem decrypt de payload; plen/prefix apenas."
+}

@@ -1,0 +1,238 @@
+{
+  "lidoEm": "2026-12-07T23:39:51.426Z",
+  "tef": [
+    {
+      "id": 1,
+      "status": "nao_realizada",
+      "tipo": "credito",
+      "valor": 1,
+      "provedor": "destaxa",
+      "venda_id": null,
+      "nsu": null,
+      "autorizacao": null,
+      "payload": "NULL",
+      "criado_em": "2026-10-30 21:43:07",
+      "atualizado_em": "2026-12-07 20:04:02"
+    },
+    {
+      "id": 2,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "valor": 1,
+      "provedor": "destaxa",
+      "venda_id": 8,
+      "nsu": "3088",
+      "autorizacao": "211139",
+      "payload": "PRESENT",
+      "criado_em": "2026-12-07 22:46:16",
+      "atualizado_em": "2026-12-07 22:47:04"
+    }
+  ],
+  "vendas": [
+    {
+      "id": 6,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento"
+    },
+    {
+      "id": 7,
+      "status": "aguardando_pagamento",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": null,
+      "cancelada": 0,
+      "status_pagamento": "aguardando_pagamento"
+    },
+    {
+      "id": 8,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "cartao_debito",
+      "tef_transacao_id": 2,
+      "cancelada": 0,
+      "status_pagamento": "quitada"
+    }
+  ],
+  "pendentes": [],
+  "logs": [
+    {
+      "id": 35,
+      "transacao_id": 2,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-07 22:47:05"
+    },
+    {
+      "id": 34,
+      "transacao_id": 2,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "criado_em": "2026-12-07 22:47:04"
+    },
+    {
+      "id": 33,
+      "transacao_id": 2,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-07 22:47:04"
+    },
+    {
+      "id": 32,
+      "transacao_id": 2,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+      "criado_em": "2026-12-07 22:47:04"
+    },
+    {
+      "id": 31,
+      "transacao_id": 2,
+      "tipo": "RETORNO",
+      "mensagem": "Transacao aprovada",
+      "criado_em": "2026-12-07 22:47:04"
+    },
+    {
+      "id": 30,
+      "transacao_id": 2,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "criado_em": "2026-12-07 22:47:04"
+    },
+    {
+      "id": 29,
+      "transacao_id": 2,
+      "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+      "mensagem": "Evidências do retorno 00 persistidas antes do finalize",
+      "criado_em": "2026-12-07 22:47:03"
+    },
+    {
+      "id": 28,
+      "transacao_id": 2,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-07 22:47:02"
+    },
+    {
+      "id": 27,
+      "transacao_id": 2,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-07 22:47:02"
+    },
+    {
+      "id": 26,
+      "transacao_id": 2,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-07 22:47:02"
+    },
+    {
+      "id": 25,
+      "transacao_id": 2,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-07 22:47:01"
+    },
+    {
+      "id": 24,
+      "transacao_id": 2,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-07 22:47:01"
+    },
+    {
+      "id": 23,
+      "transacao_id": 2,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-07 22:47:01"
+    },
+    {
+      "id": 22,
+      "transacao_id": 2,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-07 22:46:59"
+    },
+    {
+      "id": 21,
+      "transacao_id": 2,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-07 22:46:59"
+    },
+    {
+      "id": 20,
+      "transacao_id": 2,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-07 22:46:59"
+    },
+    {
+      "id": 19,
+      "transacao_id": 2,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-07 22:46:52"
+    },
+    {
+      "id": 18,
+      "transacao_id": 2,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-07 22:46:52"
+    },
+    {
+      "id": 17,
+      "transacao_id": 2,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-07 22:46:52"
+    },
+    {
+      "id": 16,
+      "transacao_id": 2,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-07 22:46:46"
+    },
+    {
+      "id": 15,
+      "transacao_id": 2,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-07 22:46:46"
+    },
+    {
+      "id": 14,
+      "transacao_id": 2,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-07 22:46:46"
+    },
+    {
+      "id": 13,
+      "transacao_id": 2,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "2026-12-07 22:46:16"
+    },
+    {
+      "id": 12,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "criado_em": "2026-12-07 22:39:22"
+    },
+    {
+      "id": 11,
+      "transacao_id": 1,
+      "tipo": "PAYLOAD_CIPHERTEXT_DESCARTADO_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: ciphertext TEF #1 indecifravel descartado apos KEY-RECOVERY-04; status permanece nao_realizada.",
+      "criado_em": "2026-12-07 20:04:02"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+[
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "090f0fcc8fbd0d1e",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados PREÇO CERTO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "dd15742467088898",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados-BC\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "d645a4935f8aa8be",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados-cada da moto\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "acb9e943a7ee414f",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados-CREMOLICIA\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "0af16e78a32d3d73",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados-LEO CONSTRUÇÃO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "68e2b10fef45fe17",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados-PASTELARIA NOVO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "7dd98b5f5cfccc94",
+        "match":  false
+    },
+    {
+        "path":  "E:\\Users\\cicer\\Desktop\\MercantilFiscal\\dados-SARMENTO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "c3beeb9bdaff6598",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "d645a4935f8aa8be",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados PREÇO CERTO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "dd15742467088898",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "090f0fcc8fbd0d1e",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados-cada da moto\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "acb9e943a7ee414f",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados-CREMOLICIA\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "0af16e78a32d3d73",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados-LEO CONSTRUÇÃO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "68e2b10fef45fe17",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados-PASTELARIA\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "7dd98b5f5cfccc94",
+        "match":  false
+    },
+    {
+        "path":  "C:\\ProgramData\\MercantilFiscal\\dados-SARMENTO\\mbc-secret-store.key",
+        "size":  64,
+        "fingerprint":  "c3beeb9bdaff6598",
+        "match":  false
+    }
+]

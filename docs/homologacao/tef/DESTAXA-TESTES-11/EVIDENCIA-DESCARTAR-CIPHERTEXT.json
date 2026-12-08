@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "code": "CIPHERTEXT_DESCARTADO",
+  "antes": {
+    "id": 1,
+    "status": "nao_realizada",
+    "plen": 2849,
+    "idempotency_key": "mrt36_e50313b50c697f37"
+  },
+  "depois": {
+    "id": 1,
+    "status": "nao_realizada",
+    "plen": null,
+    "atualizado_em": "2026-12-07 20:04:02"
+  },
+  "semCobranca": true
+}

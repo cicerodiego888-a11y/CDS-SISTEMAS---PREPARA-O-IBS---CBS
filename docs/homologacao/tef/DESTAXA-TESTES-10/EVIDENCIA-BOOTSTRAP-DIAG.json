@@ -1,0 +1,39 @@
+{
+  "sprint": "DESTAXA-TESTES-10",
+  "geradoEm": "2026-12-07T15:38:04.851Z",
+  "perfil": {
+    "appName": "cds-sistemas",
+    "modulo": "erp",
+    "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp"
+  },
+  "appName": "cds-sistemas",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+  "safeStorageAvailable": true,
+  "roundtripSafeStorage": {
+    "ok": true,
+    "ciphertextBytes": 50
+  },
+  "chave": {
+    "provisionada": false,
+    "code": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+    "message": "Não foi possível recuperar a chave TEF com a proteção do sistema operacional.",
+    "causeName": "Error",
+    "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+  },
+  "decryptPayloads": {},
+  "bootstrapClaims": {},
+  "hostLive": null,
+  "fatal": {
+    "code": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+    "message": "Não foi possível recuperar a chave TEF com a proteção do sistema operacional.",
+    "causeName": "Error",
+    "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString.",
+    "stack": [
+      "Error: Não foi possível recuperar a chave TEF com a proteção do sistema operacional.",
+      "    at criarErro (E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\backend\\services\\tef\\tefSigningKeyProvisioner.js:16:17)",
+      "    at lerSegredoArmazenado (E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\backend\\services\\tef\\tefSigningKeyProvisioner.js:99:19)",
+      "    at lerChaveTefPersistida (E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\backend\\services\\tef\\tefSigningKeyProvisioner.js:155:29)",
+      "    at E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\DESTAXA-TESTES-10\\diag-bootstrap-electron.js:73:17"
+    ]
+  }
+}

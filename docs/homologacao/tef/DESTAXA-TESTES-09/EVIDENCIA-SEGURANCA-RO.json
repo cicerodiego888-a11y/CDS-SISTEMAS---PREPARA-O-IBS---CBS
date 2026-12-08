@@ -1,0 +1,56 @@
+{
+  "geradoEm": "2026-12-07T15:28:44.448Z",
+  "sprint": "DESTAXA-TESTES-09",
+  "readOnly": true,
+  "pendentes": [],
+  "blockedIdentitiesDiagnostico": [],
+  "securityStateDiagnostico": "VALIDATED",
+  "tef19": {
+    "id": 19,
+    "status": "erro",
+    "tipo": "pix_tef",
+    "venda_id": 105,
+    "nsu": null,
+    "autorizacao": null
+  },
+  "tef20": {
+    "id": 20,
+    "status": "nao_realizada",
+    "tipo": "pix_tef",
+    "venda_id": null,
+    "nsu": null,
+    "autorizacao": null
+  },
+  "pinpad": {
+    "id": 1,
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM5",
+    "habilitado": 1,
+    "ativo": 1
+  },
+  "porStatus": [
+    {
+      "status": "aprovado",
+      "n": 9
+    },
+    {
+      "status": "erro",
+      "n": 1
+    },
+    {
+      "status": "nao_realizada",
+      "n": 4
+    },
+    {
+      "status": "negado",
+      "n": 6
+    }
+  ],
+  "ressalvaTef19": "erro ≠ reconciliada; sem NSU/auth; não entra em listarTransacoesPendentes",
+  "keyStoreMeta": {
+    "exists": true,
+    "algoritmo": "electron-safeStorage",
+    "versao": 1,
+    "ciphertextLen": 128
+  }
+}

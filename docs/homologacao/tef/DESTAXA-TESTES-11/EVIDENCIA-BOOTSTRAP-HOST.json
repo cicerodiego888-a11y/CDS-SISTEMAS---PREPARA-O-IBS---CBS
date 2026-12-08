@@ -1,0 +1,65 @@
+{
+  "sprint": "DESTAXA-TESTES-11",
+  "geradoEm": "2026-12-07T20:04:42.347Z",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+  "dbDir": "C:\\ProgramData\\MercantilFiscal\\dados",
+  "gateReal": "0",
+  "expectFingerprint": "abfd6c4be7598aa8",
+  "chave": {
+    "provisionada": true,
+    "fingerprintSha16": "abfd6c4be7598aa8",
+    "matchEsperado": true,
+    "publicKeyPrefix": "MCowBQYDK2VwAyEAhtcMixA/"
+  },
+  "bootstrapClaims": {
+    "ok": true,
+    "securityState": "SECURITY_BOOTSTRAP_VALIDATED",
+    "revision": 1,
+    "blockedIdentitiesCount": 0,
+    "recoveryComplete": true,
+    "hasSignature": true
+  },
+  "nativeHost": {
+    "aposLoad": {
+      "pid": 3748,
+      "hostSessionId": "fc62f6bfbe98fbbd9543f22271725183",
+      "estado": "READY",
+      "securityBootstrapState": "SECURITY_BOOTSTRAP_VALIDATED"
+    },
+    "aposInit": {
+      "pid": 3748,
+      "hostSessionId": "fc62f6bfbe98fbbd9543f22271725183",
+      "estado": "READY",
+      "securityBootstrapState": "SECURITY_BOOTSTRAP_VALIDATED"
+    }
+  },
+  "initClient": {
+    "codigoDestaxa": "00",
+    "clientSucesso": true,
+    "clientInitialized": true,
+    "mensagem": "Client Destaxa inicializado"
+  },
+  "ok": true,
+  "cryptoConfig": {
+    "estado": "DISPONIVEL",
+    "disponivel": true,
+    "codigo": null
+  },
+  "load": {
+    "sucesso": true,
+    "codigo": null,
+    "mensagem": null
+  },
+  "status": {
+    "error": null,
+    "clientInitialized": true,
+    "clientResultCode": "00",
+    "gateReal": false,
+    "operacaoAtiva": null,
+    "dllLoaded": true
+  },
+  "classificacao": "HOST_VALIDATED_INIT_OK",
+  "code": "HOST_VALIDATED_INIT_OK",
+  "hostEncerrado": true,
+  "dbFechado": true
+}

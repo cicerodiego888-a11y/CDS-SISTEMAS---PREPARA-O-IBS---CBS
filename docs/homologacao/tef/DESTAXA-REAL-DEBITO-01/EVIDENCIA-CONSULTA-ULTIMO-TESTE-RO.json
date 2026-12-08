@@ -1,0 +1,115 @@
+{
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "lidoEm": "2026-12-07T22:29:34.989Z",
+  "readOnly": true,
+  "pendentes": [],
+  "transacoes": [
+    {
+      "id": 1,
+      "status": "nao_realizada",
+      "tipo": "credito",
+      "valor": 1,
+      "provedor": "destaxa",
+      "venda_id": null,
+      "idempotency_key": "mrt36_e50313b50c697f37",
+      "codigo_transacao": "1",
+      "nsu": null,
+      "autorizacao": null,
+      "payload": "NULL",
+      "payload_len": null,
+      "criado_em": "2026-10-30 21:43:07",
+      "atualizado_em": "2026-12-07 20:04:02"
+    }
+  ],
+  "logs": [
+    {
+      "id": 11,
+      "transacao_id": 1,
+      "tipo": "PAYLOAD_CIPHERTEXT_DESCARTADO_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: ciphertext TEF #1 indecifravel descartado apos KEY-RECOVERY-04; status permanece nao_realizada.",
+      "payload_preview": "{\"sprint\":\"DESTAXA-TESTES-11\",\"motivo\":\"DESCARTAR_CIPHERTEXT_CHAVE_ANTIGA\",\"plenAntes\":2849,\"fingerprintNova\":\"abfd6c4be7598aa8\"}",
+      "criado_em": "2026-12-07 20:04:02"
+    },
+    {
+      "id": 10,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "payload_preview": "{\"transactionId\":\"1\",\"status\":\"nao_realizada\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"UNKNOWN\",\"resultCode\":null,\"provider\":\"destaxa\",\"criadoEm\":null,\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "criado_em": "2026-12-07 20:03:32"
+    },
+    {
+      "id": 9,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "payload_preview": "{\"transactionId\":\"1\",\"status\":\"nao_realizada\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"UNKNOWN\",\"resultCode\":null,\"provider\":\"destaxa\",\"criadoEm\":null,\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "criado_em": "2026-12-07 20:03:08"
+    },
+    {
+      "id": 8,
+      "transacao_id": 1,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_KEY_RECOVERY",
+      "mensagem": "DESTAXA-TESTES-11: pendente legado indecifravel apos KEY-RECOVERY-04; encerrada como nao_realizada/INEXISTENT sem FINALIZE DLL.",
+      "payload_preview": "{\"sprint\":\"DESTAXA-TESTES-11\",\"motivo\":\"KEY-RECOVERY-04_PAYLOAD_INDECIFRAVEL\",\"fingerprintNova\":\"abfd6c4be7598aa8\",\"autorizacaoPo\":\"CRIAR_NOVA\",\"acao\":\"marcar_nao_realizada_sem_dll\",\"financialState\":\"INEXISTENT\",\"payloadIndecifravel\":true,\"",
+      "criado_em": "2026-12-07 20:03:02"
+    },
+    {
+      "id": 7,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "payload_preview": "{\"transactionId\":\"1\",\"status\":\"pendente\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"PENDING\",\"resultCode\":\"99\",\"provider\":\"destaxa\",\"criadoEm\":\"2026-10-30 21:43:07\",\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "criado_em": "2026-10-31 00:15:43"
+    },
+    {
+      "id": 6,
+      "transacao_id": 1,
+      "tipo": "TEF_RESULTADO_PENDENTE_RECUPERADO",
+      "mensagem": "Transação TEF sem desfecho seguro recuperada do banco — nova autorização bloqueada",
+      "payload_preview": "{\"transactionId\":\"1\",\"status\":\"pendente\",\"estado\":\"RECONCILIACAO_PENDENTE\",\"financialState\":\"PENDING\",\"resultCode\":\"99\",\"provider\":\"destaxa\",\"criadoEm\":\"2026-10-30 21:43:07\",\"execucaoOrigemAtiva\":false,\"retryAllowed\":false}",
+      "criado_em": "2026-10-30 23:00:05"
+    },
+    {
+      "id": 5,
+      "transacao_id": 1,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload_preview": "{\"leaseId\":\"lease_e0d501d66cfdbc8d\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":false,\"codigo\":\"LEASE_NAO_ENCONTRADO\",\"acao\":\"MARCAR_INCONCLUSIVO\"}}",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 4,
+      "transacao_id": 1,
+      "tipo": "RETORNO",
+      "mensagem": "Ação OPCAO exige resposta explícita na fila respostasContinuidade — 99 não é aprovação",
+      "payload_preview": "{\"sucesso\":false,\"status\":\"pendente\",\"nsu\":null,\"autorizacao\":null,\"cnpj_credenciadora\":null,\"provedor\":\"Destaxa\",\"adquirente\":null,\"bandeira\":null,\"comprovanteCliente\":null,\"comprovanteLoja\":null,\"transacaoId\":\"1\",\"codigo\":\"DESTAXA_CICLO_C",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 3,
+      "transacao_id": 1,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_ACTION_REQUIRED_NO_RETRY",
+      "payload_preview": "{\"transactionId\":\"1\",\"provider\":\"destaxa\",\"operation\":\"credito\",\"resultCode\":\"DESTAXA_CICLO_CONTINUIDADE_SEM_RESPOSTA\",\"state\":\"UNKNOWN\",\"financialState\":\"PENDING\",\"retryAllowed\":false,\"retryReason\":\"TEF_ACTION_REQUIRED_NO_RETRY\",\"timestamp",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 2,
+      "transacao_id": 1,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "payload_preview": "{\"passos\":[{\"passo\":\"TX_START\",\"em\":\"2026-10-30T21:43:07.267Z\",\"operacao\":\"CRT\",\"transactionId\":\"1\"},{\"passo\":\"TX_START_RESULT\",\"em\":\"2026-10-30T21:43:36.715Z\",\"codigoDestaxa\":\"99\",\"requerContinuacao\":true,\"sucesso\":false}],\"continues\":0,\"f",
+      "criado_em": "2026-10-30 21:43:36"
+    },
+    {
+      "id": 1,
+      "transacao_id": 1,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "payload_preview": "{\"tipo\":\"credito\",\"valor\":1,\"parcelas\":1,\"venda_id\":null,\"idempotency_key\":\"mrt36_e50313b50c697f37\",\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton (pdvId omitido) — fluxo TEF atual",
+      "criado_em": "2026-10-30 21:43:07"
+    }
+  ],
+  "vendasRecentes": []
+}

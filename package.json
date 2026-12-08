@@ -27,7 +27,7 @@
     "test:rc3165-clear-code-cache": "node --test tests/electron/rc3165-clear-code-cache.test.js",
     "test:rc3166-electron": "node tests/faturamento/rc3166-integridade-integral.test.js",
     "test:release-composition": "node --test tests/electron/release-composition.test.js",
-    "test:startup-readiness": "node --test tests/electron/startup-readiness.test.js tests/electron/startup-readiness-integration.test.js",
+    "test:startup-readiness": "node --test tests/electron/startup-readiness.test.js tests/electron/startup-readiness-integration.test.js tests/electron/startup-database-init-fix06b.test.js tests/electron/startup-fix06c-lifecycle.test.js",
     "test:conversao-unidades": "node tests/motor-conversao-unidades/motor-conversao-unidades.test.js",
     "test:mip-sprint01": "node tests/produto-identidade/mip-sprint01-fundacao.test.js",
     "test:mip-sprint02": "node tests/produto-identidade/mip-sprint02-nucleo.test.js",

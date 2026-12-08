@@ -2,6 +2,10 @@
 
 const crypto = require('crypto');
 const defaultRepository = require('./tefRepository');
+const {
+  ehPayloadIndecifravel,
+  criarErroPayloadIndecifravel
+} = require('./tefPayloadIntegridade');
 
 const HISTORICO_LEGADO_POR_OPERACAO = Object.freeze({
   cancelamento: new Set([
@@ -78,6 +82,9 @@ function criarTefExternalOperationGuard(repository = defaultRepository) {
     detalhes = {}
   } = {}) {
     const row = await obterTransacao(repository, transacaoId);
+    if (ehPayloadIndecifravel(row)) {
+      throw criarErroPayloadIndecifravel(chave || 'operacao_externa', transacaoId);
+    }
     if (statusEsperado && row.status !== statusEsperado) {
       throw criarErro(
         'TEF_EXTERNAL_OPERATION_STATUS_DIVERGENTE',
@@ -146,6 +153,9 @@ function criarTefExternalOperationGuard(repository = defaultRepository) {
     evento
   } = {}) {
     const row = await obterTransacao(repository, transacaoId);
+    if (ehPayloadIndecifravel(row)) {
+      throw criarErroPayloadIndecifravel(chave || 'operacao_externa_transicao', transacaoId);
+    }
     const { payload: payloadAtual, operacoes } = opcoesPayload(row);
     const atual = operacoes[chave];
     if (!atual || atual.operationId !== operationId) {

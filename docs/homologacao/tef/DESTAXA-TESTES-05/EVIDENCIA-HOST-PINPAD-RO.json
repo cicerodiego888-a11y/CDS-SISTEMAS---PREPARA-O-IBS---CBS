@@ -1,0 +1,76 @@
+{
+    "geradoEm":  "2026-12-07T11:12:08.0684341-03:00",
+    "readOnly":  true,
+    "hostIniciadoPorEstaColeta":  false,
+    "processos":  [
+                      {
+                          "Name":  "VSPagueClient",
+                          "Id":  5676,
+                          "StartTime":  "2026-12-07T09:59:59.3229836-03:00"
+                      }
+                  ],
+    "serialCommMap":  {
+                          "USBSER000":  "COM5"
+                      },
+    "win32Serial":  [
+                        {
+                            "Status":  "OK",
+                            "Name":  "PPC-920/930 CDC USB-to-Serial Port (COM5)",
+                            "PNPDeviceID":  "USB\\VID_1753\u0026PID_C902\\6\u0026388EC12\u00260\u00263",
+                            "DeviceID":  "COM5"
+                        }
+                    ],
+    "gertecUsbInstances":  [
+                               {
+                                   "Instance":  "6\u00261bfa2f3e\u00260\u00262",
+                                   "note":  "nao_em_SERIALCOMM",
+                                   "ConfigFlags":  32,
+                                   "PortName":  "COM3"
+                               },
+                               {
+                                   "Instance":  "6\u0026388ec12\u00260\u00263",
+                                   "note":  "ativo_SERIALCOMM_Win32_OK",
+                                   "ConfigFlags":  0,
+                                   "PortName":  "COM5"
+                               },
+                               {
+                                   "Instance":  "6\u0026388ec12\u00260\u00264",
+                                   "note":  "PortName_residual_ausente_SERIALCOMM",
+                                   "ConfigFlags":  0,
+                                   "PortName":  "COM4"
+                               }
+                           ],
+    "vidPid":  "VID_1753\u0026PID_C902",
+    "confDestaxa":  {
+                        "path":  "C:\\VBI\\V$Pague\\Client\\V$PagueClient_Destaxa_LojaACB_TACB0139.conf",
+                        "length":  88754,
+                        "mtime":  "2026-12-07T10:00:04",
+                        "exists":  true
+                    },
+    "tefSigningKeyStore":  {
+                               "decryptExigeElectronSafeStorage":  true,
+                               "algoritmo":  "electron-safeStorage",
+                               "mtime":  "2026-11-06T01:45:58",
+                               "versao":  1,
+                               "length":  191,
+                               "exists":  true,
+                               "path":  "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+                               "ciphertextLen":  128
+                           },
+    "ledgerTef28Exists":  false,
+    "observability":  {
+                          "path":  "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\logs\\destaxa-nativehost-observability.jsonl",
+                          "lastWriteTime":  "2026-12-06T22:58:22.7171012-03:00",
+                          "lastHostEvents":  [
+                                                 "2026-12-05 bootstrap falhou apos HOST_READY",
+                                                 "2026-12-07 TX_START HOST_SECURITY_OPERATION_BLOCKED x2"
+                                             ],
+                          "exists":  true
+                      },
+    "tef_pinpads_cds":  {
+                            "modelo":  "PPC930",
+                            "id":  1,
+                            "porta_com":  "COM4"
+                        },
+    "divergencia":  "CDS porta_com=COM4; runtime ativo=COM5"
+}

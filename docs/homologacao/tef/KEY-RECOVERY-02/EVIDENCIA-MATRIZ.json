@@ -1,0 +1,130 @@
+{
+  "sprint": "KEY-RECOVERY-02",
+  "geradoEm": "2026-12-07T19:35:00.000Z",
+  "windowsUserAtual": "User",
+  "fingerprintHistoricoAlvo": "1c6d56245ac4e501",
+  "referencias": {
+    "storeHistoricoSha256": "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167",
+    "localStateMrtSha256": "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+    "localStateUserAtualSha256": "091505273d27b03cdf7654212ea77a5f42ae02c0329defb7ba721b111cf6204a",
+    "storeOficialAtualSha256": "ceb5fe40fb4ae1647d1c6f5b24c1bf8958a68401fef1d5a8ad9fe0618588c8d6",
+    "localStateCicerCdsSha256": "7a7d5da958ab26f3eae63291a97f6a7924064250fab81c26e3c3cb025764e75a",
+    "ntuserCicerSha256": "a54f2830076a96a8a433f68b405bf155be98386b76c711efc4e97ea157ac7161"
+  },
+  "matriz": [
+    {
+      "id": "conta-windows-cicer",
+      "item": "Conta local Windows cicer (SAM)",
+      "status": "AUSENTE",
+      "evidencia": "Get-LocalUser sem cicer; ProfileList so User"
+    },
+    {
+      "id": "perfil-cicer-C",
+      "item": "C:\\Users\\cicer",
+      "status": "AUSENTE",
+      "evidencia": "Path inexistente"
+    },
+    {
+      "id": "perfil-cicer-E",
+      "item": "E:\\Users\\cicer (residuo de home)",
+      "status": "ENCONTRADO",
+      "evidencia": "Home com AppData/NTUSER.DAT; sem cds-sistemas-erp"
+    },
+    {
+      "id": "userdata-cicer-erp",
+      "item": "E:\\Users\\cicer\\...\\cds-sistemas-erp",
+      "status": "AUSENTE",
+      "evidencia": "Diretorio inexistente"
+    },
+    {
+      "id": "localstate-cicer-erp-mrt",
+      "item": "Local State MRT sob perfil cicer vivo",
+      "status": "AUSENTE",
+      "evidencia": "Sem cds-sistemas-erp no perfil E:"
+    },
+    {
+      "id": "localstate-cicer-cds",
+      "item": "E:\\...\\cds-sistemas\\Local State",
+      "status": "ENCONTRADO_DISTINTO",
+      "evidencia": "sha256=7a7d5da958ab26f3... != 26052081..."
+    },
+    {
+      "id": "ntuser-cicer",
+      "item": "E:\\Users\\cicer\\NTUSER.DAT",
+      "status": "ENCONTRADO_INUTILIZAVEL_SEM_CONTA",
+      "evidencia": "Hive presente; conta SAM ausente; decrypt nao autorizado"
+    },
+    {
+      "id": "localstate-sealed-mrt",
+      "item": "Local State sealed MRT-50.58 docs",
+      "status": "ENCONTRADO",
+      "evidencia": "sha256=26052081... match; path docs/.../sealed/Local State"
+    },
+    {
+      "id": "localstate-sealed-usabilidade",
+      "item": "Usabilidade sealed LS sob User (historico TESTES-10)",
+      "status": "AUSENTE_COMO_ORIGEM",
+      "evidencia": "NTE_BAD_KEY_STATE documentado; nao reexecutado"
+    },
+    {
+      "id": "localstate-user-atual",
+      "item": "User AppData cds-sistemas-erp Local State",
+      "status": "ENCONTRADO_DISTINTO",
+      "evidencia": "sha256=09150527... FIRST_INSTALL"
+    },
+    {
+      "id": "store-historico-bc",
+      "item": "Store 875ecf8a em dados-bc stire novo",
+      "status": "ENCONTRADO",
+      "evidencia": "sha256 completo match; ciphertext historico presente"
+    },
+    {
+      "id": "store-oficial-dados",
+      "item": "Store em dados oficial",
+      "status": "ENCONTRADO_DISTINTO",
+      "evidencia": "ceb5fe40... != historico"
+    },
+    {
+      "id": "correspondencia-store-fingerprint",
+      "item": "Store 875ecf8a <-> fingerprint 1c6d56245ac4e501",
+      "status": "INCONCLUSIVO_SEM_DECRYPT",
+      "evidencia": "Correspondencia documentada MRT-50.58; nao revalidada por decrypt nesta sprint"
+    },
+    {
+      "id": "env-TEF_ENCRYPTION_KEY",
+      "item": "Custodia env TEF_ENCRYPTION_KEY",
+      "status": "AUSENTE",
+      "evidencia": "Process/User/Machine vazios"
+    },
+    {
+      "id": "arquivos-custodia",
+      "item": "Arquivos .env/vault/pem/key de custodia",
+      "status": "AUSENTE",
+      "evidencia": "0 sob docs/homologacao/tef"
+    },
+    {
+      "id": "agent-stores",
+      "item": "Agent stores Cursor",
+      "status": "AUSENTE",
+      "evidencia": "rg sem TEF_ENCRYPTION_KEY/fingerprint/custodia"
+    },
+    {
+      "id": "projeto-legado",
+      "item": "C:\\CDS-SISTEMAS-MULT-CAIXAS C-INTLIGENTE",
+      "status": "AUSENTE",
+      "evidencia": "Path inexistente"
+    },
+    {
+      "id": "windows-old-cicer",
+      "item": "C:\\Windows.old\\Users\\cicer",
+      "status": "AUSENTE",
+      "evidencia": "Path inexistente"
+    }
+  ],
+  "decisao": "BLOQUEADO_PARA_RECUPERACAO",
+  "proximaDecisaoPo": [
+    "Restaurar/ativar sessao Windows capaz de abrir o store 875ecf8a (titular historico), ou",
+    "Entregar custodia controlada do segredo plaintext com fingerprint 1c6d56245ac4e501, e",
+    "Autorizar expressamente sprint de rewrap/decrypt (nao autorizada aqui)"
+  ]
+}

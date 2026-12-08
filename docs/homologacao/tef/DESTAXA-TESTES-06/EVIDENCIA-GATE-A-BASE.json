@@ -1,0 +1,94 @@
+{
+  "geradoEm": "2026-12-07T14:26:22.073Z",
+  "sprint": "DESTAXA-TESTES-06",
+  "etapa": "GATE_A",
+  "readOnly": true,
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "pendentes": [],
+  "externasEspelhoPendentesOuAprovadoOrfao": [],
+  "blockedIdentitiesDiagnostico": [],
+  "securityStateDiagnostico": "VALIDATED",
+  "tef19": {
+    "id": 19,
+    "status": "erro",
+    "tipo": "pix_tef",
+    "valor": 1,
+    "venda_id": 105,
+    "nsu": null,
+    "autorizacao": null,
+    "provedor": "destaxa",
+    "idempotency_key": "pdv-op-e7b23d21-cac7-4c27-adbf-8f302c894f3d",
+    "codigo_transacao": "op_2d743698f191_4d9617f63babcad1",
+    "mensagem_resposta": "",
+    "payload_len": 3905,
+    "criado_em": "2026-12-02 13:39:28",
+    "atualizado_em": "2026-12-02 13:39:29"
+  },
+  "analiseTef19": {
+    "status": "erro",
+    "entraEmListarPendentes": false,
+    "entraEmExternasPendentesOuAprovadoOrfao": false,
+    "nsu": null,
+    "autorizacao": null,
+    "riscoFinanceiroResidual": "SEM_NSU_SEM_AUTH_NO_CDS — não prova ausência de cobrança na Destaxa; status erro ≠ reconciliado",
+    "bloqueiaBootstrapClassico": false
+  },
+  "logs19Count": 5,
+  "logs19Tipos": [
+    "INICIO",
+    "CICLO_CRT",
+    "RETORNO",
+    "DECISAO_RETRY",
+    "MRT06_LEASE"
+  ],
+  "tef20": {
+    "id": 20,
+    "status": "nao_realizada",
+    "tipo": "pix_tef",
+    "valor": 1,
+    "venda_id": null,
+    "nsu": null,
+    "autorizacao": null,
+    "provedor": "DESTAXA",
+    "idempotency_key": "smoke1",
+    "codigo_transacao": "smoke1",
+    "mensagem_resposta": "RECONCILIACAO_ADMINISTRATIVA DESTAXA-TESTES-04 INEXISTENT/nao_realizada — TEF20 smoke1 sem NSU/autorização/vias; ref TESTES-03; sem DLL/Host/FINALIZE.",
+    "payload_len": 97,
+    "criado_em": "2026-12-05 19:59:21",
+    "atualizado_em": "2026-12-07 14:04:34"
+  },
+  "venda105": {
+    "id": 105,
+    "status": "cancelada",
+    "total": 1
+  },
+  "porStatus": [
+    {
+      "status": "aprovado",
+      "n": 9
+    },
+    {
+      "status": "erro",
+      "n": 1
+    },
+    {
+      "status": "nao_realizada",
+      "n": 4
+    },
+    {
+      "status": "negado",
+      "n": 6
+    }
+  ],
+  "pinpad": {
+    "id": 1,
+    "fabricante": "Gertec",
+    "modelo": "PPC930",
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM4",
+    "habilitado": 1,
+    "ativo": 1,
+    "status": "desconhecido",
+    "ultima_conexao": null
+  }
+}

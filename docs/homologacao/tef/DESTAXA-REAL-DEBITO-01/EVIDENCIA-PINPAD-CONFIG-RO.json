@@ -1,0 +1,78 @@
+{
+  "lidoEm": "2026-12-07T22:42:05.800Z",
+  "pinpads": [
+    {
+      "id": 1,
+      "tef_configuracao_id": 1,
+      "habilitado": 1,
+      "fabricante": "Gertec",
+      "modelo": "PPC930",
+      "tipo_conexao": "serial",
+      "porta_com": "COM5",
+      "ip": null,
+      "porta": null,
+      "serial": null,
+      "status": "desconhecido",
+      "ultima_conexao": null,
+      "codigo": "GERTEC_PPC930",
+      "nome": "Gertec PPC930",
+      "ativo": 1
+    }
+  ],
+  "tef_configuracao_cols": [
+    "id",
+    "habilitado",
+    "provedor",
+    "ambiente",
+    "timeout",
+    "tentativas",
+    "empresa_codigo",
+    "loja_codigo",
+    "pdv_codigo",
+    "terminal_codigo",
+    "caixa_codigo",
+    "criado_em",
+    "atualizado_em",
+    "tipo_integracao",
+    "sdk_path",
+    "exe_path",
+    "ip_tef",
+    "porta_tef"
+  ],
+  "tef_configuracoes_cols": [
+    "id",
+    "chave",
+    "valor",
+    "descricao",
+    "criado_em",
+    "atualizado_em",
+    "sdk_path",
+    "exe_path",
+    "ip",
+    "porta",
+    "ambiente"
+  ],
+  "tef_configuracao": [
+    {
+      "id": 1,
+      "habilitado": 1,
+      "provedor": "destaxa",
+      "ambiente": "homologacao",
+      "timeout": 60,
+      "tentativas": 3,
+      "empresa_codigo": null,
+      "loja_codigo": null,
+      "pdv_codigo": null,
+      "terminal_codigo": null,
+      "caixa_codigo": null,
+      "criado_em": "2026-10-29 18:43:49",
+      "atualizado_em": "2026-12-07 22:39:49",
+      "tipo_integracao": "dll",
+      "sdk_path": null,
+      "exe_path": null,
+      "ip_tef": null,
+      "porta_tef": null
+    }
+  ],
+  "tef_configuracoes": []
+}

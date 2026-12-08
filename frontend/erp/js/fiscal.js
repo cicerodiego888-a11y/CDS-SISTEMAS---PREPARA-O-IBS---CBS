@@ -236,10 +236,57 @@ function carregarFiscalConfig(targetSelector = '#fiscal-config-form-area') {
             `;
 
             const blocoCert = `
-                    ${getFiscalField('ID CSC (produção)', 'fiscal_id_csc', (cfg.idCSCProducao != null ? cfg.idCSCProducao : cfg.idCSC) || '')}
-                    ${getFiscalField('Token CSC (produção)', 'fiscal_token_csc', (cfg.tokenCSCProducao != null ? cfg.tokenCSCProducao : cfg.tokenCSC) || '')}
-                    ${getFiscalField('ID CSC (homologação)', 'fiscal_id_csc_homologacao', cfg.idCSCHomologacao || '', 'CSC gerado no portal da SEFAZ para homologação')}
-                    ${getFiscalField('Token CSC (homologação)', 'fiscal_token_csc_homologacao', cfg.tokenCSCHomologacao || '', 'Vazio = usa o CSC de produção')}
+                    <div class="col-12 mb-3" data-cfg-search="csc homologação produção cadastrar substituir validar">
+                        <div id="fiscal-csc-painel" class="border rounded p-3 bg-light">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong><i class="fas fa-shield-alt"></i> CSC NFC-e (armazenamento seguro)</strong>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="consultarSituacaoCsc()">
+                                    <i class="fas fa-sync"></i> Consultar situação
+                                </button>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="fw-semibold mb-1">Produção</div>
+                                    <div id="fiscal-csc-status-producao" class="small mb-2 text-muted">Carregando…</div>
+                                    <div class="row g-2">
+                                        <div class="col-5">
+                                            <label class="form-label cds-cfg-label">ID CSC</label>
+                                            <input type="text" class="form-control form-control-sm" id="csc_id_producao" inputmode="numeric" autocomplete="off" placeholder="Ex: 000001">
+                                        </div>
+                                        <div class="col-7">
+                                            <label class="form-label cds-cfg-label">Token CSC</label>
+                                            <input type="password" class="form-control form-control-sm" id="csc_token_producao" autocomplete="new-password" placeholder="Não exibido após gravar">
+                                        </div>
+                                    </div>
+                                    <div class="cds-cfg-actions mt-2">
+                                        <button type="button" class="btn btn-primary btn-sm" id="btn-csc-cadastrar-producao" onclick="cadastrarCscAmbiente('producao')">Cadastrar CSC</button>
+                                        <button type="button" class="btn btn-warning btn-sm" id="btn-csc-substituir-producao" onclick="substituirCscAmbiente('producao')">Substituir CSC</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" id="btn-csc-validar-producao" onclick="validarCscAmbiente('producao')">Validar configuração</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="fw-semibold mb-1">Homologação</div>
+                                    <div id="fiscal-csc-status-homologacao" class="small mb-2 text-muted">Carregando…</div>
+                                    <div class="row g-2">
+                                        <div class="col-5">
+                                            <label class="form-label cds-cfg-label">ID CSC</label>
+                                            <input type="text" class="form-control form-control-sm" id="csc_id_homologacao" inputmode="numeric" autocomplete="off" placeholder="Ex: 000001">
+                                        </div>
+                                        <div class="col-7">
+                                            <label class="form-label cds-cfg-label">Token CSC</label>
+                                            <input type="password" class="form-control form-control-sm" id="csc_token_homologacao" autocomplete="new-password" placeholder="Independente da produção">
+                                        </div>
+                                    </div>
+                                    <div class="cds-cfg-actions mt-2">
+                                        <button type="button" class="btn btn-primary btn-sm" id="btn-csc-cadastrar-homologacao" onclick="cadastrarCscAmbiente('homologacao')">Cadastrar CSC</button>
+                                        <button type="button" class="btn btn-warning btn-sm" id="btn-csc-substituir-homologacao" onclick="substituirCscAmbiente('homologacao')">Substituir CSC</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" id="btn-csc-validar-homologacao" onclick="validarCscAmbiente('homologacao')">Validar configuração</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-text cds-cfg-hint mt-2">O token nunca é reexibido após gravar. Homologação e produção são independentes.</div>
+                        </div>
+                    </div>
                     <div class="col-md-4 mb-3" data-cfg-search="certificado pfx a1">
                         <label class="form-label cds-cfg-label">Enviar certificado A1 (.pfx)</label>
                         <input type="file" id="fiscal_certificado_upload" class="form-control" accept=".pfx">
@@ -248,7 +295,7 @@ function carregarFiscalConfig(targetSelector = '#fiscal-config-form-area') {
                             ${cfg.certificadoPath ? 'Certificado ativo' : 'Certificado inativo'}
                         </div>
                     </div>
-                    ${getFiscalField('Senha do certificado', 'fiscal_certificado_senha', cfg.certificadoSenha || '', '', 'password')}
+                    ${getFiscalField('Senha do certificado', 'fiscal_certificado_senha', '', '', 'password')}
                     <input type="hidden" class="fiscal-field" id="fiscal_certificado_path" value="${cfg.certificadoPath || ''}">
                     ${getFiscalField('Tipo impressão', 'fiscal_tp_imp', cfg.tpImp || 4, '4 = DANFE NFC-e')}
                     ${acoesCertificado}
@@ -305,6 +352,9 @@ function carregarFiscalConfig(targetSelector = '#fiscal-config-form-area') {
                 `;
 
             $target.html(html);
+            if (typeof consultarSituacaoCsc === 'function') {
+                consultarSituacaoCsc();
+            }
 
             const proximoNumeroEl = $target.find('#proximoNumeroNfce')[0];
             if (proximoNumeroEl) {
@@ -377,12 +427,157 @@ function carregarFiscalConfig(targetSelector = '#fiscal-config-form-area') {
 
 function coletarPayloadFiscal() {
     const payload = {};
+    const bloqueadosCsc = {
+        fiscal_token_csc: true,
+        fiscal_token_csc_homologacao: true,
+        fiscal_id_csc: true,
+        fiscal_id_csc_homologacao: true,
+        fiscal_csc_meta_producao: true,
+        fiscal_csc_meta_homologacao: true,
+        csc_id_producao: true,
+        csc_token_producao: true,
+        csc_id_homologacao: true,
+        csc_token_homologacao: true
+    };
 
     $('.fiscal-field').each(function() {
-        payload[$(this).attr('id')] = $(this).val();
+        const id = $(this).attr('id');
+        if (!id || bloqueadosCsc[id]) return;
+        const valor = $(this).val();
+        // Campo senha vazio no formulário não deve apagar a senha já persistida.
+        if (id === 'fiscal_certificado_senha' && String(valor || '').trim() === '') return;
+        payload[id] = valor;
     });
 
     return payload;
+}
+
+function _rotuloStatusCsc(status) {
+    const mapa = {
+        nao_cadastrado: 'CSC não cadastrado',
+        cadastrado: 'CSC cadastrado',
+        pendente_validacao: 'CSC pendente de validação',
+        validado: 'CSC validado',
+        erro: 'CSC com erro'
+    };
+    return mapa[status] || status || 'CSC não cadastrado';
+}
+
+function _classeStatusCsc(status) {
+    if (status === 'validado') return 'text-success';
+    if (status === 'erro') return 'text-danger';
+    if (status === 'pendente_validacao' || status === 'cadastrado') return 'text-warning';
+    return 'text-muted';
+}
+
+function _aplicarStatusCscPainel(data) {
+    ['producao', 'homologacao'].forEach(function(ambiente) {
+        const info = (data && data[ambiente]) || {};
+        const el = document.getElementById('fiscal-csc-status-' + ambiente);
+        if (!el) return;
+        const partes = [
+            _rotuloStatusCsc(info.status),
+            info.idCscMascarado ? ('ID …' + String(info.idCscMascarado).replace(/^\*+/, '')) : null,
+            info.tokenCriptografado ? 'token criptografado' : (info.tokenPresente ? 'token presente' : null),
+            info.atualizadoEm ? ('atualizado ' + info.atualizadoEm) : null,
+            info.atualizadoPor ? ('por ' + info.atualizadoPor) : null,
+            info.mensagemErro || null
+        ].filter(Boolean);
+        el.className = 'small mb-2 ' + _classeStatusCsc(info.status);
+        el.textContent = partes.join(' · ');
+
+        const cadastrado = info.cadastrado === true;
+        const btnCad = document.getElementById('btn-csc-cadastrar-' + ambiente);
+        const btnSub = document.getElementById('btn-csc-substituir-' + ambiente);
+        const btnVal = document.getElementById('btn-csc-validar-' + ambiente);
+        if (btnCad) btnCad.disabled = cadastrado;
+        if (btnSub) btnSub.disabled = !cadastrado;
+        if (btnVal) btnVal.disabled = !cadastrado;
+    });
+    if (data && data.criptografia && data.criptografia.disponivel === false) {
+        if (typeof showNotification === 'function') {
+            showNotification('Chave criptográfica indisponível no servidor — gravação de CSC bloqueada.', 'warning');
+        }
+    }
+}
+
+function consultarSituacaoCsc() {
+    $.ajax({
+        url: `${API_URL}/fiscal/csc/status`,
+        method: 'GET',
+        success: function(data) {
+            _aplicarStatusCscPainel(data);
+        },
+        error: function(xhr) {
+            ['producao', 'homologacao'].forEach(function(ambiente) {
+                const el = document.getElementById('fiscal-csc-status-' + ambiente);
+                if (el) {
+                    el.className = 'small mb-2 text-danger';
+                    el.textContent = 'Falha ao consultar situação CSC';
+                }
+            });
+            if (typeof showNotification === 'function') {
+                showNotification(xhr.responseJSON?.error || 'Erro ao consultar CSC.', 'danger');
+            }
+        }
+    });
+}
+
+function _enviarCscAmbiente(ambiente, substituir) {
+    const idEl = document.getElementById(ambiente === 'producao' ? 'csc_id_producao' : 'csc_id_homologacao');
+    const tokenEl = document.getElementById(ambiente === 'producao' ? 'csc_token_producao' : 'csc_token_homologacao');
+    const idCsc = idEl ? idEl.value : '';
+    const token = tokenEl ? tokenEl.value : '';
+    $.ajax({
+        url: `${API_URL}/fiscal/csc/${encodeURIComponent(ambiente)}`,
+        method: 'PUT',
+        contentType: 'application/json',
+        data: JSON.stringify({ idCsc, token, substituir: !!substituir }),
+        success: function(resp) {
+            if (tokenEl) tokenEl.value = '';
+            if (typeof showNotification === 'function') {
+                showNotification(
+                    (substituir ? 'CSC substituído' : 'CSC cadastrado') + ' (' + (resp.ambiente || ambiente) + ').',
+                    'success'
+                );
+            }
+            consultarSituacaoCsc();
+        },
+        error: function(xhr) {
+            if (typeof showNotification === 'function') {
+                showNotification(xhr.responseJSON?.error || 'Falha ao gravar CSC.', 'danger');
+            }
+        }
+    });
+}
+
+function cadastrarCscAmbiente(ambiente) {
+    _enviarCscAmbiente(ambiente, false);
+}
+
+function substituirCscAmbiente(ambiente) {
+    _enviarCscAmbiente(ambiente, true);
+}
+
+function validarCscAmbiente(ambiente) {
+    $.ajax({
+        url: `${API_URL}/fiscal/csc/${encodeURIComponent(ambiente)}/validar`,
+        method: 'POST',
+        contentType: 'application/json',
+        data: JSON.stringify({}),
+        success: function(resp) {
+            if (typeof showNotification === 'function') {
+                showNotification('CSC validado (' + (resp.ambiente || ambiente) + ').', 'success');
+            }
+            consultarSituacaoCsc();
+        },
+        error: function(xhr) {
+            if (typeof showNotification === 'function') {
+                showNotification(xhr.responseJSON?.error || 'Falha ao validar CSC.', 'danger');
+            }
+            consultarSituacaoCsc();
+        }
+    });
 }
 
 function salvarConfigFiscal() {

@@ -1,0 +1,278 @@
+{
+    "stores":  [
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:52:17.9045567Z",
+                       "mtimeUtc":  "2026-11-13T16:01:04.0000000Z",
+                       "ciphertextSha256Prefix":  "25d4b9631bec329e",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "ceb5fe40fb4ae1647d1c6f5b24c1bf8958a68401fef1d5a8ad9fe0618588c8d6"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:52:17.5879328Z",
+                       "mtimeUtc":  "2026-11-26T19:06:34.0000000Z",
+                       "ciphertextSha256Prefix":  "2797060d5df0e1c9",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-açaiteria\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "320750f356cbe6560266ae5e453d9436cb956a6d71af9c97b99b5123840ae1f3"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:51:57.4636635Z",
+                       "mtimeUtc":  "2026-11-06T04:45:58.0000000Z",
+                       "ciphertextSha256Prefix":  "3451dc666d1d5abf",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:52:21.1064765Z",
+                       "mtimeUtc":  "2026-11-13T09:24:04.0000000Z",
+                       "ciphertextSha256Prefix":  "85adedc15c088d52",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-cada da moto\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "45a553466d94ce0b86eed51e206f2c0df28c9e6afea851d04baf3885c6fb6ec0"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:52:54.1129980Z",
+                       "mtimeUtc":  "2026-11-24T18:38:36.0000000Z",
+                       "ciphertextSha256Prefix":  "08c353ae3b45b359",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-CASA DA MOTO\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "312bcfb23ba1a635076eed8ad37df4abf912898a49124befe43a9ace1d85147d"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:52:54.3473687Z",
+                       "mtimeUtc":  "2026-11-24T18:38:36.0000000Z",
+                       "ciphertextSha256Prefix":  "08c353ae3b45b359",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-CASA DA MOTO 2\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "312bcfb23ba1a635076eed8ad37df4abf912898a49124befe43a9ace1d85147d"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:52:59.9082345Z",
+                       "mtimeUtc":  "2026-11-26T19:11:38.0000000Z",
+                       "ciphertextSha256Prefix":  "55f8e7ba81114bf2",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-joão\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "ddf871b2592410a7cde1baf7a87e1208cd62d366a9c54ee6837498351a37f46f"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:53:03.6802545Z",
+                       "mtimeUtc":  "2026-11-12T19:24:34.0000000Z",
+                       "ciphertextSha256Prefix":  "cc5c45d0d835cc0f",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-LEO CONSTRUÇÃO\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "1ee8d3c28d8e6be3d8a05d1f607188c86b3cb4ce0850172759c1de32a3d167b3"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:53:08.6790474Z",
+                       "mtimeUtc":  "2026-11-11T18:58:48.0000000Z",
+                       "ciphertextSha256Prefix":  "229cbdbdb0ab08de",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-MERCANTIL MENEZES\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "e96b4dae2dbbc1b1500c0c737ba667d741146b57dee9fc39039fa7660f4df190"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:53:09.0760576Z",
+                       "mtimeUtc":  "2026-11-11T13:11:28.0000000Z",
+                       "ciphertextSha256Prefix":  "60a75a99f8fe8c28",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-MERCANTIL MENEZES\\quarentena-tef-chave-20261111-152302\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "c0b8883c51457b5fc044a3845fdeb06df7623b6d486c0a468acce1bf8f8a71ef"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:53:09.0760576Z",
+                       "mtimeUtc":  "2026-11-24T18:38:36.0000000Z",
+                       "ciphertextSha256Prefix":  "08c353ae3b45b359",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-MOTOPEÇAS\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "312bcfb23ba1a635076eed8ad37df4abf912898a49124befe43a9ace1d85147d"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-07T00:57:19.8838002Z",
+                       "mtimeUtc":  "2026-12-07T00:57:19.8838002Z",
+                       "ciphertextSha256Prefix":  "78778a402679cf94",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-PASTELARIA\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "7997a009856175377b739d9e1f22f6b23cf37a87c0582f58a54c5326e7fa405c"
+                   },
+                   {
+                       "size":  191,
+                       "algoritmo":  "electron-safeStorage",
+                       "versao":  1,
+                       "exists":  true,
+                       "ctimeUtc":  "2026-12-03T23:53:15.2126637Z",
+                       "mtimeUtc":  "2026-11-12T11:14:40.0000000Z",
+                       "ciphertextSha256Prefix":  "3125a2470f7affa9",
+                       "path":  "C:\\ProgramData\\MercantilFiscal\\dados-SARMENTO\\.tef-signing-key.v1",
+                       "ciphertextLen":  128,
+                       "sha256":  "9155d3730eff4fc27f7c34ddd84fbcce50e5456ad207d74b884f8e3abfe834da"
+                   }
+               ],
+    "localStates":  [
+                        {
+                            "sha256":  "091505273d27b03cdf7654212ea77a5f42ae02c0329defb7ba721b111cf6204a",
+                            "ctimeUtc":  "2026-12-04T00:13:01.3325216Z",
+                            "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp\\Local State",
+                            "mtimeUtc":  "2026-12-04T00:13:01.3335849Z",
+                            "exists":  true,
+                            "size":  389
+                        },
+                        {
+                            "exists":  false,
+                            "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-pdv\\Local State"
+                        },
+                        {
+                            "exists":  false,
+                            "path":  "C:\\Users\\User\\AppData\\Local\\cds-sistemas-erp\\Local State"
+                        },
+                        {
+                            "exists":  false,
+                            "path":  "C:\\Users\\User\\AppData\\Local\\cds-sistemas-pdv\\Local State"
+                        },
+                        {
+                            "sha256":  "9e8004fe41b3c9f5d6bb507337ee4e2057191b2e956a82528835e196cbf43e0f",
+                            "ctimeUtc":  "2026-12-05T17:00:25.4582866Z",
+                            "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-license-manager-enterprise\\Local State",
+                            "mtimeUtc":  "2026-12-05T17:00:25.4592843Z",
+                            "exists":  true,
+                            "size":  389
+                        },
+                        {
+                            "sha256":  "6701adc10259a540cb2ddca0b8d024faf857d6d9bcff7bbe1514ad8d4b0c9c88",
+                            "ctimeUtc":  "2026-12-07T00:47:34.9204643Z",
+                            "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas\\Local State",
+                            "mtimeUtc":  "2026-12-07T00:47:34.9204643Z",
+                            "exists":  true,
+                            "size":  389
+                        }
+                    ],
+    "userDataDirs":  [
+                         {
+                             "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas",
+                             "mtimeUtc":  "2026-12-07T00:49:25.5501242Z",
+                             "files":  [
+                                           "blob_storage",
+                                           "Cache",
+                                           "Code Cache",
+                                           "DawnCache",
+                                           "GPUCache",
+                                           "Local Storage",
+                                           "Network",
+                                           "Session Storage",
+                                           "Local State",
+                                           "Preferences"
+                                       ]
+                         },
+                         {
+                             "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+                             "mtimeUtc":  "2026-12-07T19:32:00.9701679Z",
+                             "files":  [
+                                           "blob_storage",
+                                           "Code Cache",
+                                           "DawnCache",
+                                           "GPUCache",
+                                           "Local Storage",
+                                           "Network",
+                                           "Session Storage",
+                                           ".cds-tef-crypto-context.json",
+                                           "Local State",
+                                           "Preferences"
+                                       ]
+                         },
+                         {
+                             "path":  "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS",
+                             "mtimeUtc":  "2026-12-05T13:26:16.0126504Z",
+                             "files":  [
+                                           "logs",
+                                           "tef"
+                                       ]
+                         },
+                         {
+                             "path":  "C:\\Users\\User\\AppData\\Local\\cds-sistemas-updater",
+                             "mtimeUtc":  "2026-12-04T05:43:55.0187101Z",
+                             "files":  "installer.exe"
+                         }
+                     ],
+    "residualCicer":  [
+                          {
+                              "exists":  false,
+                              "path":  "C:\\Windows.old\\Users\\cicer"
+                          },
+                          {
+                              "exists":  false,
+                              "path":  "C:\\Windows.old\\Users\\Cicer"
+                          },
+                          {
+                              "exists":  false,
+                              "path":  "D:\\Users\\cicer"
+                          },
+                          {
+                              "exists":  true,
+                              "path":  "E:\\Users\\cicer"
+                          },
+                          {
+                              "exists":  false,
+                              "path":  "C:\\Users\\cicer.DESKTOP-0S2VI75"
+                          },
+                          {
+                              "exists":  false,
+                              "path":  "C:\\Users\\cicer.BACKUP"
+                          }
+                      ],
+    "markers":  [
+                    {
+                        "path":  "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp\\.cds-tef-crypto-context.json",
+                        "mtimeUtc":  "2026-12-04T00:34:29.9854696Z",
+                        "size":  310
+                    }
+                ]
+}

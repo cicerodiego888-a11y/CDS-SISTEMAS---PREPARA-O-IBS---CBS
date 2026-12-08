@@ -1,0 +1,38 @@
+{
+  "sprint": "KEY-RECOVERY-04",
+  "geradoEm": "2026-12-07T19:57:37.878Z",
+  "electron": "22.3.27",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+  "encryptionAvailable": true,
+  "ok": true,
+  "gravados": [
+    {
+      "acao": "quarentena",
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\_quarentena-tef-chave\\.tef-signing-key.v1.1796673457906.bak",
+      "sha256": "ceb5fe40fb4ae1647d1c6f5b24c1bf8958a68401fef1d5a8ad9fe0618588c8d6"
+    },
+    {
+      "acao": "gravado",
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+      "sha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060",
+      "decryptOk": true,
+      "fingerprintMatch": true
+    },
+    {
+      "acao": "quarentena",
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\_quarentena-tef-chave\\.tef-signing-key.v1.1796673457923.bak",
+      "sha256": "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167"
+    },
+    {
+      "acao": "gravado",
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\.tef-signing-key.v1",
+      "sha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060",
+      "decryptOk": true,
+      "fingerprintMatch": true
+    }
+  ],
+  "code": "CHAVE_NOVA_OK",
+  "fingerprintSha16": "abfd6c4be7598aa8",
+  "fingerprintMethod": "sha256-decrypted-key-bytes-truncated-16",
+  "nota": "Segredo não exportado. Stores órfãos preservados em backups/."
+}

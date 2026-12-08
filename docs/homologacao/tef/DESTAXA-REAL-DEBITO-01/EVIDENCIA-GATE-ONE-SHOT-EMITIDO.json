@@ -1,0 +1,69 @@
+{
+  "registradoEm": "2026-12-07T22:34:30.560Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "gateGlobal": {
+    "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "raw": null,
+    "normalizado": "",
+    "habilitado": false,
+    "ambiguo": false
+  },
+  "politica": {
+    "gateEnv": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "gatePadrao": "OFF",
+    "valorCentavos": 100,
+    "tipos": [
+      "cartao_debito",
+      "debito"
+    ],
+    "formaPagamento": "A vista",
+    "operacao": "CRT",
+    "ttlPadraoMs": 1800000,
+    "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-autorizacao-excepcional.json",
+    "estados": {
+      "ISSUED": "ISSUED",
+      "CONSUMED": "CONSUMED",
+      "EXPIRED": "EXPIRED",
+      "REJECTED": "REJECTED"
+    },
+    "emitOnBoot": false,
+    "retryAposConsumo": false,
+    "antiDuplicidadeIssued": true,
+    "recusaGateGlobalOn": true,
+    "vinculoOperacionalOpcional": true,
+    "operacoesProibidas": [
+      "PIX",
+      "CNC",
+      "CANCEL",
+      "ESTORNO",
+      "CREDITO",
+      "RETRY"
+    ]
+  },
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-autorizacao-excepcional.json",
+  "emissao": {
+    "ok": true,
+    "autorizacao": {
+      "authorizationId": "0ea50bc6c54c367602d114828f19601a",
+      "status": "ISSUED",
+      "valorCentavos": 100,
+      "tipoPermitido": [
+        "cartao_debito",
+        "debito"
+      ],
+      "formaPagamento": "A vista",
+      "operacao": "CRT",
+      "emitidoEm": "2026-12-07T22:34:30.540Z",
+      "expiresAt": "2026-12-07T23:04:30.540Z",
+      "consumidoEm": null,
+      "motivo": "DESTAXA-REAL-DEBITO-01 PO debito CRT R$1,00 uso unico",
+      "vinculo": null,
+      "retryAllowed": false
+    },
+    "gateEnv": null,
+    "gateGlobalLigado": false
+  },
+  "vendaExecutada": false,
+  "dllChamada": false,
+  "observacao": "Gate financeiro efetivo via one-shot excepcional; DESTAXA_REAL_TRANSACTION_ENABLED permanece OFF"
+}

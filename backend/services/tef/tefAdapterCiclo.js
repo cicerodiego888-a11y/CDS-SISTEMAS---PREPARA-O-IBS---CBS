@@ -87,9 +87,25 @@ const CHAVES_IDENTIDADE_PAYLOAD = Object.freeze([
 
 function lerPayloadTransacao(transacao) {
   if (!transacao) return {};
+  const {
+    ehPayloadIndecifravel,
+    criarMarcadorLeituraIndecifravel,
+    ehMarcadorLeituraIndecifravel
+  } = require('./tefPayloadIntegridade');
+  // DESTAXA-TESTES-13A — ilegível NÃO vira {} silencioso; retorna marcador de integridade.
+  if (ehPayloadIndecifravel(transacao)) {
+    return criarMarcadorLeituraIndecifravel(
+      transacao._payloadError || 'TEF_PAYLOAD_INDECIFRAVEL'
+    );
+  }
   const p = transacao.payload_retorno;
   if (!p) return {};
-  if (typeof p === 'object') return p;
+  if (typeof p === 'object') {
+    if (ehMarcadorLeituraIndecifravel(p) || p.payloadIndecifravel === true) {
+      return criarMarcadorLeituraIndecifravel(p._payloadError || 'TEF_PAYLOAD_INDECIFRAVEL');
+    }
+    return p;
+  }
   if (typeof p !== 'string') return {};
 
   // Payloads JSON puros legados continuam legíveis sem chave.
@@ -97,9 +113,15 @@ function lerPayloadTransacao(transacao) {
     const parsed = JSON.parse(p);
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch {
-    const cryptoService = require('../crypto/cryptoService');
-    const dec = cryptoService.descriptografarObjeto(p);
-    return dec && typeof dec === 'object' ? dec : {};
+    try {
+      const cryptoService = require('../crypto/cryptoService');
+      const dec = cryptoService.descriptografarObjeto(p);
+      return dec && typeof dec === 'object' ? dec : {};
+    } catch (error) {
+      return criarMarcadorLeituraIndecifravel(
+        error && (error.code || error.message) || 'TEF_CRYPTO_DECRYPTION_FAILED'
+      );
+    }
   }
 }
 
@@ -108,6 +130,14 @@ function lerPayloadTransacao(transacao) {
  * Não altera a coluna `provedor` — isso é responsabilidade do INSERT inicial.
  */
 function mesclarPayloadPreservandoIdentidade(payloadNovo, payloadAnterior = null, identidadeExtra = null) {
+  const {
+    ehMarcadorLeituraIndecifravel,
+    criarErroPayloadIndecifravel
+  } = require('./tefPayloadIntegridade');
+  if (ehMarcadorLeituraIndecifravel(payloadAnterior)
+    || ehMarcadorLeituraIndecifravel(payloadNovo)) {
+    throw criarErroPayloadIndecifravel('mesclarPayloadPreservandoIdentidade');
+  }
   const anterior = payloadAnterior && typeof payloadAnterior === 'object' ? payloadAnterior : {};
   let novo;
   if (payloadNovo == null) {
@@ -158,7 +188,29 @@ function mesclarPayloadPreservandoIdentidade(payloadNovo, payloadAnterior = null
  */
 function hidratarTransacaoParaCiclo(linha) {
   if (!linha) return null;
+  const {
+    ehPayloadIndecifravel,
+    ehMarcadorLeituraIndecifravel,
+    ESTADO_INTEGRIDADE
+  } = require('./tefPayloadIntegridade');
+  if (ehPayloadIndecifravel(linha)) {
+    return {
+      ...linha,
+      payload_retorno: null,
+      payloadIndecifravel: true,
+      integridadePayload: ESTADO_INTEGRIDADE.INDECIFRAVEL
+    };
+  }
   const payload = lerPayloadTransacao(linha);
+  if (ehMarcadorLeituraIndecifravel(payload)) {
+    return {
+      ...linha,
+      payload_retorno: null,
+      payloadIndecifravel: true,
+      integridadePayload: ESTADO_INTEGRIDADE.INDECIFRAVEL,
+      _payloadError: payload._payloadError || linha._payloadError || null
+    };
+  }
   return {
     ...linha,
     payload_retorno: payload
@@ -183,7 +235,41 @@ function extrairIdentidadeTransacao(transacao) {
     };
   }
 
+  const {
+    ehPayloadIndecifravel,
+    ehMarcadorLeituraIndecifravel,
+    CODIGO_PAYLOAD_INDECIFRAVEL
+  } = require('./tefPayloadIntegridade');
+  if (ehPayloadIndecifravel(transacao)) {
+    return {
+      ok: false,
+      codigo: CODIGO_PAYLOAD_INDECIFRAVEL,
+      mensagem: 'Payload TEF indecifrável — identidade de ciclo indisponível',
+      provedor: transacao.provedor || null,
+      adapterNome: null,
+      terminalTefId: null,
+      ambiente: null,
+      codigoTransacaoProvedor: transacao.codigo_transacao || null,
+      identidade: null,
+      payloadIndecifravel: true
+    };
+  }
+
   const payload = lerPayloadTransacao(transacao);
+  if (ehMarcadorLeituraIndecifravel(payload)) {
+    return {
+      ok: false,
+      codigo: CODIGO_PAYLOAD_INDECIFRAVEL,
+      mensagem: 'Payload TEF indecifrável — identidade de ciclo indisponível',
+      provedor: transacao.provedor || null,
+      adapterNome: null,
+      terminalTefId: null,
+      ambiente: null,
+      codigoTransacaoProvedor: transacao.codigo_transacao || null,
+      identidade: null,
+      payloadIndecifravel: true
+    };
+  }
   const idStored = payload.identidadeAdapter || payload.identidade_adapter || null;
   const roteamento = payload.roteamento || null;
 

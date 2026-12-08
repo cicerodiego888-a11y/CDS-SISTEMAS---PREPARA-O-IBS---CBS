@@ -1,0 +1,39 @@
+{
+  "geradoEm": "2026-12-07T15:29:30.000Z",
+  "sprint": "DESTAXA-TESTES-09",
+  "clientVspague": { "up": true, "pid": 5676 },
+  "confDestaxa": true,
+  "cdsElectron": {
+    "processosElectron": [1544, 3180, 5008, 13188],
+    "apiLocal": "http://127.0.0.1:3001 (HTTP 401 sem token — backend UP)"
+  },
+  "nativeHost": {
+    "ultimoHOST_READY": "2026-12-07T14:56:09.532Z",
+    "pidHost": 15328,
+    "resultado": "CRASHED",
+    "motivo": "bootstrap de segurança falhou",
+    "horarioSaida": "2026-12-07T14:56:19.863Z",
+    "hostVivoAgora": false,
+    "securityStateValidadoAoVivo": false,
+    "claimsCapturados": false,
+    "blockedIdentitiesAoVivo": "NÃO VERIFICÁVEL (Host não READY)"
+  },
+  "txStartRecente": {
+    "em": "2026-12-07T14:27:05.603Z",
+    "ok": false,
+    "erro": "HOST_SECURITY_OPERATION_BLOCKED",
+    "nota": "Pré-bootstrap crash; contexto de sessão anterior"
+  },
+  "ledgerTef28": {
+    "path": "%LOCALAPPDATA%\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+    "exists": false,
+    "pastaTefListavel": false
+  },
+  "permitDebito": {
+    "issuedVerificavel": false,
+    "emissaoViaApi": "POST /api/tef/homologacao-tef28/ativar exige autenticação (401 sem credencial); não fabricar ledger no banco"
+  },
+  "gateNativeHost": "BLOQUEADO",
+  "gatePermit": "BLOQUEADO",
+  "cobrancaPdv": "NÃO EXECUTADA"
+}

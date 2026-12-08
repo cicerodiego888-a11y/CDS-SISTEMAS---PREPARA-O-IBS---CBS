@@ -5,6 +5,10 @@ const {
   OPERATION_BY_EVENT,
   construirRelatorioOperacoesExternas
 } = require('./tefExternalOperationRecovery');
+const {
+  montarLinhaPayloadIndecifravel,
+  ESTADO_INTEGRIDADE
+} = require('./tefPayloadIntegridade');
 const SQLITE_BUSY_TIMEOUT_MS = 30000;
 
 function obterDb() {
@@ -159,7 +163,7 @@ function listarTransacoesFinalizadas(callback) {
     ORDER BY id ASC
   `, [], (err, rows) => {
     if (err) return callback(err, []);
-    decodificarPayloadsTransacao(rows || [], callback);
+    decodificarPayloadsTransacao(rows || [], callback, 'listarTransacoesFinalizadas');
   });
   if (typeof db.whenReady === 'function') {
     return db.whenReady((erro) => (erro ? callback(erro, []) : consultar()));
@@ -246,18 +250,27 @@ function listarOperacoesExternasParaRecuperacao(callback) {
       return callback(error);
     }
     const transacoes = (rows || []).map((row) => {
-      if (!row.payload_retorno) return { ...row, payload_retorno: null };
-      try {
-        return {
-          ...row,
-          payload_retorno: cryptoService.descriptografarObjeto(row.payload_retorno)
-        };
-      } catch (payloadError) {
+      if (!row.payload_retorno) {
         return {
           ...row,
           payload_retorno: null,
-          _payloadError: payloadError.code || payloadError.message || 'TEF_CRYPTO_ERROR'
+          integridadePayload: ESTADO_INTEGRIDADE.AUSENTE
         };
+      }
+      try {
+        return {
+          ...row,
+          payload_retorno: cryptoService.descriptografarObjeto(row.payload_retorno),
+          integridadePayload: ESTADO_INTEGRIDADE.LEGIVEL
+        };
+      } catch (payloadError) {
+        const linha = montarLinhaPayloadIndecifravel(
+          row,
+          payloadError,
+          'listarOperacoesExternasParaRecuperacao'
+        );
+        // Recovery externa exige _payloadError + payload null (contrato pré-existente).
+        return linha;
       }
     });
     const tipos = Object.keys(OPERATION_BY_EVENT);
@@ -294,20 +307,29 @@ function consultarPendentes(callback) {
     ORDER BY id ASC
   `, [], (err, rows) => {
     if (err) return callback(err, []);
-    decodificarPayloadsTransacao(rows || [], callback);
+    decodificarPayloadsTransacao(rows || [], callback, 'listarTransacoesPendentes');
   });
 }
 
-function decodificarPayloadsTransacao(rows, callback) {
+function decodificarPayloadsTransacao(rows, callback, origemConsulta = 'decodificarPayloadsTransacao') {
   const recuperadas = [];
   for (const row of rows) {
     let payload = null;
     try {
       payload = row.payload_retorno ? cryptoService.descriptografarObjeto(row.payload_retorno) : null;
     } catch (error) {
-      return callback(error, []);
+      // Soft-fail de listagem: integridade INDECIFRAVEL — não é payload financeiro.
+      // Bootstrap continua fail-closed via linha pendente + recovery externa.
+      recuperadas.push(montarLinhaPayloadIndecifravel(row, error, origemConsulta));
+      continue;
     }
-    recuperadas.push({ ...row, payload_retorno: payload });
+    recuperadas.push({
+      ...row,
+      payload_retorno: payload,
+      integridadePayload: payload == null
+        ? ESTADO_INTEGRIDADE.AUSENTE
+        : ESTADO_INTEGRIDADE.LEGIVEL
+    });
   }
   callback(null, recuperadas);
 }
@@ -324,15 +346,19 @@ function obterTransacaoPorId(id, callback) {
   `, [id], (err, row) => {
     if (err || !row) return callback(err, row || null);
     try {
+      const payload = row.payload_retorno
+        ? cryptoService.descriptografarObjeto(row.payload_retorno)
+        : null;
       callback(null, {
         ...row,
         payload_retorno_criptografado: row.payload_retorno,
-        payload_retorno: row.payload_retorno
-          ? cryptoService.descriptografarObjeto(row.payload_retorno)
-          : null
+        payload_retorno: payload,
+        integridadePayload: payload == null
+          ? ESTADO_INTEGRIDADE.AUSENTE
+          : ESTADO_INTEGRIDADE.LEGIVEL
       });
     } catch (error) {
-      callback(error);
+      callback(null, montarLinhaPayloadIndecifravel(row, error, 'obterTransacaoPorId'));
     }
   });
 }
@@ -689,6 +715,56 @@ function registrarLog(transacaoId, tipo, mensagem, payload, callback) {
   return registrarLogNaConexao(obterDb(), transacaoId, tipo, mensagem, payload, callback);
 }
 
+/**
+ * DESTAXA-TESTES-13A/13C — dedup persistente via tef_logs (sem migration).
+ * Procura log TEF_PAYLOAD_INDECIFRAVEL com mesma origem/código.
+ * Erro de infra → callback(error, { disponivel:false }) — não confundir com ausência.
+ */
+function consultarAuditoriaPayloadIndecifravel(transacaoId, codigoFalha, origemConsulta, callback) {
+  const db = obterDb();
+  const tipo = 'TEF_PAYLOAD_INDECIFRAVEL';
+  const indisponivel = (erro) => callback(erro || new Error('CONSULTA_INDISPONIVEL'), {
+    disponivel: false,
+    existe: false,
+    codigoOperacional: 'CONSULTA_INDISPONIVEL'
+  });
+  const consultar = () => db.all(`
+    SELECT id, payload, criado_em
+    FROM tef_logs
+    WHERE transacao_id = ?
+      AND tipo = ?
+    ORDER BY id DESC
+    LIMIT 40
+  `, [transacaoId, tipo], (err, rows) => {
+    if (err) return indisponivel(err);
+    const origem = String(origemConsulta || '');
+    const codigo = String(codigoFalha || '');
+    for (const row of rows || []) {
+      let parsed = null;
+      try {
+        parsed = row.payload ? JSON.parse(row.payload) : null;
+      } catch (_) {
+        continue;
+      }
+      if (!parsed || typeof parsed !== 'object') continue;
+      if (String(parsed.origemConsulta || '') !== origem) continue;
+      if (codigo && String(parsed.codigoFalha || '') !== codigo) continue;
+      return callback(null, {
+        disponivel: true,
+        existe: true,
+        correlacaoId: parsed.correlacaoId || null,
+        logId: row.id,
+        criado_em: row.criado_em || null
+      });
+    }
+    return callback(null, { disponivel: true, existe: false });
+  });
+  if (typeof db.whenReady === 'function') {
+    return db.whenReady((erro) => (erro ? indisponivel(erro) : consultar()));
+  }
+  return consultar();
+}
+
 module.exports = {
   criarTransacao,
   criarTransacaoExclusiva,
@@ -709,6 +785,7 @@ module.exports = {
   criarTransacaoExclusivaComLogNaConexao,
   criarTransacaoExclusivaComLog,
   registrarLog,
+  consultarAuditoriaPayloadIndecifravel,
   registrarAcesso
 };
 

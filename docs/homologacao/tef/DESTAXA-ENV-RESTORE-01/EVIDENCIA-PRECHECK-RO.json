@@ -1,0 +1,112 @@
+{
+  "sprint": "DESTAXA-ENV-RESTORE-01",
+  "geradoEm": "2026-12-07T19:07:08.363Z",
+  "readOnly": true,
+  "candidato": {
+    "dir": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo",
+    "dirExists": true,
+    "db": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\mercadao.db",
+      "size": 52191232,
+      "mtimeUtc": "2026-12-07T15:46:57.099Z",
+      "sha256": "decd94101e6e1bb0af39a6e037f8cfc0a38623bfe234f3d4d1439d1b6082ddcb"
+    },
+    "wal": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\mercadao.db-wal",
+      "size": 4124152,
+      "mtimeUtc": "2026-12-07T15:55:01.855Z",
+      "sha256": "4aa94f6d064d966ff4065415d8d108ec831e584601b418e915809b19ec9843fd"
+    },
+    "shm": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\mercadao.db-shm",
+      "size": 32768,
+      "mtimeUtc": "2026-12-07T19:04:34.739Z",
+      "sha256": "0bcd7409120abc678285236ec34fee7039158230a7945b390de973031be05abd"
+    },
+    "store": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\.tef-signing-key.v1",
+      "size": 191,
+      "mtimeUtc": "2026-11-06T04:45:58.000Z",
+      "sha256": "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167",
+      "formato": {
+        "keys": [
+          "algoritmo",
+          "ciphertext",
+          "versao"
+        ],
+        "versao": 1,
+        "algoritmo": "electron-safeStorage",
+        "ciphertextLen": 128
+      }
+    },
+    "integridade": {
+      "integrityCheck": "ok",
+      "tefCount": 20,
+      "pinpad": {
+        "id": 1,
+        "porta_com": "COM5"
+      }
+    }
+  },
+  "oficial": {
+    "dir": "C:\\ProgramData\\MercantilFiscal\\dados",
+    "dirExists": true,
+    "db": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+      "size": 20398080,
+      "mtimeUtc": "2026-11-30T13:13:04.000Z",
+      "sha256": "40d99145ea7dd6e9397cf8bb8c9a781e94bda0c3481dbcde10e87f9b87e292dd"
+    },
+    "wal": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db-wal",
+      "size": 0,
+      "mtimeUtc": "2026-12-07T19:04:34.579Z",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "shm": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db-shm",
+      "size": 32768,
+      "mtimeUtc": "2026-12-07T19:04:34.580Z",
+      "sha256": "fd4c9fda9cd3f9ae7c962b0ddf37232294d55580e1aa165aa06129b8549389eb"
+    },
+    "store": {
+      "exists": true,
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+      "size": 191,
+      "mtimeUtc": "2026-11-13T16:01:04.000Z",
+      "sha256": "ceb5fe40fb4ae1647d1c6f5b24c1bf8958a68401fef1d5a8ad9fe0618588c8d6",
+      "formato": {
+        "keys": [
+          "algoritmo",
+          "ciphertext",
+          "versao"
+        ],
+        "versao": 1,
+        "algoritmo": "electron-safeStorage",
+        "ciphertextLen": 128
+      }
+    },
+    "integridade": {
+      "integrityCheck": "ok",
+      "tefCount": 1,
+      "pinpad": {
+        "id": 1,
+        "porta_com": "COM4"
+      }
+    }
+  },
+  "aceiteHashes": {
+    "storeCandidatoEsperado": "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167",
+    "storeCandidatoOk": true,
+    "dbCandidatoEsperado": "decd94101e6e1bb0af39a6e037f8cfc0a38623bfe234f3d4d1439d1b6082ddcb",
+    "dbCandidatoOk": true,
+    "paresDistintos": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sprint": "DESTAXA-TESTES-10",
+  "etapa": 1,
+  "geradoEm": "2026-12-07T15:39:27.988Z",
+  "userDataPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\DESTAXA-TESTES-10\\_rewrap-tmp\\userdata-sealed",
+  "sealedSha256": "26052081177AE4A83BD43FE0AB2C435330D8A252D03EF7595BD3C66C1AC86040",
+  "sealedMatchExpected": true,
+  "ok": false,
+  "code": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+  "message": "Não foi possível recuperar a chave TEF com a proteção do sistema operacional.",
+  "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+}

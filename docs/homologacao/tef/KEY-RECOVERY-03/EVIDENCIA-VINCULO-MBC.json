@@ -1,0 +1,30 @@
+{
+  "sprint": "KEY-RECOVERY-03",
+  "expectFingerprint": "1c6d56245ac4e501",
+  "candidatos": [
+    {
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\mbc-secret-store.key",
+      "exists": true,
+      "size": 64,
+      "mtimeUtc": "2026-10-20T00:51:10.000Z",
+      "fileSha256": "e493d0abd41f2c44a52a822d20ef149b98395b9c06ab2c247fa7d222f0473e2a",
+      "vinculo": {
+        "ok": true,
+        "fingerprint": "090f0fcc8fbd0d1e",
+        "match": false
+      }
+    },
+    {
+      "path": "C:\\ProgramData\\MercantilFiscal\\dados\\mbc-secret-store.key",
+      "exists": true,
+      "size": 64,
+      "mtimeUtc": "2026-11-14T00:16:06.000Z",
+      "fileSha256": "cfb5063ebab4414b87d960fc41b321effe0658b301cc7ca8c3caa83c0f38d1b0",
+      "vinculo": {
+        "ok": true,
+        "fingerprint": "d645a4935f8aa8be",
+        "match": false
+      }
+    }
+  ]
+}

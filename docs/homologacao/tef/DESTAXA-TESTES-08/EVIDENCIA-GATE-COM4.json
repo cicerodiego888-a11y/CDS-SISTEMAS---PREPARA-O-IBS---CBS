@@ -1,0 +1,32 @@
+{
+  "geradoEm": "2026-12-07T15:11:30.000Z",
+  "sprint": "DESTAXA-TESTES-08",
+  "etapa": "GATE_COM4",
+  "gateCom4": "BLOQUEADO",
+  "motivo": "COM4 não está em SERIALCOMM nem em Win32_SerialPort. Única porta operacional: COM5 (Gertec VID_1753&PID_C902).",
+  "exigencias": {
+    "com4EmSerialComm": false,
+    "com4EmWin32SerialPort": false,
+    "vidPid1753C902": true,
+    "gertecPpc920930": true,
+    "cadastroTefPinpadsCom4": false
+  },
+  "serialComm": { "USBSER000": "COM5" },
+  "win32SerialPorts": [
+    {
+      "DeviceID": "COM5",
+      "Name": "PPC-920/930 CDC USB-to-Serial Port (COM5)",
+      "PNPDeviceID": "USB\\VID_1753&PID_C902\\6&388EC12&0&3",
+      "Status": "OK"
+    }
+  ],
+  "gertecUsbInstances": [
+    { "instance": "6&1bfa2f3e&0&2", "PortName": "COM3", "ConfigFlags": 32, "emSerialComm": false },
+    { "instance": "6&388ec12&0&3", "PortName": "COM5", "ConfigFlags": 0, "emSerialComm": true, "ativo": true },
+    { "instance": "6&388ec12&0&4", "PortName": "COM4", "ConfigFlags": 0, "emSerialComm": false, "nota": "residual/ghost" }
+  ],
+  "cadastroAlteradoNestaSprint": false,
+  "hostIniciado": false,
+  "cobrancaExecutada": false,
+  "decisao": "PARAR. Não forçar cadastro, não iniciar Host, não cobrar."
+}

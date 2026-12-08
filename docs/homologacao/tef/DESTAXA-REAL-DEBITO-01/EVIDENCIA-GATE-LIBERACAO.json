@@ -1,0 +1,41 @@
+{
+  "sprint": "DESTAXA-REAL-DEBITO-01 / liberacao-pontual-gate",
+  "registradoEm": "2026-12-07T22:19:00.000Z",
+  "gateGlobal": {
+    "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "process": null,
+    "user": null,
+    "machine": null,
+    "habilitado": false,
+    "acao": "NAO_ALTERADO"
+  },
+  "operacoesReaisPermitidas": ["CRT"],
+  "allowlistAmpliada": false,
+  "electronPdv": {
+    "emExecucao": false,
+    "processosElectron": [],
+    "observacao": "npm start encerrou (exit 0); janela HOMOLOGAÇÃO na taskbar é Chrome, não o CDS PDV"
+  },
+  "nativeHostDllPinpadBootstrap": {
+    "comprovadoNestaSessao": false,
+    "motivo": "Sem processo Electron/CDS PDV para STATUS/LOAD/INIT/PinPad"
+  },
+  "bancoOficial": {
+    "pathEsperado": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+    "precheckAnterior": "EVIDENCIA-PRECHECK-RO.json",
+    "alteradoNestaEtapa": false
+  },
+  "mecanismoOneShotDisponivel": {
+    "nome": "destaxaAutorizacaoExcepcional.emitirAutorizacaoExcepcional",
+    "exigeGateGlobalOff": true,
+    "valorCentavos": 100,
+    "operacao": "CRT",
+    "tipoPermitido": ["cartao_debito", "debito"],
+    "usoUnico": "ISSUED→CONSUMED na primeira tentativa (timeout/inconclusivo inclusive — retryAllowed:false)",
+    "ledger": "%LOCALAPPDATA%\\CDS-SISTEMAS\\tef\\destaxa-autorizacao-excepcional.json",
+    "emitidoNestaEtapa": false,
+    "motivoNaoEmissao": "Pré-condições Host/PinPad/Electron não comprovadas; PO pediu confirmação antes da liberação"
+  },
+  "porqueGateGlobalRecusado": "DESTAXA_REAL_TRANSACTION_ENABLED=1 libera CRT R$1,00 de forma contínua enquanto permanecer ON — não é uso único nem amarra a uma sessão Electron. Improviso de auto-desligamento pós-1ª TX não existe na arquitetura.",
+  "vendaExecutadaPeloCursor": false
+}

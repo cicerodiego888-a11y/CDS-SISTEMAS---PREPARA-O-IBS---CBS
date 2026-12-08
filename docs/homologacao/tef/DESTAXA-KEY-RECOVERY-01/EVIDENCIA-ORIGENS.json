@@ -1,0 +1,77 @@
+{
+  "sprint": "DESTAXA-KEY-RECOVERY-01",
+  "geradoEm": "2026-12-07T15:43:40.000Z",
+  "windowsUserAtual": "User",
+  "fingerprintHistoricoAlvo": "1c6d56245ac4e501",
+  "origensAvaliadas": [
+    {
+      "id": "sessao-historica-cicer",
+      "tipo": "sessao_windows_legitima",
+      "caminho": "C:\\Users\\cicer\\AppData\\Roaming\\cds-sistemas-erp\\Local State",
+      "disponivel": false,
+      "resultado": "AUSENTE"
+    },
+    {
+      "id": "projeto-legado-cicer",
+      "tipo": "contexto_historico",
+      "caminho": "C:\\CDS-SISTEMAS-MULT-CAIXAS C-INTLIGENTE",
+      "disponivel": false,
+      "resultado": "AUSENTE"
+    },
+    {
+      "id": "perfil-erp-atual",
+      "tipo": "sessao_windows_atual",
+      "caminho": "%APPDATA%\\cds-sistemas-erp",
+      "disponivel": true,
+      "safeStorageRoundtrip": true,
+      "decryptStoreOficial": false,
+      "codigo": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+      "resultado": "NAO_RECUPERA_CIPHERTEXT_HISTORICO"
+    },
+    {
+      "id": "env-TEF_ENCRYPTION_KEY",
+      "tipo": "custodia_controlada_processo",
+      "disponivel": false,
+      "resultado": "AUSENTE_NO_AMBIENTE"
+    },
+    {
+      "id": "custodia-arquivos-homolog",
+      "tipo": "custodia_controlada_arquivo",
+      "padroes": [".env", ".pem", ".key", ".secret", ".hex", ".vault*"],
+      "encontrados": 0,
+      "resultado": "AUSENTE"
+    },
+    {
+      "id": "agent-stores",
+      "tipo": "custodia_controlada_store",
+      "resultado": "SEM_REFERENCIA_A_SEGREDO_OU_CUSTODIA"
+    },
+    {
+      "id": "quarentena-mercantil-menezes",
+      "tipo": "store_alternativo",
+      "caminho": "C:\\ProgramData\\MercantilFiscal\\dados-MERCANTIL MENEZES\\quarentena-tef-chave-20261111-152302\\.tef-signing-key.v1",
+      "disponivel": true,
+      "nota": "Ciphertext distinto do oficial; sem sessão DPAPI/OSCrypt capaz de abri-lo nesta estação — não constitui custódia do segredo em claro.",
+      "resultado": "NAO_USAVEL_COMO_ORIGEM_LEGITIMA"
+    },
+    {
+      "id": "local-state-mrt-sealed",
+      "tipo": "recuperacao_ja_reprovada",
+      "referencia": "DESTAXA-TESTES-10 / MRT-50.58 sealed",
+      "novaEvidencia": false,
+      "resultado": "NAO_REEXECUTADO_POR_REGRA_DA_SPRINT"
+    }
+  ],
+  "storeOficialMeta": {
+    "path": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+    "algoritmo": "electron-safeStorage",
+    "versao": 1,
+    "ciphertextLen": 128,
+    "fileSha256Prefix": "875ecf8addf7a0ad",
+    "mtime": "2026-11-06T04:45:58.000Z",
+    "alteradoNestaSprint": false
+  },
+  "decisao": "BLOQUEADO",
+  "rewrapExecutado": false,
+  "motivoParada": "Nenhuma origem legítima e verificável da TEF_ENCRYPTION_KEY histórica está disponível nesta estação."
+}

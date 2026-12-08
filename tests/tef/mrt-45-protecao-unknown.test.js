@@ -1,27 +1,53 @@
 'use strict';
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const TEST_DB_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cds-mrt45-tef-'));
 process.env.DB_DIR = TEST_DB_DIR;
+process.env.DESTAXA_REAL_TRANSACTION_ENABLED = '0';
+// DESTAXA-TESTES-13A — harness isolado: chave Ed25519 derivável (não é a chave de dev proibida).
+if (!process.env.TEF_ENCRYPTION_KEY || !/^[0-9a-fA-F]{64}$/.test(process.env.TEF_ENCRYPTION_KEY)) {
+  process.env.TEF_ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex');
+}
 const database = require('../../backend/database');
 
 const DestaxaTransacaoOrquestrador = require('../../backend/services/tef/destaxa/destaxaTransacaoOrquestrador');
 const { classificarCodigoTransacao } = require('../../backend/services/tef/destaxa/destaxaProtocolo');
 const { DestaxaNativeHostRuntime, TEST_MODE_ENV } = require('../../backend/services/tef/destaxa/DestaxaNativeHost');
 const { DestaxaNativeHostClient } = require('../../backend/services/tef/destaxa/DestaxaNativeHostClient');
-const { OPERACOES_HOST, criarRequest, criarResponse, ERROS_HOST } = require('../../backend/services/tef/destaxa/destaxaNativeHostProtocolo');
+const {
+  OPERACOES_HOST,
+  criarRequest,
+  criarResponse,
+  ERROS_HOST,
+  ESTADOS_BOOTSTRAP
+} = require('../../backend/services/tef/destaxa/destaxaNativeHostProtocolo');
 const { FINANCIAL_STATES } = require('../../backend/services/tef/tefFinancialSafetyPolicy');
 const { transacaoRealHabilitada } = require('../../backend/services/tef/destaxa/destaxaConstantes');
-
 const CODIGOS_UNKNOWN = ['05', '06', '07', 'F1', 'F2', 'FE'];
 const CODIGOS_NEGACAO = ['03', '04', '09'];
 let repository;
 let tefPendenciasService;
 let tefManagerSingleton;
+
+/** Simula o efeito de `_registrarBloqueioSeInconclusivo` após TX_START UNKNOWN
+ *  quando o teste chama `_executarNativa` diretamente (sem `_processarNativa`). */
+function marcarHostBloqueadoAposUnknown(host, transactionId) {
+  const id = String(transactionId);
+  host._blockedFinancialIdentities.set(id, {
+    transactionId: id,
+    operation_id: null,
+    idempotency_key: null,
+    fingerprint: null,
+    status: 'pendente',
+    financialState: FINANCIAL_STATES.UNKNOWN
+  });
+  host._securityBootstrapState = ESTADOS_BOOTSTRAP.BLOCKED;
+}
 
 async function aguardarBancoTemporarioPronto() {
   const limite = Date.now() + 30000;
@@ -147,23 +173,71 @@ async function verificarPersistenciaAposReinicio(codigo) {
 }
 
 async function verificarClienteHostComMock() {
-  const client = new DestaxaNativeHostClient({ env: { [TEST_MODE_ENV]: '1' }, timeoutMs: 5000 });
+  const client = new DestaxaNativeHostClient({ env: { [TEST_MODE_ENV]: '1' }, timeoutMs: 15000 });
+  // DESTAXA-TESTES-13A — harness isolado: TEF_ENCRYPTION_KEY + provedor de bootstrap
+  // (TefManager) + fixture pendente + intent TX_START. O gate de permit one-shot
+  // passou a ser obrigatório no Host; sem isso TX_START cai em
+  // HOST_SECURITY_OPERATION_BLOCKED antes de exercitar UNKNOWN.
+  const { TefManager } = require('../../backend/services/tef/TefManager');
+  const managerHarness = new TefManager({
+    nativeHostClient: client,
+    recuperarNoInicio: false
+  });
+  assert.strictEqual(
+    managerHarness.obterEstadoConfiguracaoCriptografica().disponivel,
+    true,
+    `criptografia indisponível no harness: ${managerHarness.obterEstadoConfiguracaoCriptografica().codigo}`
+  );
+
+  const listarPendentesOriginal = repository.listarTransacoesPendentes;
+  const fixtureId = await new Promise((resolve, reject) => {
+    repository.criarTransacao({
+      tipo: 'CRT',
+      valor: 1,
+      status: 'pendente',
+      provedor: 'DESTAXA',
+      idempotency_key: `mrt45-ipc-${Date.now()}`,
+      codigo_transacao: `mrt45-op-ipc-${Date.now()}`,
+      payload_retorno: { persistencia: { estadoFinanceiroInicial: 'PENDENTE' } }
+    }, (error, id) => (error ? reject(error) : resolve(String(id))));
+  });
+  const fixtureRow = await new Promise((resolve, reject) => {
+    repository.obterTransacaoPorId(Number(fixtureId), (error, row) => (
+      error ? reject(error) : resolve(row)
+    ));
+  });
+  assert.ok(fixtureRow, 'fixture pendente MRT-45 não foi criada no DB temporário');
+  repository.listarTransacoesPendentes = (callback) => setImmediate(() => callback(null, [fixtureRow]));
+
   try {
+    const iniciado = await client.iniciar();
+    assert.strictEqual(iniciado, true, `NativeHost não READY: ${JSON.stringify(client.getEstado())}`);
     const configurado = await client.enviar(OPERACOES_HOST.CONFIGURE_MOCK, {
       passos: [
         { fn: 'inicia', codigo: 'F2', saida: '' },
         { fn: 'inicia', codigo: '03', saida: '' }
       ]
     });
+    assert.ok(configurado && configurado.output, `CONFIGURE_MOCK sem output: ${JSON.stringify(configurado)}`);
     assert.strictEqual(configurado.output.sucesso, true);
 
-    const primeira = await client.enviar(
-      OPERACOES_HOST.TX_START,
-      { operacao: 'CRT', campos: { valor: 100 } },
-      { transactionId: 'tx-ipc-f2' }
-    );
+    managerHarness._emExecucao.add(fixtureId);
+    let primeira;
+    try {
+      primeira = await managerHarness._nativeHostIntent.run({
+        transactionId: fixtureId,
+        allowedOperations: ['TX_START']
+      }, () => client.enviar(
+        OPERACOES_HOST.TX_START,
+        { operacao: 'CRT', campos: { valor: 100 } },
+        { transactionId: fixtureId }
+      ));
+    } finally {
+      managerHarness._emExecucao.delete(fixtureId);
+    }
+    assert.ok(primeira && primeira.output, `TX_START sem output: ${JSON.stringify(primeira)}`);
     assert.strictEqual(primeira.output.financialState, FINANCIAL_STATES.UNKNOWN);
-    assert.strictEqual(client.getEstado().reconciliacaoPendente.transactionId, 'tx-ipc-f2');
+    assert.strictEqual(client.getEstado().reconciliacaoPendente.transactionId, fixtureId);
 
     const bloqueada = await client.enviar(
       OPERACOES_HOST.TX_START,
@@ -174,7 +248,7 @@ async function verificarClienteHostComMock() {
     const status = await client.enviar(OPERACOES_HOST.STATUS);
     assert.strictEqual(status.output.mockContadores.iniciaTransacaoDestaxa, 1);
 
-    const reconciliacao = await client.reconciliarTransacao('tx-ipc-f2', {
+    const reconciliacao = await client.reconciliarTransacao(fixtureId, {
       financialState: 'CONFIRMED_DENIED',
       usuario: 'mrt45-ipc-test',
       observacao: 'resultado persistido e confirmado no teste isolado',
@@ -182,7 +256,7 @@ async function verificarClienteHostComMock() {
       persistida: true
     });
     assert.strictEqual(reconciliacao.sucesso, false);
-    assert.strictEqual(client.getEstado().reconciliacaoPendente.transactionId, 'tx-ipc-f2');
+    assert.strictEqual(client.getEstado().reconciliacaoPendente.transactionId, fixtureId);
 
     const depois = await client.enviar(
       OPERACOES_HOST.TX_START,
@@ -192,6 +266,7 @@ async function verificarClienteHostComMock() {
     assert.strictEqual(depois.error.code, ERROS_HOST.HOST_RECONCILIATION_PENDING);
     return { bypassDiretoBloqueado: true, marcadorMantido: true, novaTransacaoBloqueada: true };
   } finally {
+    repository.listarTransacoesPendentes = listarPendentesOriginal;
     await client.encerrar();
   }
 }
@@ -318,6 +393,9 @@ async function main() {
     const contadores = { inicia: 0, continua: 0, finaliza: 0 };
     const host = novoHost('F1', contadores);
     const primeira = iniciarNoHost(host, 'tx-reconciliar');
+    // DESTAXA-TESTES-13A — iniciarNoHost bypassa _processarNativa; espelha o
+    // bloqueio que o Host aplicaria após UNKNOWN para o RECONCILE exigir auth.
+    marcarHostBloqueadoAposUnknown(host, 'tx-reconciliar');
     const invalida = host._processar(criarRequest(OPERACOES_HOST.RECONCILE, {
       transactionId: 'tx-reconciliar',
       financialState: 'CONFIRMED_DENIED',

@@ -1,0 +1,41 @@
+{
+  "sprint": "KEY-RECOVERY-03",
+  "mode": "probe",
+  "scenario": "perfil-atual",
+  "geradoEm": "2026-12-07T19:41:21.046Z",
+  "electron": "22.3.27",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+  "expectFingerprint": "1c6d56245ac4e501",
+  "encryptionAvailable": true,
+  "tentativas": [
+    {
+      "label": "store-bc-historico",
+      "storePath": "C:\\ProgramData\\MercantilFiscal\\dados-bc stire novo\\.tef-signing-key.v1",
+      "exists": true,
+      "ok": false,
+      "code": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+      "fingerprint": null,
+      "matchHistorico": false,
+      "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString.",
+      "storeSha256": "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167",
+      "algoritmo": "electron-safeStorage",
+      "versao": 1
+    },
+    {
+      "label": "store-oficial-dados",
+      "storePath": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+      "exists": true,
+      "ok": false,
+      "code": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+      "fingerprint": null,
+      "matchHistorico": false,
+      "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString.",
+      "storeSha256": "ceb5fe40fb4ae1647d1c6f5b24c1bf8958a68401fef1d5a8ad9fe0618588c8d6",
+      "algoritmo": "electron-safeStorage",
+      "versao": 1
+    }
+  ],
+  "rewrap": null,
+  "ok": false,
+  "code": "NENHUMA_DECRYPT_OK"
+}

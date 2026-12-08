@@ -1,0 +1,38 @@
+{
+  "registradoEm": "2026-12-08T00:05:36.902Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "escopo": "NFC-e venda #12 apenas",
+  "dllTef": false,
+  "fonteSenha": "C:\\ProgramData\\MercantilFiscal\\dados-SARMENTO27-010\\mercadao.db",
+  "probePfxOficial": {
+    "ok": true,
+    "senhaLen": 6
+  },
+  "senhaAntesLen": 0,
+  "senhaDepoisLen": 6,
+  "senhaRestaurada": true,
+  "notaAntes": {
+    "id": 6,
+    "venda_id": 12,
+    "numero": 1000001,
+    "serie": 1,
+    "status": "configuracao_pendente",
+    "chave_acesso": "23261247627408000151650010010000011053609371",
+    "retorno": "PKCS#12 MAC could not be verified. Invalid password?"
+  },
+  "emissao": {
+    "success": false,
+    "error": "Chave TEF indisponível."
+  },
+  "notaDepois": {
+    "id": 6,
+    "venda_id": 12,
+    "numero": 1000001,
+    "serie": 1,
+    "status": "configuracao_pendente",
+    "chave_acesso": "23261247627408000151650010010000011053609371",
+    "retorno": "PKCS#12 MAC could not be verified. Invalid password?",
+    "updated_at": "2026-12-07 21:00:31"
+  },
+  "ok": false
+}

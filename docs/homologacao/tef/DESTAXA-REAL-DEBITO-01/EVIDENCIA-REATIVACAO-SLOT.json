@@ -1,0 +1,45 @@
+{
+  "registradoEm": "2026-12-07T22:44:53.196Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "motivo": "Slot TEF27-DEBITO acoplado à venda #6 — reativação para nova tentativa",
+  "gateGlobal": {
+    "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "raw": "0",
+    "normalizado": "0",
+    "habilitado": false,
+    "ambiguo": false
+  },
+  "dll_chamada": false,
+  "vendaExecutada": false,
+  "antes": {
+    "sessaoId": "sessao_bed2704ea13ebd2f17129eea",
+    "status": "ATIVA",
+    "debito": {
+      "estado": "PRONTO_PAGAMENTO",
+      "vendaId": 6,
+      "tefTransacaoId": null,
+      "permitId": "permit_ab89b9a4e7bec8335a966570",
+      "permitStatus": "ISSUED"
+    }
+  },
+  "reativacao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "TEF-58: sessão TEF-28 reativada; slot crédito livre com permit ISSUED novo. Crie venda NOVA de R$1,00 crédito (≠ 86/87/97/99) e vincule no PDV via TEF-53.",
+    "sessaoId": "sessao_2e66b069cc6e3de74a991a90",
+    "encerramentoOk": true
+  },
+  "depois": {
+    "sessaoId": "sessao_2e66b069cc6e3de74a991a90",
+    "status": "ATIVA",
+    "ativa": true,
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_1fd78d4f532cf36444168cb8",
+      "permitStatus": "ISSUED"
+    }
+  },
+  "ok": true
+}

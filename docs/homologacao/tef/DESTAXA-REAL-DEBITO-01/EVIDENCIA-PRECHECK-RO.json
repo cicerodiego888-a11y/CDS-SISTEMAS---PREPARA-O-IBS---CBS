@@ -1,0 +1,28 @@
+{
+  "dbPath": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "dbExists": true,
+  "dbSha256": "bf4adcecd7a9c80066ea89f7496088ffe902ea84eee5b9c737ef15c76964d760",
+  "keyPath": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+  "keyExists": true,
+  "keySha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060",
+  "expectedKeyShaPrefix": "f7565c7f",
+  "keyMatchesRecovery04": true,
+  "pendentes": [],
+  "counts": [
+    {
+      "status": "nao_realizada",
+      "n": 1
+    }
+  ],
+  "teo1": {
+    "id": 1,
+    "status": "nao_realizada",
+    "tipo": "credito",
+    "valor": 1,
+    "provedor": "destaxa",
+    "payload": "NULL"
+  },
+  "gateEnv": null,
+  "dbDirEnv": null,
+  "lidoEm": "2026-12-07T22:06:46.870Z"
+}

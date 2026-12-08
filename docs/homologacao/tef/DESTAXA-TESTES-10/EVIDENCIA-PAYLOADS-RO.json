@@ -1,0 +1,238 @@
+{
+  "geradoEm": "2026-12-07T15:35:49.950Z",
+  "sprint": "DESTAXA-TESTES-10",
+  "payloadsCount": 20,
+  "payloads": [
+    {
+      "id": 1,
+      "status": "nao_realizada",
+      "len": 3073,
+      "head": "346a964419080a03bdab3a59c55a1a78:d1ba41dbb72277f"
+    },
+    {
+      "id": 2,
+      "status": "negado",
+      "len": 6401,
+      "head": "4f95743447e38c21d5aecf015c37d3d1:0f6283331c700a2"
+    },
+    {
+      "id": 3,
+      "status": "aprovado",
+      "len": 16097,
+      "head": "a0bcde7a35951fa6a45328808c3d1609:c6876c988ae6210"
+    },
+    {
+      "id": 4,
+      "status": "aprovado",
+      "len": 16001,
+      "head": "809118145cda1d843d8e9a50ac57c844:1e7de03ec30f045"
+    },
+    {
+      "id": 5,
+      "status": "aprovado",
+      "len": 16193,
+      "head": "8b93440b8f3235a9f831bafe3b142ae7:61f5e7ebbb0212c"
+    },
+    {
+      "id": 6,
+      "status": "aprovado",
+      "len": 26977,
+      "head": "273ab7e529f683c29d2946c7e831847b:e9a55ec4d786f0b"
+    },
+    {
+      "id": 7,
+      "status": "aprovado",
+      "len": 21889,
+      "head": "fdd8a12553f94a27300d013f618e5c10:d4e6d2c394a66b3"
+    },
+    {
+      "id": 8,
+      "status": "negado",
+      "len": 4353,
+      "head": "7d53ac64812030a22216ea2dc15982f6:3d60eef3f0edb03"
+    },
+    {
+      "id": 9,
+      "status": "negado",
+      "len": 4481,
+      "head": "3e5b45c7a27acd5b1fc70caf3cf4d4c6:22b8562c8156edc"
+    },
+    {
+      "id": 10,
+      "status": "negado",
+      "len": 4033,
+      "head": "c68a3406e738053617e5fcbc075cb7e7:c61a1dda8a565b7"
+    },
+    {
+      "id": 11,
+      "status": "negado",
+      "len": 4001,
+      "head": "e12f2744c5241fbd0711f86cc6939317:2d5f52cadedc783"
+    },
+    {
+      "id": 12,
+      "status": "negado",
+      "len": 4481,
+      "head": "be993590e83e4e1c96c62818c86435e2:c1460992698f590"
+    },
+    {
+      "id": 13,
+      "status": "nao_realizada",
+      "len": 4673,
+      "head": "5ceef4e677c18860d04bbc6c13b6ceea:cd3f902b6b36420"
+    },
+    {
+      "id": 14,
+      "status": "aprovado",
+      "len": 16673,
+      "head": "c0f40ee71457fecbd9933806fc62259d:e0ee3bd2bace9f7"
+    },
+    {
+      "id": 15,
+      "status": "aprovado",
+      "len": 16673,
+      "head": "06f185e979ac0f710b4a457a90f5f38b:1b977460b9ba286"
+    },
+    {
+      "id": 16,
+      "status": "aprovado",
+      "len": 16833,
+      "head": "89646a922e23096ecde5ff65245035a8:8d0414edc2a95b8"
+    },
+    {
+      "id": 17,
+      "status": "nao_realizada",
+      "len": 5057,
+      "head": "8f7b30ad6d71c5ff23b06647bf21f204:90b726fac499e9c"
+    },
+    {
+      "id": 18,
+      "status": "aprovado",
+      "len": 28225,
+      "head": "7f2071a838e7cd460795bfe77ba0abc2:ecb934637832d3c"
+    },
+    {
+      "id": 19,
+      "status": "erro",
+      "len": 3905,
+      "head": "2469a058af5b2bc86420f51dff1c7566:3421ecbe117b598"
+    },
+    {
+      "id": 20,
+      "status": "nao_realizada",
+      "len": 97,
+      "head": "4b700126cb8f5b130f5b1622da491f98:4564f7dfc69f5fc"
+    }
+  ],
+  "finalizadasCount": 19,
+  "finalizadasSemPayload": [],
+  "evidenciaLogs": [
+    {
+      "id": 15,
+      "transacao_id": 1,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+      "len": 2254,
+      "head": "{\"sprint\":\"TEF-DESTAXA-51.27\",\"cenario\":\"INEXISTENT\",\"financialState\":\"INEXISTEN"
+    },
+    {
+      "id": 97,
+      "transacao_id": 6,
+      "tipo": "RECONCILIACAO_RESULTADO_TARDIO",
+      "len": 436,
+      "head": "{\"transactionId\":\"6\",\"operation_id\":\"op_ef2ed65b9230_341da7f3c3446edc\",\"idempote"
+    },
+    {
+      "id": 100,
+      "transacao_id": 6,
+      "tipo": "TEF_RECONCILIACAO_LIBERADA",
+      "len": 583,
+      "head": "{\"claims\":{\"version\":1,\"evidenceId\":\"159320e4defc03e403bf9c76c39b577d\",\"eventTyp"
+    },
+    {
+      "id": 101,
+      "transacao_id": 6,
+      "tipo": "TEF_RECONCILIACAO_COMMIT_CONFIRMADO",
+      "len": 644,
+      "head": "{\"claims\":{\"version\":1,\"evidenceId\":\"5b9b0d512f21941443cc1d3ef0ec9402\",\"eventTyp"
+    },
+    {
+      "id": 122,
+      "transacao_id": 7,
+      "tipo": "RECONCILIACAO_RESULTADO_TARDIO",
+      "len": 256,
+      "head": "{\"transactionId\":\"7\",\"operation_id\":\"op_ef2ed65b9230_3791d4efb051e815\",\"idempote"
+    },
+    {
+      "id": 123,
+      "transacao_id": 7,
+      "tipo": "TEF_RECONCILIACAO_LIBERADA",
+      "len": 583,
+      "head": "{\"claims\":{\"version\":1,\"evidenceId\":\"eec8ff6012247112053f9f5befc94442\",\"eventTyp"
+    },
+    {
+      "id": 124,
+      "transacao_id": 7,
+      "tipo": "TEF_RECONCILIACAO_COMMIT_CONFIRMADO",
+      "len": 644,
+      "head": "{\"claims\":{\"version\":1,\"evidenceId\":\"ac1ee24724d5d08884b292d789eb3ad2\",\"eventTyp"
+    },
+    {
+      "id": 196,
+      "transacao_id": 13,
+      "tipo": "RECONCILIACAO_RESULTADO_TARDIO",
+      "len": 224,
+      "head": "{\"transactionId\":\"13\",\"operation_id\":\"13\",\"idempotency_key\":\"pdv-op-581823e1-0ac"
+    },
+    {
+      "id": 197,
+      "transacao_id": 13,
+      "tipo": "TEF_RECONCILIACAO_LIBERADA",
+      "len": 557,
+      "head": "{\"claims\":{\"version\":1,\"evidenceId\":\"0a20a6543827cd43174bb997286deca5\",\"eventTyp"
+    },
+    {
+      "id": 198,
+      "transacao_id": 13,
+      "tipo": "TEF_RECONCILIACAO_COMMIT_CONFIRMADO",
+      "len": 618,
+      "head": "{\"claims\":{\"version\":1,\"evidenceId\":\"6d2a02ed1b61b3cc0730ed7036fd0ac2\",\"eventTyp"
+    },
+    {
+      "id": 292,
+      "transacao_id": 20,
+      "tipo": "RECONCILIACAO_ADMINISTRATIVA_INEXISTENTE",
+      "len": 1632,
+      "head": "{\"sprint\":\"DESTAXA-TESTES-04\",\"cenario\":\"INEXISTENT\",\"financialState\":\"INEXISTEN"
+    }
+  ],
+  "idsComTentativaReconciliacao": [
+    "6",
+    "7",
+    "13"
+  ],
+  "tef19": {
+    "id": 19,
+    "status": "erro",
+    "tipo": "pix_tef",
+    "venda_id": 105,
+    "nsu": null,
+    "autorizacao": null,
+    "payloadLen": 3905
+  },
+  "tef20": {
+    "id": 20,
+    "status": "nao_realizada",
+    "tipo": "pix_tef",
+    "venda_id": null,
+    "nsu": null,
+    "autorizacao": null,
+    "payloadLen": 97
+  },
+  "pinpad": {
+    "id": 1,
+    "codigo": "GERTEC_PPC930",
+    "porta_com": "COM5",
+    "habilitado": 1,
+    "ativo": 1
+  }
+}

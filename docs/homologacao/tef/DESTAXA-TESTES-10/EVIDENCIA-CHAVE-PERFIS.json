@@ -1,0 +1,15 @@
+{
+  "sprint": "DESTAXA-TESTES-10",
+  "geradoEm": "2026-12-07T15:43:32.621Z",
+  "perfilArg": "erp",
+  "appName": "cds-sistemas",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+  "safeStorageAvailable": true,
+  "roundtrip": true,
+  "chave": {
+    "ok": false,
+    "code": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU",
+    "message": "Não foi possível recuperar a chave TEF com a proteção do sistema operacional.",
+    "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+  }
+}

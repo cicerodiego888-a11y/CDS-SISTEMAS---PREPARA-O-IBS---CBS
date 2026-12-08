@@ -1,0 +1,38 @@
+{
+  "sprint": "DESTAXA-TESTES-10",
+  "geradoEm": "2026-12-07T15:40:00.000Z",
+  "veredito": "TEF_CHAVE_DESCRIPTOGRAFIA_FALHOU — store órfão no contexto safeStorage atual",
+  "safeStorage": {
+    "available": true,
+    "roundtripEncryptDecrypt": true,
+    "perfilErpUserData": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+    "markerModo": "FIRST_INSTALL",
+    "localStateSha256Prefix": "091505273D27B03C"
+  },
+  "store": {
+    "path": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+    "algoritmo": "electron-safeStorage",
+    "versao": 1,
+    "ciphertextLen": 128,
+    "mtime": "2026-11-06T01:45:58",
+    "decryptComPerfilAtual": false,
+    "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString."
+  },
+  "tentativaRecuperacaoLocalStateMRT": {
+    "sealedPath": "docs/homologacao/tef/MRT-50.58-20261107T191330Z/sealed/Local State",
+    "sealedSha256": "26052081177AE4A83BD43FE0AB2C435330D8A252D03EF7595BD3C66C1AC86040",
+    "matchExpectedMrt": true,
+    "decryptOk": false,
+    "osCryptError": "Failed to decrypt: NTE_BAD_KEY_STATE (0x8009000B)",
+    "nota": "Local State MRT veio do perfil Windows cicer; conta/roaming cicer ausente nesta estação (User)."
+  },
+  "historicoMrt5058": {
+    "codigo": "RECOVERED",
+    "fingerprintSha16": "1c6d56245ac4e501",
+    "chaveRecriptografada": false,
+    "originalUserDataPath": "C:\\Users\\cicer\\AppData\\Roaming\\cds-sistemas-erp"
+  },
+  "efeitoNoHost": "ERP FIRST_INSTALL soft-continua sem TEF_ENCRYPTION_KEY → TefManager sem chave pública → SECURITY_BOOTSTRAP falha → kill pós HOST_READY",
+  "correcaoCodigoAplicada": "DestaxaNativeHostClient: recusa spawn sem reconciliationPublicKey; observability com motivo detalhado do bootstrap",
+  "correcaoOperacionalPendente": "Reproteger a mesma TEF_ENCRYPTION_KEY no safeStorage do usuário Windows atual (rewrap) — exige segredo original ou sessão DPAPI do titular histórico; sem isso Host VALIDATED é inatingível sem enfraquecer recovery."
+}

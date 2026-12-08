@@ -1,0 +1,83 @@
+{
+    "expectedStore":  "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167",
+    "currentLocalStateUser":  "091505273d27b03cdf7654212ea77a5f42ae02c0329defb7ba721b111cf6204a",
+    "expectedLocalState":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+    "sealed":  [
+                   {
+                       "exists":  true,
+                       "path":  "docs\\homologacao\\tef\\MRT-50.58-20261107T191330Z\\sealed\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:46.1964080Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  false,
+                       "path":  "docs\\homologacao\\tef\\DESTAXA-TESTES-10\\_rewrap-tmp\\userdata-sealed\\Local State"
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.58-20261107T191330Z\\isolated-userdata\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:46.1904107Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.58-20261107T191330Z\\sealed\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:46.1964080Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.59-20261107T192652Z\\isolated-root\\profile\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:46.2014049Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.59-20261107T192652Z\\key-probe-userdata\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:46.2074017Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.65-20261107T200746Z\\isolated-root\\profile\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:47.0969289Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.68-20261107T203905Z\\isolated-root\\profile\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:47.1588905Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.69-20261107T204400Z\\isolated-root\\profile\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:47.1838758Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   },
+                   {
+                       "exists":  true,
+                       "path":  "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\MRT-50.74-2026-11-07\\isolated-root\\profile\\cds-sistemas-erp\\Local State",
+                       "size":  389,
+                       "mtimeUtc":  "2026-12-05T13:04:47.2278480Z",
+                       "sha256":  "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
+                       "matchExpectedMrt":  true
+                   }
+               ]
+}

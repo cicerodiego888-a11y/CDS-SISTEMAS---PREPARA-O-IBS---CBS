@@ -1,0 +1,32 @@
+{
+  "registradoEm": "2026-12-08T00:36:28.940Z",
+  "sprint": "DESTAXA-REAL-DEBITO-01",
+  "escopo": "cancelar NFC-e #7 direto (venda #13 / nNF 1000002)",
+  "chaveEsperada": "23261247627408000151650010010000021998912212",
+  "ok": true,
+  "notaAntes": {
+    "id": 7,
+    "venda_id": 13,
+    "numero": 1000002,
+    "status": "autorizada",
+    "chave": "23261247627408000151650010010000021998912212",
+    "protocolo": "223261108125198"
+  },
+  "cancelamento": {
+    "cStatLote": "128",
+    "cStatEvento": "135",
+    "xMotivoEvento": "Evento registrado e vinculado a NF-e",
+    "protocoloCancelamento": "223261108132636",
+    "dataCancelamento": "2026-12-07T21:36:30-03:00"
+  },
+  "envioSource": "PLATFORM",
+  "notaDepois": {
+    "id": 7,
+    "venda_id": 13,
+    "numero": 1000002,
+    "status": "cancelada",
+    "chave_acesso": "23261247627408000151650010010000021998912212",
+    "protocolo": "223261108125198",
+    "updated_at": "2026-12-07 21:36:29"
+  }
+}

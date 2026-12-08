@@ -81,6 +81,50 @@ function gateEstornoRealAtivo() {
   return CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds === true;
 }
 
+/**
+ * Persiste SoT de estorno/devolução confirmada na TEF original.
+ * Necessário para o ERP liberar cancelamento de NFC-e (payload pode estar cifrado).
+ */
+function persistirEstornoFinanceiroConfirmadoNaTef(tef, { motivo, caminho } = {}) {
+  if (!tef || tef.id == null) {
+    return Promise.resolve({ ok: false, codigo: 'TEF_AUSENTE' });
+  }
+  const repository = require('../tefRepository');
+  const motivoFinal = String(motivo || caminho || 'estorno_tef28_confirmado').slice(0, 180);
+  return new Promise((resolve) => {
+    repository.atualizarTransacao(
+      tef.id,
+      {
+        reversao_executada: 1,
+        reversao_motivo: motivoFinal,
+        reversao_data: new Date().toISOString()
+      },
+      (err, result) => {
+        if (err) {
+          repository.registrarLog(
+            tef.id,
+            'ESTORNO_FINANCEIRO_PERSISTENCIA_ERRO',
+            err.message || 'Falha ao gravar reversao_executada',
+            { caminho: caminho || null }
+          );
+          return resolve({ ok: false, erro: err.message });
+        }
+        repository.registrarLog(
+          tef.id,
+          'ESTORNO_FINANCEIRO_CONFIRMADO',
+          `Estorno/devolução confirmado persistido (${motivoFinal}) — cancelamento fiscal liberado no ERP`,
+          {
+            caminho: caminho || null,
+            venda_id: tef.venda_id || null,
+            changes: result && result.changes
+          }
+        );
+        return resolve({ ok: true, changes: result && result.changes });
+      }
+    );
+  });
+}
+
 function statusBloqueioPdv(opcoes = {}) {
   const realHabilitado = gateEstornoRealAtivo();
   const {
@@ -89,19 +133,25 @@ function statusBloqueioPdv(opcoes = {}) {
   } = require('./destaxaHomologacaoTef28Ativacao');
   const vendaId = opcoes.venda_id != null ? opcoes.venda_id : opcoes.vendaId;
   const tefId = opcoes.tef_transacao_id != null ? opcoes.tef_transacao_id : opcoes.tefTransacaoId;
+  const modalidade = opcoes.modalidade || opcoes.tipo_tef || opcoes.tipoTef || null;
   const menuTef28 = avaliarAcaoEstornoMenuTef28({
     venda_id: vendaId,
-    tef_transacao_id: tefId
+    tef_transacao_id: tefId,
+    modalidade
   });
   const diagnostico = diagnosticarProntidaoEstTef28({
     venda_id: vendaId,
     tef_transacao_id: tefId,
-    slot_id: opcoes.slot_id || opcoes.slotId
+    slot_id: opcoes.slot_id || opcoes.slotId,
+    modalidade
   });
 
   // Flag comercial continua false; TEF-28 pode autorizar caminho restrito sem ligá-la.
   const bloqueadoComercial = !realHabilitado;
   const caminhoTef28 = menuTef28.autorizadoTef28 === true;
+  const caminhoPix = menuTef28.caminho === 'tef28_devolucao_pix'
+    || diagnostico.modalidade === 'pix'
+    || String(modalidade || '').toLowerCase().includes('pix');
   const motivoCodigo = caminhoTef28
     ? null
     : (menuTef28.codigo || (diagnostico.passos_pendentes[0] && diagnostico.passos_pendentes[0].codigo) || 'TEF28_EST_BLOQUEADO');
@@ -119,17 +169,20 @@ function statusBloqueioPdv(opcoes = {}) {
     mensagem: mensagemBloqueio,
     motivo_bloqueio: motivoCodigo,
     modo_permitido: caminhoTef28
-      ? 'tef28_homologacao'
+      ? (caminhoPix ? 'tef28_devolucao_pix' : 'tef28_homologacao')
       : (realHabilitado ? 'real' : 'diagnostico_tef28'),
     rotulo_menu: caminhoTef28
       ? menuTef28.rotuloMenu
-      : 'Estorno TEF (EST — mock/bloqueado)',
+      : (caminhoPix
+        ? 'Devolução PIX (TEF-28 — bloqueada)'
+        : 'Estorno TEF (EST — mock/bloqueado)'),
     tef28_menu: menuTef28,
     diagnostico_tef28: diagnostico,
     passos_pendentes: diagnostico.passos_pendentes,
     slot_tef27: diagnostico.slot_tef27,
     slot_tef27_debito: diagnostico.slot_tef27_debito,
     slot_tef27_credito: diagnostico.slot_tef27_credito,
+    slot_tef27_pix: diagnostico.slot_tef27_pix,
     venda_id: vendaId != null ? Number(vendaId) : null,
     tef_transacao_id: tefId != null ? Number(tefId) : null,
     estados: ROTULOS_ESTADO_PDV,
@@ -148,7 +201,6 @@ function statusBloqueioPdv(opcoes = {}) {
  * Não consome permit e não executa EST/CRT.
  */
 async function montarStatusEstornoPdvCompleto(opcoes = {}) {
-  const base = statusBloqueioPdv(opcoes);
   const vendaId = opcoes.venda_id != null ? opcoes.venda_id : opcoes.vendaId;
   let tefId = opcoes.tef_transacao_id != null ? opcoes.tef_transacao_id : opcoes.tefTransacaoId;
   if (tefId === '' || tefId === 'null' || tefId === 'undefined') tefId = null;
@@ -179,6 +231,15 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
   } catch (_) {
     tefResumo = null;
   }
+
+  const tipoTef = tefResumo?.tipo || opcoes.modalidade || opcoes.tipo_tef || null;
+  const base = statusBloqueioPdv({
+    ...opcoes,
+    venda_id: vendaId,
+    tef_transacao_id: tefId,
+    modalidade: tipoTef,
+    tipo_tef: tipoTef
+  });
 
   // Fallback: slot TEF-28 (venda 87 / TEF 15) quando a listagem não traz tef_transacao_id.
   if (tefId == null) {
@@ -245,6 +306,8 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
     };
   }
 
+  const rotaPix = base.modo_permitido === 'tef28_devolucao_pix'
+    || String(tefResumo?.tipo || '').toLowerCase().includes('pix');
   return {
     ...base,
     tef_transacao_id: tefId != null ? Number(tefId) : (base.tef_transacao_id ?? null),
@@ -252,6 +315,11 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
     driver_est: driverEst,
     rota_est_tef28: base.modo_permitido === 'tef28_homologacao'
       ? '/api/tef/homologacao-tef28/estorno/iniciar'
+      : (rotaPix && base.modo_permitido === 'tef28_devolucao_pix'
+        ? '/api/tef/homologacao-tef28/pix/devolucao'
+        : null),
+    rota_devolucao_pix_tef28: rotaPix
+      ? '/api/tef/homologacao-tef28/pix/devolucao'
       : null,
     est_autoexecuta: false,
     crt_chamada: false,
@@ -1349,7 +1417,7 @@ async function iniciarEstornoHomologacaoTef28(body = {}, ctx = {}) {
     registrarResultadoFaseTef28,
     detectarContornoCliente,
     FASES,
-    IDS_PROIBIDOS
+    ehTefProibida
   } = require('./destaxaHomologacaoTef28Ativacao');
   const { VALOR_HOMOLOGACAO_CENTAVOS } = require('./destaxaConstantes');
 
@@ -1399,12 +1467,13 @@ async function iniciarEstornoHomologacaoTef28(body = {}, ctx = {}) {
   const tefId = body.tef_transacao_id != null
     ? Number(body.tef_transacao_id)
     : elegivel.tefTransacaoId;
-  if (tefId == null || IDS_PROIBIDOS.tefTransacaoIds.includes(Number(tefId))) {
+  const vendaCtxEst = body.venda_id != null ? Number(body.venda_id) : elegivel.vendaId;
+  if (tefId == null || ehTefProibida(tefId, vendaCtxEst)) {
     return {
       sucesso: false,
       cancelConfirmed: false,
       codigo: tefId == null ? 'TEF28_TEF_NAO_VINCULADA' : 'TEF28_TEF_PROIBIDA',
-      mensagem: tefId == null ? 'tef_transacao_id obrigatório.' : 'TEF-14 proibida.',
+      mensagem: tefId == null ? 'tef_transacao_id obrigatório.' : 'Par TEF/venda histórico proibido (TEF-27).',
       dll_chamada: false
     };
   }
@@ -1758,6 +1827,12 @@ async function iniciarEstornoHomologacaoTef28(body = {}, ctx = {}) {
       resultado: resultadoAudit,
       mensagem: ciclo.mensagem || null
     });
+    if (resultadoAudit === 'CONFIRMADO') {
+      await persistirEstornoFinanceiroConfirmadoNaTef(tef, {
+        motivo: 'EST TEF-28 confirmado (finaliza 0=00)',
+        caminho: 'tef28_est'
+      });
+    }
     if (resultadoAudit === 'CONFIRMADO' && tef.venda_id != null) {
       try {
         const { obterDestaxaSlotRecoveryService } = require('./destaxaSlotRecoveryService');
@@ -1841,7 +1916,8 @@ async function sincronizarCrtConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
   const {
     sincronizarCrtConfirmadoNoSlotTef28,
     detectarContornoCliente,
-    IDS_PROIBIDOS
+    ehVendaProibida,
+    ehTefProibida
   } = require('./destaxaHomologacaoTef28Ativacao');
 
   if (rejeitarContornoReal(body) || detectarContornoCliente(body)) {
@@ -1858,11 +1934,11 @@ async function sincronizarCrtConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
   const tefId = Number(body.tef_transacao_id);
   const slotId = String(body.slot_id || 'TEF27-DEBITO').trim().toUpperCase();
 
-  if (IDS_PROIBIDOS.vendaIds.includes(vendaId) || IDS_PROIBIDOS.tefTransacaoIds.includes(tefId)) {
+  if (ehVendaProibida(vendaId) || ehTefProibida(tefId, vendaId)) {
     return {
       ok: false,
       codigo: 'TEF28_IDS_PROIBIDOS',
-      mensagem: 'TEF-14 / venda 86 não podem ser sincronizados.',
+      mensagem: 'Par TEF/venda histórico não pode ser sincronizado (TEF-27).',
       dll_chamada: false,
       crt_chamada: false
     };
@@ -1920,69 +1996,530 @@ async function sincronizarCrtConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
 }
 
 /**
- * TEF-28 — devolução PIX oficial (nunca EST Destaxa).
- * Consome permit DEVOLUCAO_PIX; não chama DLL de cartão.
+ * Sincroniza PIX já confirmado (venda/TEF do banco) no slot TEF27-PIX.
+ * Não cria cobrança, não executa devolução, não liga gates.
  */
-function iniciarDevolucaoPixHomologacaoTef28(body = {}, ctx = {}) {
+async function sincronizarPixConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
+  if (ctx.origemTef28Autenticada !== true) {
+    return {
+      ok: false,
+      codigo: 'TEF28_ORIGEM_NAO_AUTENTICADA',
+      mensagem: 'Sincronização PIX exige rota autenticada.',
+      dll_chamada: false,
+      crt_chamada: false
+    };
+  }
+  const {
+    sincronizarPixConfirmadoNoSlotTef28,
+    detectarContornoCliente,
+    ehVendaProibida,
+    ehTefProibida
+  } = require('./destaxaHomologacaoTef28Ativacao');
+
+  if (rejeitarContornoReal(body) || detectarContornoCliente(body)) {
+    return {
+      ok: false,
+      codigo: 'TEF28_CONTORNO_CLIENTE_RECUSADO',
+      mensagem: 'Contorno por payload recusado na sincronização PIX.',
+      dll_chamada: false,
+      crt_chamada: false
+    };
+  }
+
+  const vendaId = Number(body.venda_id);
+  const tefId = Number(body.tef_transacao_id);
+  const slotId = String(body.slot_id || 'TEF27-PIX').trim().toUpperCase();
+
+  if (ehVendaProibida(vendaId) || ehTefProibida(tefId, vendaId)) {
+    return {
+      ok: false,
+      codigo: 'TEF28_IDS_PROIBIDOS',
+      mensagem: 'Par TEF/venda histórico não pode ser sincronizado (TEF-27).',
+      dll_chamada: false,
+      crt_chamada: false
+    };
+  }
+
+  const { venda, tef } = await carregarVinculoVendaTef({
+    vendaId,
+    tefTransacaoId: tefId
+  });
+  const check = tefAprovadaParaEstTef28(tef, vendaId);
+  if (!check.ok) {
+    return {
+      ok: false,
+      codigo: check.codigo,
+      mensagem: check.mensagem,
+      dll_chamada: false,
+      crt_chamada: false
+    };
+  }
+  const tipo = String(tef.tipo || '').toLowerCase();
+  if (!tipo.includes('pix')) {
+    return {
+      ok: false,
+      codigo: 'TEF28_MODALIDADE_DIVERGENTE',
+      mensagem: 'Sincronização PIX exige TEF tipo pix/pix_tef.',
+      dll_chamada: false,
+      crt_chamada: false
+    };
+  }
+  if (!venda || Number(venda.tef_transacao_id) !== Number(tef.id)) {
+    return {
+      ok: false,
+      codigo: 'TEF28_VENDA_TEF_DIVERGENTE',
+      mensagem: 'Venda não aponta para a TEF informada.',
+      dll_chamada: false,
+      crt_chamada: false
+    };
+  }
+
+  const out = sincronizarPixConfirmadoNoSlotTef28({
+    slot_id: slotId,
+    venda_id: vendaId,
+    tef_transacao_id: tefId,
+    modalidade: tipo,
+    valor_centavos: 100,
+    confirmacao_manual_operador: body.confirmacao_manual_operador === true
+  });
+
+  return {
+    ...out,
+    tef: {
+      id: tef.id,
+      status: tef.status,
+      valor: tef.valor,
+      tipo: tef.tipo,
+      nsu: tef.nsu,
+      autorizacao: tef.autorizacao
+    },
+    venda: { id: venda.id, tef_transacao_id: venda.tef_transacao_id },
+    crt_chamada: false,
+    est_executado: false,
+    dll_chamada: false
+  };
+}
+
+/**
+ * TEF-28 — devolução PIX via slot TEF27-PIX / fase DEVOLUCAO_PIX.
+ * Ledger nunca usa EST de cartão; a reversão Destaxa usa opcode EST + NSU.
+ */
+async function iniciarDevolucaoPixHomologacaoTef28(body = {}, ctx = {}) {
   if (ctx.origemTef28Autenticada !== true) {
     return {
       sucesso: false,
+      cancelConfirmed: false,
       codigo: 'TEF28_ORIGEM_NAO_AUTENTICADA',
       mensagem: 'Devolução PIX TEF-28 exige rota autenticada.',
       dll_chamada: false,
-      est_destaxa_chamado: false
-    };
-  }
-  if (rejeitarContornoReal(body) || String(body.fase || '').toUpperCase() === 'EST') {
-    return {
-      sucesso: false,
-      codigo: 'TEF28_PIX_SEM_EST_CARTAO',
-      mensagem: 'PIX não usa EST Destaxa; contorno/EST recusado.',
-      dll_chamada: false,
-      est_destaxa_chamado: false
+      est_destaxa_chamado: false,
+      venda_cancelada: false
     };
   }
 
   const {
+    avaliarCaminhoDevolucaoPixTef28,
     consumirPermitFaseTef28Atomico,
-    FASES
+    restaurarPermitEstPreTxAtomico,
+    registrarResultadoFaseTef28,
+    detectarContornoCliente,
+    FASES,
+    ehTefProibida
   } = require('./destaxaHomologacaoTef28Ativacao');
+  const { VALOR_HOMOLOGACAO_CENTAVOS } = require('./destaxaConstantes');
 
-  const consumo = consumirPermitFaseTef28Atomico({
-    slot_id: 'TEF27-PIX',
-    fase: FASES.DEVOLUCAO_PIX,
-    modalidade: 'pix',
-    valor_centavos: 100,
-    venda_id: body.venda_id,
-    tef_transacao_id: body.tef_transacao_id,
-    confirmacao_manual_operador: body.confirmacao_manual_operador === true
-  });
-
-  if (!consumo.ok) {
+  if (rejeitarContornoReal(body) || detectarContornoCliente(body)) {
     return {
       sucesso: false,
-      codigo: consumo.codigo,
-      mensagem: consumo.mensagem,
+      cancelConfirmed: false,
+      codigo: 'TEF28_CONTORNO_CLIENTE_RECUSADO',
+      mensagem: 'Contorno por payload recusado na devolução PIX.',
+      dll_chamada: false,
+      est_destaxa_chamado: false,
+      venda_cancelada: false
+    };
+  }
+  if (String(body.fase || '').toUpperCase() === 'EST'
+    || String(body.slot_id || '').toUpperCase() === 'TEF27-DEBITO'
+    || String(body.slot_id || '').toUpperCase() === 'TEF27-CREDITO') {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: 'TEF28_PIX_SEM_EST_CARTAO',
+      mensagem: 'PIX não usa EST de cartão; use DEVOLUCAO_PIX no TEF27-PIX.',
       dll_chamada: false,
       est_destaxa_chamado: false
     };
   }
 
-  return {
-    sucesso: true,
-    codigo: 'TEF28_DEVOLUCAO_PIX_PERMIT_CONSUMIDO',
-    mensagem: 'Permit DEVOLUCAO_PIX consumido. Executar devolução no canal oficial do provedor PIX (não EST Destaxa).',
-    permit: {
-      permitId: consumo.permit.permitId,
-      slotId: 'TEF27-PIX',
-      fase: FASES.DEVOLUCAO_PIX
-    },
-    dll_chamada: false,
-    est_destaxa_chamado: false,
-    sefaz_acionada: false,
-    cancelamento_fiscal_automatico: false,
-    procedimento: 'devolucao_pix_provedor_oficial'
-  };
+  const elegivel = avaliarCaminhoDevolucaoPixTef28({
+    slot_id: body.slot_id || 'TEF27-PIX',
+    confirmacao_manual_operador: body.confirmacao_manual_operador,
+    modalidade: 'pix'
+  });
+  if (!elegivel.aplicavel) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: elegivel.codigo,
+      mensagem: elegivel.mensagem,
+      dll_chamada: false,
+      est_destaxa_chamado: false,
+      venda_cancelada: false
+    };
+  }
+
+  const tefId = body.tef_transacao_id != null
+    ? Number(body.tef_transacao_id)
+    : elegivel.tefTransacaoId;
+  const vendaCtxPix = body.venda_id != null ? Number(body.venda_id) : elegivel.vendaId;
+  if (tefId == null || ehTefProibida(tefId, vendaCtxPix)) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: tefId == null ? 'TEF28_TEF_NAO_VINCULADA' : 'TEF28_TEF_PROIBIDA',
+      mensagem: tefId == null ? 'tef_transacao_id obrigatório.' : 'Par TEF/venda histórico proibido (TEF-27).',
+      dll_chamada: false,
+      est_destaxa_chamado: false
+    };
+  }
+  if (Number(tefId) !== Number(elegivel.tefTransacaoId)) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: 'TEF28_TEF_NAO_VINCULADA',
+      mensagem: 'tef_transacao_id diverge do vinculado ao slot PIX.',
+      dll_chamada: false,
+      est_destaxa_chamado: false
+    };
+  }
+
+  let venda;
+  let tef;
+  if (ctx.ambienteTesteHomologacao === true && ctx.tefVinculoOverride) {
+    venda = ctx.tefVinculoOverride.venda || null;
+    tef = ctx.tefVinculoOverride.tef || null;
+  } else {
+    ({ venda, tef } = await carregarVinculoVendaTef({
+      vendaId: elegivel.vendaId,
+      tefTransacaoId: tefId
+    }));
+  }
+  const checkTef = tefAprovadaParaEstTef28(tef, elegivel.vendaId);
+  if (!checkTef.ok) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: checkTef.codigo,
+      mensagem: checkTef.mensagem,
+      dll_chamada: false,
+      est_destaxa_chamado: false,
+      venda_cancelada: false
+    };
+  }
+  if (!String(tef.tipo || '').toLowerCase().includes('pix')) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: 'TEF28_MODALIDADE_DIVERGENTE',
+      mensagem: 'Devolução PIX exige TEF tipo pix/pix_tef.',
+      dll_chamada: false,
+      est_destaxa_chamado: false
+    };
+  }
+
+  const autorizacaoCicloServerSide = ctx.origemTef28Autenticada === true
+    && elegivel.aplicavel === true
+    && elegivel.gates
+    && elegivel.gates.confirmadoGatesGlobaisOff === true;
+  if (!autorizacaoCicloServerSide) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: 'TEF28_PIX_NAO_AUTORIZADO_SERVER',
+      mensagem: 'Servidor não autorizou ciclo DEVOLUCAO_PIX TEF-28.',
+      dll_chamada: false,
+      est_destaxa_chamado: false
+    };
+  }
+
+  const driverRes = await resolverDriverEstTef28ServerSide(ctx);
+  if (!driverRes.ok || !driverRes.driver) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: driverRes.codigo || 'TEF28_EST_AMBIENTE_SEM_DRIVER',
+      mensagem: driverRes.mensagem,
+      dll_chamada: false,
+      est_destaxa_chamado: false,
+      permit_consumido: false,
+      venda_cancelada: false
+    };
+  }
+
+  const tefManager = require('../TefManager');
+  if (typeof tefManager.executarNoEnvelopeEstHomologacaoTef28 !== 'function') {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      codigo: 'TEF35_ENVELOPE_AUSENTE',
+      mensagem: 'TefManager sem envelope EST TEF-28.',
+      dll_chamada: false,
+      est_destaxa_chamado: false,
+      permit_consumido: false,
+      venda_cancelada: false
+    };
+  }
+
+  return tefManager.executarNoEnvelopeEstHomologacaoTef28({
+    tefTransacaoId: tefId,
+    vendaId: elegivel.vendaId
+  }, async () => {
+    const seg = await diagnosticarProntidaoSegurancaEstTef28({
+      tef_transacao_id: tefId,
+      sincronizarHost: ctx.sincronizarHostSeguranca === true
+        || (ctx.ambienteTesteHomologacao !== true && ctx.sincronizarHostSeguranca !== false),
+      jaNoEnvelope: true,
+      linhaTransacaoOverride: ctx.tefVinculoOverride?.tef
+        ? {
+          id: tefId,
+          status: ctx.tefVinculoOverride.tef.status || 'aprovado',
+          venda_id: ctx.tefVinculoOverride.tef.venda_id
+        }
+        : (ctx.linhaTransacaoOverride || null)
+    });
+    if (!seg.autorizavel) {
+      return {
+        sucesso: false,
+        cancelConfirmed: false,
+        codigo: 'TEF28_EST_SEGURANCA_BLOQUEADA',
+        mensagem: seg.motivo,
+        dll_chamada: false,
+        dll_chamada_financeira: false,
+        est_destaxa_chamado: false,
+        permit_consumido: false,
+        venda_cancelada: false,
+        segurancaTxStart: seg,
+        envelope_tef35: true
+      };
+    }
+
+    let initClientEst = null;
+    if (driverRes.dll_nativa === true) {
+      const bridgePre = driverRes.bridge;
+      if (!bridgePre || typeof bridgePre.habilitarTransacaoReal !== 'function') {
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          codigo: 'TEF37_ENABLE_REAL_AUSENTE',
+          mensagem: 'Native Host Bridge sem ENABLE_REAL — permit NÃO consumido (pré-TX).',
+          dll_chamada: false,
+          dll_chamada_financeira: false,
+          est_destaxa_chamado: false,
+          permit_consumido: false,
+          venda_cancelada: false,
+          envelope_tef35: true
+        };
+      }
+      initClientEst = await garantirInitClientDestaxaParaEst(bridgePre, {
+        ambienteTesteHomologacao: ctx.ambienteTesteHomologacao === true,
+        pularVerificacaoVsPague: ctx.pularVerificacaoVsPague === true,
+        sdkDetector: ctx.sdkDetector || null,
+        configClient: ctx.configClient || bridgePre.config || null
+      });
+      if (!initClientEst.ok) {
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          codigo: initClientEst.codigo || 'DESTAXA_CLIENT_INIT_FAILED',
+          mensagem: initClientEst.mensagem || 'INIT_CLIENT Destaxa falhou — devolução PIX bloqueada antes de TX_START.',
+          dll_chamada: false,
+          dll_chamada_financeira: false,
+          est_destaxa_chamado: false,
+          permit_consumido: false,
+          venda_cancelada: false,
+          envelope_tef35: true,
+          init_client: initClientEst
+        };
+      }
+    }
+
+    const consumo = consumirPermitFaseTef28Atomico({
+      slot_id: elegivel.slotId,
+      fase: FASES.DEVOLUCAO_PIX,
+      modalidade: 'pix',
+      valor_centavos: VALOR_HOMOLOGACAO_CENTAVOS,
+      venda_id: elegivel.vendaId,
+      tef_transacao_id: tefId,
+      confirmacao_manual_operador: body.confirmacao_manual_operador === true
+    });
+    if (!consumo.ok || !consumo.permit) {
+      return {
+        sucesso: false,
+        cancelConfirmed: false,
+        codigo: consumo.codigo,
+        mensagem: consumo.mensagem,
+        dll_chamada: false,
+        est_destaxa_chamado: false,
+        permit_consumido: false,
+        venda_cancelada: false,
+        envelope_tef35: true
+      };
+    }
+
+    if (driverRes.dll_nativa === true) {
+      const bridge = driverRes.bridge;
+      const habilitacao = await bridge.habilitarTransacaoReal({
+        exceptionalPermit: consumo.permit
+      });
+      if (!habilitacao || habilitacao.sucesso !== true) {
+        const motivoHab = habilitacao?.mensagem || 'ENABLE_REAL recusado — sem TX_START devolução PIX.';
+        const rbPermit = restaurarPermitEstPreTxAtomico({
+          slot_id: elegivel.slotId,
+          fase: FASES.DEVOLUCAO_PIX,
+          motivo: `TEF28_PIX_ENABLE_REAL_RECUSADO:${motivoHab}`
+        });
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          codigo: habilitacao?.codigo || 'TEF37_ENABLE_REAL_RECUSADO',
+          mensagem: motivoHab,
+          dll_chamada: false,
+          dll_chamada_financeira: false,
+          est_destaxa_chamado: false,
+          permit_consumido: false,
+          permit_restaurado_pre_tx: rbPermit.ok === true,
+          rollback_permit: rbPermit,
+          venda_cancelada: false,
+          envelope_tef35: true,
+          init_client: initClientEst,
+          enable_real: habilitacao || null
+        };
+      }
+    }
+
+    const pedido = {
+      transacao_data: body.transacao_data || hojeYmd(),
+      transacao_nsu: tef.nsu,
+      transacao_valor: tef.valor,
+      autorizacao: tef.autorizacao,
+      tef_transacao_id: tef.id,
+      venda_id: venda?.id || tef.venda_id
+    };
+
+    const ciclo = await executarCicloEst(pedido, {
+      permitirSimulacao: false,
+      permitTef28: consumo.permit,
+      driver: driverRes.driver,
+      respostasInterativas: { confirmacao: 'Sim' },
+      tefOriginal: tef,
+      vendaId: venda?.id || tef.venda_id,
+      nsuEsperado: tef.nsu,
+      valorEsperado: tef.valor
+    });
+
+    const resultadoAudit = ciclo.cancelConfirmed === true
+      ? 'CONFIRMADO'
+      : (ciclo.estado === ESTADOS_PERSISTENTES_EST.RECUSADO ? 'RECUSADO' : 'DESCONHECIDO');
+    registrarResultadoFaseTef28({
+      slot_id: elegivel.slotId,
+      fase: FASES.DEVOLUCAO_PIX,
+      resultado: resultadoAudit,
+      mensagem: ciclo.mensagem || null
+    });
+
+    if (resultadoAudit === 'CONFIRMADO') {
+      await persistirEstornoFinanceiroConfirmadoNaTef(tef, {
+        motivo: 'Devolução PIX TEF-28 confirmada (finaliza 0=00)',
+        caminho: 'tef28_devolucao_pix'
+      });
+    }
+    if (resultadoAudit === 'CONFIRMADO' && tef.venda_id != null) {
+      try {
+        const { obterDestaxaSlotRecoveryService } = require('./destaxaSlotRecoveryService');
+        const recuperacao = await obterDestaxaSlotRecoveryService()
+          .reconciliarVenda(tef.venda_id, tef.id);
+        require('../tefRepository').registrarLog(
+          tef.id,
+          'TEF28_PIX_DEVOLUCAO_RECOVERY',
+          `Reconciliação automática após devolução PIX confirmada: ${recuperacao.status || 'AVALIADA'}`,
+          { recuperacao }
+        );
+      } catch (error) {
+        require('../tefRepository').registrarLog(
+          tef.id,
+          'TEF28_PIX_DEVOLUCAO_RECOVERY_ERRO',
+          error.message || 'Falha ao reconciliar após devolução PIX.',
+          { codigo: error.codigo || error.code || null }
+        );
+      }
+      // Só após devolução confirmada o loop pode rearmar a próxima tentativa (TEF-27).
+      try {
+        const pixLoop = require('./destaxaPixLoopHomologacao');
+        if (typeof pixLoop.aposDevolucaoPixPrepararProxima === 'function'
+          && pixLoop.loopAtivo() === true) {
+          setImmediate(() => {
+            pixLoop.aposDevolucaoPixPrepararProxima({
+              vendaId: tef.venda_id,
+              tefTransacaoId: tef.id
+            }).then((prep) => {
+              if (prep && prep.ok === true) {
+                console.log('[DESTAXA-PIX-LOOP] pós-devolução: próxima pronta', prep.alvo || null);
+              } else {
+                console.warn('[DESTAXA-PIX-LOOP] pós-devolução', prep && prep.codigo);
+              }
+            }).catch((errPrep) => {
+              console.error('[DESTAXA-PIX-LOOP] falha pós-devolução', errPrep);
+            });
+          });
+        }
+      } catch (errLoop) {
+        console.error('[DESTAXA-PIX-LOOP] hook pós-devolução indisponível', errLoop);
+      }
+    }
+
+    const dllChamada = driverRes.dll_nativa === true
+      && ciclo.execucaoRealRecusada !== true
+      && Array.isArray(ciclo.passos)
+      && ciclo.passos.length > 0;
+
+    return {
+      sucesso: ciclo.sucesso === true,
+      cancelConfirmed: ciclo.cancelConfirmed === true,
+      estado: ciclo.estado,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ciclo.estado] || ciclo.estado,
+      financialState: ciclo.financialState,
+      codigo: ciclo.codigo,
+      mensagem: ciclo.mensagem,
+      dll_chamada: dllChamada,
+      dll_chamada_financeira: dllChamada,
+      est_destaxa_chamado: dllChamada,
+      modo: driverRes.fonte === 'teste_homologacao' ? 'tef28_pix_teste' : 'tef28_pix_real',
+      autorizacao_ciclo_server_side: true,
+      autorizacao_financeira_via_payload: false,
+      autorizacao_seguranca: true,
+      execucao_financeira: true,
+      driver_fonte: driverRes.fonte,
+      venda_cancelada: false,
+      cancelamento_fiscal_automatico: false,
+      exige_finaliza_00: true,
+      envelope_tef35: true,
+      segurancaTxStart: seg,
+      permit_consumido: true,
+      est_executado: false,
+      devolucao_pix_executada: true,
+      crt_chamada: false,
+      reconciliacao_obrigatoria: resultadoAudit === 'DESCONHECIDO',
+      permit_id: consumo.permit.permitId,
+      vinculo: {
+        tef_transacao_id_original: tef.id,
+        venda_id: venda?.id || tef.venda_id,
+        slot_id: elegivel.slotId
+      },
+      procedimento: 'devolucao_pix_destaxa_nsu',
+      passos: ciclo.passos
+    };
+  });
 }
 
 module.exports = {
@@ -1994,6 +2531,7 @@ module.exports = {
   iniciarEstornoHomologacaoTef28,
   iniciarDevolucaoPixHomologacaoTef28,
   sincronizarCrtConfirmadoHomologacaoTef28,
+  sincronizarPixConfirmadoHomologacaoTef28,
   criarDriverEstFromBridge,
   diagnosticarDisponibilidadeDriverEstTef28,
   diagnosticarProntidaoSegurancaEstTef28,

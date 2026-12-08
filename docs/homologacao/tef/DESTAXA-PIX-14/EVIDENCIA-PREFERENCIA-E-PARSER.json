@@ -1,0 +1,34 @@
+{
+  "geradoEm": "2026-12-08T18:10:00.000Z",
+  "sprint": "DESTAXA-PIX-14",
+  "somenteLeituraConfig": true,
+  "preferencia": {
+    "pathEsperado": "%DB_DIR%\\config\\configuracoes.json",
+    "chave": "pixQrLocalExibicao",
+    "valorOficialObservadoAnteriormente": "TELA_DO_COMPUTADOR",
+    "pdv": {
+      "contexto": "pdv.js injeta pixQrLocalExibicao em conduzirContinuidade após GET /tef/configuracao",
+      "obterLocalExibicaoQrPix": "respeita contexto; HTTP/JSON/rede → diag + fallback PINPAD com console.warn"
+    }
+  },
+  "parser": {
+    "envelope": "mensagem=QRCODE;<payload>;tipo=TXT;PNG;TXT",
+    "naoUsaMarcadorIsolado": true,
+    "fixturesSinteticas": true,
+    "evidenciaTransacaoReal": false
+  },
+  "exibirQrPix": {
+    "TELA_DO_COMPUTADOR": "chamado com payload + valor + vendaId; displayAck preservado",
+    "PINPAD": "não chama exibirQrPix; displayAck preservado"
+  },
+  "fluxoFinanceiro": {
+    "tef_pagar_duplicado": false,
+    "continuidade": "/tef/continuar",
+    "cancelamentoAlterado": false
+  },
+  "testes": {
+    "comando": "node --test tests/tef/destaxa-pix10-*.test.js tests/tef/destaxa-pix11-*.test.js tests/tef/destaxa-pix12-*.test.js tests/tef/destaxa-pix14-*.test.js",
+    "pass": 37,
+    "fail": 0
+  }
+}

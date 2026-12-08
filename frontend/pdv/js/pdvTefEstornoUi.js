@@ -87,8 +87,19 @@
 
   function caminhoTef28(status) {
     return status?.modo_permitido === 'tef28_homologacao'
+      || status?.modo_permitido === 'tef28_devolucao_pix'
       || status?.tef28_menu?.autorizadoTef28 === true
       || status?.diagnostico_tef28?.autorizadoTef28 === true;
+  }
+
+  function statusEhPix(status) {
+    const tipo = String(status?.tef_resumo?.tipo || status?.diagnostico_tef28?.modalidade || '').toLowerCase();
+    const caminho = String(status?.modo_permitido || status?.tef28_menu?.caminho || '').toLowerCase();
+    const slot = String(status?.tef28_menu?.slotId || status?.diagnostico_tef28?.slotId || '').toUpperCase();
+    return tipo.includes('pix')
+      || caminho.includes('pix')
+      || slot === 'TEF27-PIX'
+      || status?.diagnostico_tef28?.modalidade === 'pix';
   }
 
   function renderPassosPendentes(passos) {
@@ -105,6 +116,9 @@
           : ''}
         ${p.acao === 'sincronizar_crt'
           ? `<div class="small mt-1">Ação correta: sincronizar CRT confirmado (sem nova cobrança).</div>`
+          : ''}
+        ${p.acao === 'sincronizar_pix'
+          ? `<div class="small mt-1">Ação correta: sincronizar PIX confirmado no TEF27-PIX (sem nova cobrança).</div>`
           : ''}
       </li>`).join('')}</ol>`;
   }
@@ -144,6 +158,39 @@
           Reconciliar EST sem TX (TEF-34)
         </button>
         <div id="msgReconciliacaoEstPreTx" class="small mt-2"></div>
+      </div>`;
+  }
+
+  function renderSincronizacaoPix(status, vendaId, tefId) {
+    const passos = status.passos_pendentes
+      || status.diagnostico_tef28?.passos_pendentes
+      || [];
+    if (!passos.some((p) => p && p.acao === 'sincronizar_pix') && !statusEhPix(status)) return '';
+    if (status?.tef28_menu?.autorizadoTef28 === true) return '';
+    if (!passos.some((p) => p && p.acao === 'sincronizar_pix')) return '';
+
+    return `
+      <div class="border rounded p-3 mb-3" id="blocoSincronizarPixTef28">
+        <div class="fw-bold mb-1">Sincronizar PIX confirmado — TEF27-PIX</div>
+        <div class="small mb-2">
+          Atualiza somente o ledger TEF-28 com a venda/TEF já aprovada. Não inicia nova cobrança PIX
+          nem devolução automática.
+        </div>
+        <div class="small mb-2">
+          Venda <code>${escapeHtml(String(vendaId || '—'))}</code>
+          · TEF <code>${escapeHtml(String(tefId != null ? tefId : '—'))}</code>
+          · Slot <code>TEF27-PIX</code>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" id="chkConfirmarSyncPixTef28">
+          <label class="form-check-label" for="chkConfirmarSyncPixTef28">
+            Confirmo sincronizar o PIX já aprovado, sem nova operação financeira.
+          </label>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="btnSincronizarPixTef28">
+          Sincronizar PIX confirmado
+        </button>
+        <div id="msgSincronizarPixTef28" class="small mt-2" role="status" aria-live="polite"></div>
       </div>`;
   }
 
@@ -421,18 +468,28 @@
     if (Number.isFinite(tefResolvido) && tefResolvido > 0) tefId = tefResolvido;
 
     const viaTef28 = caminhoTef28(status);
+    const viaPix = statusEhPix(status);
     const alvoGoCompativel = viaTef28
+      && !viaPix
       && status.tef28_menu?.slotId === ALVO_GO_TEF37.slotId
       && Number(vendaId) === ALVO_GO_TEF37.vendaId
       && Number(tefId) === ALVO_GO_TEF37.tefTransacaoId;
+    const alvoPixAutorizado = viaPix
+      && status?.tef28_menu?.autorizadoTef28 === true
+      && String(status?.tef28_menu?.slotId || '').toUpperCase() === 'TEF27-PIX';
+    const alvoAutorizado = alvoGoCompativel || alvoPixAutorizado;
     const passos = status.passos_pendentes
       || status.diagnostico_tef28?.passos_pendentes
       || [];
-    const rotulo = alvoGoCompativel
-      ? (status?.rotulo_menu || 'Estorno TEF (EST — homologação TEF-28)')
-      : (viaTef28
-        ? 'CRT sincronizado TEF-28 (EST bloqueado para este alvo)'
-        : (status?.rotulo_menu || 'Estorno TEF (EST — mock/bloqueado)'));
+    const rotulo = alvoPixAutorizado
+      ? (status?.rotulo_menu || 'Devolução PIX (TEF-28)')
+      : (alvoGoCompativel
+        ? (status?.rotulo_menu || 'Estorno TEF (EST — homologação TEF-28)')
+        : (viaTef28 && !viaPix
+          ? 'CRT sincronizado TEF-28 (EST bloqueado para este alvo)'
+          : (status?.rotulo_menu || (viaPix
+            ? 'Devolução PIX (TEF-28 — bloqueada)'
+            : 'Estorno TEF (EST — mock/bloqueado)'))));
     const motivo = status.motivo_bloqueio
       || status.tef28_menu?.codigo
       || status.diagnostico_tef28?.codigo
@@ -471,13 +528,13 @@
       <div class="modal fade" id="modalEstornoTefPdv" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
           <div class="modal-content">
-            <div class="modal-header ${alvoGoCompativel ? 'bg-primary text-white' : 'bg-warning'}">
+            <div class="modal-header ${alvoAutorizado ? 'bg-primary text-white' : 'bg-warning'}">
               <h5 class="modal-title">${escapeHtml(rotulo)} — venda #${Number(vendaId) || '—'}</h5>
               <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
-              <div class="alert ${alvoGoCompativel ? 'alert-primary' : 'alert-warning'}">
-                <strong>${escapeHtml(status?.mensagem || 'EST não autorizado.')}</strong>
+              <div class="alert ${alvoAutorizado ? 'alert-primary' : 'alert-warning'}">
+                <strong>${escapeHtml(status?.mensagem || (viaPix ? 'Devolução PIX não autorizada.' : 'EST não autorizado.'))}</strong>
                 <div class="small mt-1">
                   Venda <code>${escapeHtml(String(vendaId || status.venda_id || '—'))}</code>
                   · TEF <code>${escapeHtml(String(tefId != null ? tefId : (status.tef_transacao_id || '—')))}</code>
@@ -485,37 +542,47 @@
                   ${motivo ? `· motivo <code>${escapeHtml(motivo)}</code>` : ''}
                 </div>
                 <div class="small mt-1">
-                  ${alvoGoCompativel
+                  ${alvoPixAutorizado
+                    ? 'Caminho DEVOLUCAO_PIX TEF-28 autorizado. Gates OFF. NFC-e não é cancelada automaticamente. Devolução não inicia sozinha.'
+                    : (alvoGoCompativel
                     ? 'Caminho TEF-28 autorizado. Gates globais permanecem OFF. NFC-e não é cancelada automaticamente. EST não inicia sozinho.'
-                    : (viaTef28
+                    : (viaTef28 && !viaPix
                       ? 'CRT confirmado está vinculado ao slot correto. EST permanece bloqueado para este alvo; esta tela não autoriza nem inicia EST.'
                     : (passos.some((p) => p && p.acao === 'reconciliar_est_sem_tx')
                       ? 'Estado bloqueado por EST RECUSADO/CONSUMED pré-TX. <strong>Não</strong> ative sessão, <strong>não</strong> sincronize CRT e <strong>não</strong> inicie EST — use a reconciliação administrativa abaixo.'
-                      : (passos.some((p) => p && p.acao === 'sincronizar_crt')
+                      : (passos.some((p) => p && p.acao === 'sincronizar_pix')
+                        ? 'Devolução PIX usa TEF27-PIX. Sincronize o PIX confirmado se o vínculo ainda não existir (sem nova cobrança).'
+                        : (passos.some((p) => p && p.acao === 'sincronizar_crt')
                         ? 'EST legado/mock <strong>não</strong> será usado. Sincronize o CRT confirmado apenas se o vínculo venda/TEF ainda não existir (sem nova cobrança).'
-                        : 'EST legado/mock <strong>não</strong> será usado. Siga a ação indicada nos passos pendentes — não repita etapas incompatíveis.')))}
+                        : 'EST/devolução legado/mock <strong>não</strong> será usado. Siga a ação indicada nos passos pendentes — não repita etapas incompatíveis.')))))}
                 </div>
               </div>
 
               <div class="mb-3">
                 <div class="fw-bold mb-1">Passos pendentes</div>
-                ${alvoGoCompativel
+                ${alvoAutorizado
                   ? '<p class="small mb-0 text-success">Nenhum — caminho TEF-28 pronto para confirmação manual.</p>'
                   : renderPassosPendentes(passos)}
               </div>
 
               ${viaTef28 ? '' : renderRecuperacaoEstPreTx(status, vendaId, tefId)}
+              ${renderSincronizacaoPix(status, vendaId, tefId)}
               ${renderSincronizacaoCrtTef65(status, vendaId, tefId)}
 
               <div class="mb-3 border rounded p-2 bg-light">
                 ${renderSlot(status.slot_tef27 || status.diagnostico_tef28?.slot_tef27,
                   status.diagnostico_tef28?.slotId || status.tef28_menu?.slotId)}
-                ${status.diagnostico_tef28?.slotId !== 'TEF27-DEBITO'
+                ${viaPix
+                  ? `<hr class="my-2">${renderSlot(
+                    status.slot_tef27_pix || status.diagnostico_tef28?.slot_tef27_pix,
+                    'TEF27-PIX'
+                  )}`
+                  : (status.diagnostico_tef28?.slotId !== 'TEF27-DEBITO'
                   ? `<hr class="my-2">${renderSlot(
                     status.slot_tef27_debito || status.diagnostico_tef28?.slot_tef27_debito,
                     'TEF27-DEBITO'
                   )}`
-                  : ''}
+                  : '')}
               </div>
 
               ${(() => {
@@ -545,7 +612,7 @@
                     · intent: <code>${escapeHtml(status.driver_est?.intentAutorizado === true ? 'ok' : 'não')}</code>
                     · TX_START: <code>${escapeHtml(status.driver_est?.txStartAutorizado === true || status.driver_est?.segurancaTxStart?.autorizavel === true ? 'ok' : 'bloqueado')}</code>
                     · host: <code>${escapeHtml(String(status.driver_est?.nativeHostEstado || '—'))}</code>
-                    · Rota: <code>${escapeHtml(status.rota_est_tef28 || 'bloqueada')}</code>
+                    · Rota: <code>${escapeHtml(status.rota_devolucao_pix_tef28 || status.rota_est_tef28 || 'bloqueada')}</code>
                     · Autoexecução: <strong>não</strong>
                   </div>
                   ${status.driver_est?.segurancaTxStart?.motivo
@@ -558,7 +625,18 @@
 
               ${renderConsultaRuntimeReadOnly()}
 
-              ${alvoGoCompativel ? `
+              ${alvoPixAutorizado ? `
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="chkConfirmarOperadorEst">
+                <label class="form-check-label" for="chkConfirmarOperadorEst">
+                  Confirmo iniciar a devolução PIX TEF-28 (reversão da TEF vinculada; sem nova cobrança).
+                </label>
+              </div>
+              <div class="mb-2 small text-muted">
+                Slot: <code>TEF27-PIX</code>
+                · TEF: <code>${escapeHtml(String(tefId || status?.tef28_menu?.tefTransacaoId || '—'))}</code>
+                · NSU: <code>${escapeHtml(String(status?.tef_resumo?.nsu || '—'))}</code>
+              </div>` : (alvoGoCompativel ? `
               <div class="form-check mb-3">
                 <input class="form-check-input" type="checkbox" id="chkConfirmarOperadorEst">
                 <label class="form-check-label" for="chkConfirmarOperadorEst">
@@ -568,18 +646,20 @@
               <div class="mb-2 small text-muted">
                 Slot: <code>${escapeHtml(status?.tef28_menu?.slotId || 'TEF27-DEBITO')}</code>
                 · TEF: <code>${escapeHtml(String(tefId || status?.tef28_menu?.tefTransacaoId || '—'))}</code>
-              </div>` : (viaTef28 ? `
+              </div>` : (viaTef28 && !viaPix ? `
               <div class="alert alert-secondary small">
                 CRT sincronizado sem nova cobrança. EST permanece bloqueado para este alvo; a operação desta sprint termina aqui.
               </div>` : `
               <div class="alert alert-secondary small">
-                Ação EST permanece bloqueada até autorização TEF-28.
+                ${viaPix ? 'Ação de devolução PIX permanece bloqueada até sincronizar TEF27-PIX.' : 'Ação EST permanece bloqueada até autorização TEF-28.'}
                 ${passos.some((p) => p && p.acao === 'reconciliar_est_sem_tx')
                   ? 'Recupere com <strong>reconciliação TEF-34</strong> (sem sync CRT / sem nova tentativa EST). Depois atualize o diagnóstico.'
-                  : (passos.some((p) => p && p.acao === 'sincronizar_crt')
+                  : (passos.some((p) => p && p.acao === 'sincronizar_pix')
+                    ? 'Sincronize o PIX confirmado (sem nova cobrança) e atualize o diagnóstico.'
+                    : (passos.some((p) => p && p.acao === 'sincronizar_crt')
                     ? 'Se o vínculo venda/TEF ainda não existir, sincronize o CRT confirmado (sem nova cobrança) e atualize o diagnóstico.'
-                    : 'Atualize o diagnóstico após concluir a ação indicada nos passos pendentes.')}
-              </div>`)}
+                    : 'Atualize o diagnóstico após concluir a ação indicada nos passos pendentes.'))}
+              </div>`))}
 
               <div id="estPdvResultado" class="border rounded p-3 bg-light d-none"></div>
             </div>
@@ -591,11 +671,15 @@
                   : `<button type="button" class="btn btn-outline-secondary" id="btnAutorizarGoTef37" disabled title="GO já ${escapeHtml(extrairEstadoGo(goInfo))} — não reemitir">GO ${escapeHtml(extrairEstadoGo(goInfo))} — emissão bloqueada</button>`)
                 : ''}
               <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-              ${alvoGoCompativel
+              ${alvoPixAutorizado
+                ? (String(status.slot_tef27?.estado || status.slot_tef27_pix?.estado || status.diagnostico_tef28?.slot_tef27_pix?.estado || '') === 'CONCLUIDO'
+                  ? '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="Devolução PIX já concluída">Devolução concluída</button>'
+                  : '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv">Iniciar devolução PIX TEF-28</button>')
+                : (alvoGoCompativel
                 ? (String(status.slot_tef27?.estado || status.slot_tef27_debito?.estado || status.diagnostico_tef28?.slot_tef27?.estado || '') === 'CONCLUIDO'
                   ? '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="EST já concluído">EST concluído</button>'
                   : '<button type="button" class="btn btn-primary" id="btnIniciarEstPdv">Iniciar EST homologação TEF-28</button>')
-                : `<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="EST bloqueado para este alvo">EST bloqueado</button>`}
+                : `<button type="button" class="btn btn-primary" id="btnIniciarEstPdv" disabled title="${viaPix ? 'Devolução PIX bloqueada' : 'EST bloqueado para este alvo'}">${viaPix ? 'Devolução PIX bloqueada' : 'EST bloqueado'}</button>`)}
             </div>
           </div>
         </div>
@@ -609,12 +693,14 @@
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
     modal.show();
     notify(
-      alvoGoCompativel
+      alvoPixAutorizado
+        ? 'Diagnóstico PIX: caminho DEVOLUCAO_PIX autorizado (execução só com confirmação).'
+        : (alvoGoCompativel
         ? 'Diagnóstico EST: caminho TEF-28 autorizado (execução só com confirmação).'
-        : (viaTef28
+        : (viaTef28 && !viaPix
           ? 'CRT confirmado no ledger; EST permanece bloqueado para este alvo.'
-          : `Diagnóstico EST: ${motivo || 'bloqueado'} — veja os passos pendentes.`),
-      alvoGoCompativel ? 'info' : 'warning'
+          : `Diagnóstico ${viaPix ? 'PIX' : 'EST'}: ${motivo || 'bloqueado'} — veja os passos pendentes.`)),
+      alvoAutorizado ? 'info' : 'warning'
     );
 
     document.getElementById('btnAtualizarDiagEstPdv').addEventListener('click', () => {
@@ -760,6 +846,63 @@
           notify(`Falha na reconciliação: ${err && err.message ? err.message : err}`, 'danger');
         }
         btnReconciliar.disabled = false;
+      });
+    }
+
+    const btnSincronizarPix = document.getElementById('btnSincronizarPixTef28');
+    const msgSincronizarPix = document.getElementById('msgSincronizarPixTef28');
+    if (btnSincronizarPix) {
+      btnSincronizarPix.addEventListener('click', async () => {
+        const confirmado = document.getElementById('chkConfirmarSyncPixTef28')?.checked === true;
+        if (!confirmado) {
+          notify('Marque a confirmação para sincronizar o PIX aprovado.', 'warning');
+          return;
+        }
+        if (btnSincronizarPix.disabled || btnSincronizarPix.dataset.emAndamento === '1') return;
+        btnSincronizarPix.dataset.emAndamento = '1';
+        btnSincronizarPix.disabled = true;
+        try {
+          const { response, data } = await fetchJson(
+            '/tef/homologacao-tef28/sincronizar-pix-confirmado',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                slot_id: 'TEF27-PIX',
+                venda_id: Number(vendaId) || null,
+                tef_transacao_id: tefId != null ? Number(tefId) : null,
+                confirmacao_manual_operador: true
+              })
+            }
+          );
+          if (response.ok && data?.ok === true) {
+            if (msgSincronizarPix) {
+              msgSincronizarPix.innerHTML = `<span class="text-success">
+                PIX sincronizado no TEF27-PIX. Nenhuma cobrança ou devolução foi iniciada.
+                Use “Atualizar diagnóstico” e depois inicie a devolução PIX.
+              </span>`;
+            }
+            btnSincronizarPix.textContent = 'PIX sincronizado — atualizar diagnóstico';
+            notify('PIX confirmado sincronizado sem nova operação financeira.', 'success');
+          } else {
+            if (msgSincronizarPix) {
+              msgSincronizarPix.innerHTML = `<span class="text-danger">
+                ${escapeHtml(data?.mensagem || data?.codigo || `Falha HTTP ${response.status}`)}
+              </span>`;
+            }
+            btnSincronizarPix.disabled = false;
+            notify(data?.mensagem || 'Sincronização PIX recusada.', 'warning');
+          }
+        } catch (error) {
+          if (msgSincronizarPix) {
+            msgSincronizarPix.innerHTML = `<span class="text-danger">
+              ${escapeHtml(error && error.message ? error.message : error)}
+            </span>`;
+          }
+          btnSincronizarPix.disabled = false;
+          notify('Falha ao sincronizar PIX confirmado.', 'danger');
+        } finally {
+          btnSincronizarPix.dataset.emAndamento = '0';
+        }
       });
     }
 
@@ -1014,7 +1157,7 @@
     }
 
     const btnIniciar = document.getElementById('btnIniciarEstPdv');
-    if (alvoGoCompativel && btnIniciar) {
+    if (alvoAutorizado && btnIniciar) {
       btnIniciar.addEventListener('click', async () => {
         const confirmado = document.getElementById('chkConfirmarOperadorEst')?.checked;
         if (!confirmado) {
@@ -1025,9 +1168,13 @@
 
         btnIniciar.dataset.emAndamento = '1';
         btnIniciar.disabled = true;
-        const path = '/tef/homologacao-tef28/estorno/iniciar';
+        const path = alvoPixAutorizado
+          ? '/tef/homologacao-tef28/pix/devolucao'
+          : '/tef/homologacao-tef28/estorno/iniciar';
         const payload = {
-          slot_id: status?.tef28_menu?.slotId || 'TEF27-DEBITO',
+          slot_id: alvoPixAutorizado
+            ? 'TEF27-PIX'
+            : (status?.tef28_menu?.slotId || 'TEF27-DEBITO'),
           venda_id: Number(vendaId) || null,
           tef_transacao_id: tefId,
           confirmacao_manual_operador: true

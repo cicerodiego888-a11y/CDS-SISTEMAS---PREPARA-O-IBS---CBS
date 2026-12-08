@@ -755,38 +755,53 @@ async function inicializarContextoTerminalAntesDoModoFiscal() {
     }
 }
 
+let __cdsF12PdvSyncInFlight = false;
+let __cdsF12PdvCaixaAusenteAvisado = false;
+
 async function sincronizarEstadoF12Pdv(opcoes = {}) {
     if (!implantacaoPermiteFiscal() || typeof F12PolicyResolver === 'undefined') {
         return;
     }
-
-    const resolucao = await obterCaixaAtualParaF12();
-    if (!resolucao.ok || !resolucao.caixaId) {
-        console.warn('[F12] sincronização: caixa não identificado — mecanismo antigo ignorado.');
+    // Evita storm no event loop (TEF/PIX): sync concorrente + warn em loop travam o PDV.
+    if (__cdsF12PdvSyncInFlight) {
         return;
     }
+    __cdsF12PdvSyncInFlight = true;
+    try {
+        const resolucao = await obterCaixaAtualParaF12();
+        if (!resolucao.ok || !resolucao.caixaId) {
+            if (!__cdsF12PdvCaixaAusenteAvisado) {
+                __cdsF12PdvCaixaAusenteAvisado = true;
+                console.warn('[F12] sincronização: caixa não identificado — mecanismo antigo ignorado.');
+            }
+            return;
+        }
+        __cdsF12PdvCaixaAusenteAvisado = false;
 
-    const ativo = await F12PolicyResolver.resolveF12Estado(resolucao.caixaId);
-    if (ativo === null || typeof ativo === 'undefined') {
-        return;
-    }
+        const ativo = await F12PolicyResolver.resolveF12Estado(resolucao.caixaId);
+        if (ativo === null || typeof ativo === 'undefined') {
+            return;
+        }
 
-    const novoValor = ativo ? '1' : '0';
-    const anteriorEfetivo = typeof window !== 'undefined' ? window.__cdsF12EstadoEfetivo : undefined;
-    const estadoF12Mudou = typeof anteriorEfetivo === 'boolean' && anteriorEfetivo !== !!ativo;
+        const novoValor = ativo ? '1' : '0';
+        const anteriorEfetivo = typeof window !== 'undefined' ? window.__cdsF12EstadoEfetivo : undefined;
+        const estadoF12Mudou = typeof anteriorEfetivo === 'boolean' && anteriorEfetivo !== !!ativo;
 
-    aplicarModoFiscalLocal(novoValor, {
-        recarregar: estadoF12Mudou,
-        origemF12: true
-    });
+        aplicarModoFiscalLocal(novoValor, {
+            recarregar: estadoF12Mudou,
+            origemF12: true
+        });
 
-    if (estadoF12Mudou && opcoes.notificar) {
-        showNotification(
-            ativo
-                ? 'Modo fiscal ativado. Exibindo somente informações fiscais.'
-                : 'Modo completo ativado. Exibindo fiscal, não fiscal e total.',
-            'info'
-        );
+        if (estadoF12Mudou && opcoes.notificar) {
+            showNotification(
+                ativo
+                    ? 'Modo fiscal ativado. Exibindo somente informações fiscais.'
+                    : 'Modo completo ativado. Exibindo fiscal, não fiscal e total.',
+                'info'
+            );
+        }
+    } finally {
+        __cdsF12PdvSyncInFlight = false;
     }
 }
 

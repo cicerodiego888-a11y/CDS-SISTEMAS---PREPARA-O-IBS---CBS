@@ -1,0 +1,181 @@
+{
+  "geradoEm": "2026-12-08T17:57:46.579Z",
+  "sprint": "DESTAXA-PIX-13",
+  "somenteLeitura": true,
+  "db": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "config": {
+    "path": "C:\\ProgramData\\MercantilFiscal\\dados\\config\\configuracoes.json",
+    "pixQrLocalExibicaoJson": "TELA_DO_COMPUTADOR",
+    "lerPreferencia": "TELA_DO_COMPUTADOR",
+    "normalizaUiPinpadComputador": "TELA_DO_COMPUTADOR"
+  },
+  "parser": {
+    "emvTxt": {
+      "pixCopiaCola": "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-426614174000",
+      "pixQrPngBase64": null,
+      "exibirQrTela": true,
+      "tipoQr": "TXT"
+    },
+    "literalRtfDestaxa": {
+      "pixCopiaCola": null,
+      "pixQrPngBase64": null,
+      "exibirQrTela": false,
+      "tipoQr": null
+    },
+    "saidaRtfString": {
+      "pixCopiaCola": "QRCODE",
+      "pixQrPngBase64": null,
+      "exibirQrTela": true,
+      "tipoQr": "TXT"
+    }
+  },
+  "tef_transacoes_cols": [
+    "id",
+    "venda_id",
+    "tipo",
+    "valor",
+    "parcelas",
+    "status",
+    "provedor",
+    "adquirente",
+    "bandeira",
+    "nsu",
+    "autorizacao",
+    "codigo_transacao",
+    "codigo_resposta",
+    "mensagem_resposta",
+    "nfce_numero",
+    "nfce_chave",
+    "idempotency_key",
+    "comprovante_cliente",
+    "comprovante_estabelecimento",
+    "payload_retorno",
+    "data_hora",
+    "criado_em",
+    "atualizado_em",
+    "created_at",
+    "updated_at",
+    "reversao_executada",
+    "reversao_motivo",
+    "reversao_data",
+    "empresa_id",
+    "operador_id"
+  ],
+  "tef_transacoes_recentes": [
+    {
+      "id": 11,
+      "venda_id": 25,
+      "status": "pendente",
+      "tipo": "pix_tef",
+      "nsu": null,
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 17:50:03"
+    },
+    {
+      "id": 10,
+      "venda_id": 22,
+      "status": "estornada",
+      "tipo": "pix_tef",
+      "nsu": "27106",
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 16:36:02"
+    },
+    {
+      "id": 9,
+      "venda_id": 20,
+      "status": "aprovado",
+      "tipo": "pix_tef",
+      "nsu": "27105",
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 16:22:12"
+    },
+    {
+      "id": 8,
+      "venda_id": 18,
+      "status": "nao_realizada",
+      "tipo": "pix_tef",
+      "nsu": null,
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 15:29:45"
+    },
+    {
+      "id": 7,
+      "venda_id": 16,
+      "status": "nao_realizada",
+      "tipo": "pix_tef",
+      "nsu": null,
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 14:05:36"
+    },
+    {
+      "id": 6,
+      "venda_id": 14,
+      "status": "nao_realizada",
+      "tipo": "pix_tef",
+      "nsu": null,
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 13:48:51"
+    },
+    {
+      "id": 5,
+      "venda_id": 13,
+      "status": "aprovado",
+      "tipo": "cartao_credito",
+      "nsu": "3091",
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 00:32:26"
+    },
+    {
+      "id": 4,
+      "venda_id": 12,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "nsu": "3090",
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-08 00:00:06"
+    },
+    {
+      "id": 3,
+      "venda_id": 11,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "nsu": "3089",
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-07 23:55:52"
+    },
+    {
+      "id": 2,
+      "venda_id": 8,
+      "status": "aprovado",
+      "tipo": "cartao_debito",
+      "nsu": "3088",
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-12-07 22:46:16"
+    },
+    {
+      "id": 1,
+      "venda_id": null,
+      "status": "nao_realizada",
+      "tipo": "credito",
+      "nsu": null,
+      "mensagem": "",
+      "retorno": "",
+      "criado_em": "2026-10-30 21:43:07"
+    }
+  ],
+  "tef_logs_relevantes": [
+    {
+      "erro": "SQLITE_ERROR: no such column: evento"
+    }
+  ]
+}

@@ -34,17 +34,18 @@
     AGUARDANDO_COMUNICACAO: 'Aguardando comunicação…',
     AGUARDANDO_CARTAO: 'Insira ou aproxime o cartão.',
     DIGITE_SENHA: 'Digite a senha no terminal.',
-    PROCESSANDO: 'Pagamento em processamento…',
-    APROVADO: 'Pagamento aprovado — concluindo venda.',
-    NEGADO: 'Pagamento recusado — escolha outra forma de pagamento.',
-    CANCELADO: 'Pagamento cancelado — você pode tentar outra forma.',
-    VERIFICANDO: 'Resultado desconhecido — não tente cobrar novamente; verifique a operação.',
-    AUTORIZACAO_NAO_INICIADA: 'Pagamento não iniciado — escolha outra forma de pagamento.',
-    BLOQUEIO_UNKNOWN_FINAL: 'Resultado ainda desconhecido. A tentativa permanece bloqueada para evitar cobrança duplicada.',
+    PROCESSANDO: 'Aguardando pagamento...',
+    APROVADO: 'Pagamento confirmado!',
+    NEGADO: 'Pagamento não aprovado.',
+    CANCELADO: 'Pagamento cancelado.',
+    VERIFICANDO: 'Verificando pagamento anterior...',
+    AUTORIZACAO_NAO_INICIADA: 'Preparando pagamento PIX...',
+    BLOQUEIO_UNKNOWN_FINAL: 'Verificando pagamento anterior... Aguarde antes de tentar novamente.',
     PERSISTINDO_VENDA: 'Gravando a venda…',
     VINCULADO: 'Pagamento vinculado à venda…',
     CONCLUIDO: 'Venda concluída.',
-    FALHA_VENDA: 'Pagamento aprovado. Falha ao gravar a venda. A aprovação foi preservada.'
+    FALHA_VENDA: 'Pagamento confirmado! Falha ao gravar a venda — a aprovação foi preservada.',
+    CANCELANDO_PIX: 'Cancelando pagamento...'
   });
 
   const ORDEM = Object.freeze(ETAPAS.reduce((mapa, etapa, indice) => {

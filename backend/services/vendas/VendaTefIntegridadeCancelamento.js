@@ -83,13 +83,17 @@ function classificarEstadoFinanceiroTef(tefRow) {
   const status = normalizarStatus(tefRow.status);
   const payload = lerPayload(tefRow);
   const reconciliacao = payload.reconciliacao || null;
-  const estorno = payload.estorno || payload.cancelamento_financeiro || null;
+  const estorno = payload.estorno || payload.cancelamento_financeiro || payload.devolucao_pix || null;
   const financialState = String(
     reconciliacao?.financialState
       || estorno?.financialState
       || payload.financialState
       || ''
   ).toUpperCase();
+  // Coluna SoT: payload_retorno pode estar cifrado — reversao_executada libera cancelamento fiscal.
+  const reversaoExecutada = Number(tefRow.reversao_executada) === 1
+    || tefRow.reversao_executada === true
+    || tefRow.reversao_executada === '1';
 
   if (status === tefContrato.STATUS.PENDENTE
     || status === 'unknown'
@@ -110,7 +114,10 @@ function classificarEstadoFinanceiroTef(tefRow) {
   }
 
   if (status === tefContrato.STATUS.CANCELADO
+    || status === 'estornada'
+    || status === 'estornado'
     || financialState === 'CANCELLED'
+    || reversaoExecutada
     || estorno?.confirmado === true
     || estorno?.cancelConfirmed === true) {
     return {
@@ -210,7 +217,8 @@ async function listarTefsDaVenda(database, venda) {
   const tefId = venda?.tef_transacao_id != null ? Number(venda.tef_transacao_id) : null;
   const rows = await dbAll(
     database,
-    `SELECT id, venda_id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente, provedor, payload_retorno
+    `SELECT id, venda_id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente, provedor,
+            reversao_executada, reversao_motivo, reversao_data, payload_retorno
      FROM tef_transacoes
      WHERE venda_id = ?
         OR (? IS NOT NULL AND id = ?)

@@ -1,0 +1,32 @@
+{
+  "geradoEm": "2026-12-08T17:40:00.000Z",
+  "sprint": "DESTAXA-PIX-12",
+  "arquivo": "frontend/erp/js/configuracao_tef.js",
+  "aba": "Operações",
+  "rotulo": "Exibição adicional do QR Code no computador",
+  "opcoes": [
+    {
+      "value": "PINPAD",
+      "labelUI": "PINPAD",
+      "descricao": "Exibe o QR Code no PinPad. Não exibe adicionalmente no computador."
+    },
+    {
+      "value": "TELA_DO_COMPUTADOR",
+      "labelUI": "PINPAD + COMPUTADOR",
+      "descricao": "Exibe o QR Code no PinPad e também na tela do computador."
+    }
+  ],
+  "padrao": "PINPAD",
+  "chaveTecnica": "pixQrLocalExibicao",
+  "valoresInternosPreservados": ["PINPAD", "TELA_DO_COMPUTADOR"],
+  "registroExpresso": "O CDS controla somente a exibição adicional no computador. A exibição no PinPad é controlada pelo Client Destaxa.",
+  "prometeExclusividade": false,
+  "checks": {
+    "temRotuloAdicional": true,
+    "temOpcaoPinpadComputador": true,
+    "valueInternoTela": true,
+    "semExclusividade": true,
+    "registroExpresso": true
+  },
+  "ok": true
+}

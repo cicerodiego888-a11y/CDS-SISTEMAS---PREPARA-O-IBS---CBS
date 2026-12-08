@@ -32,10 +32,73 @@ function comSegurancaFinanceira(resultado) {
   };
 }
 
-function parseParametrosDestaxa(texto) {
-  const mapa = {};
-  if (!texto || !String(texto).trim()) return mapa;
-  for (const parte of String(texto).split(';')) {
+/** Chaves Destaxa que delimitam o fim do payload após `mensagem=QRCODE;`. */
+const CHAVES_DELIMITADOR_QRCODE = Object.freeze([
+  'tipo', 'timeout', 'chave', 'opcao', 'mascara'
+]);
+
+/**
+ * DESTAXA-PIX-14 — detecta envelope documentado `mensagem=QRCODE;<payload>;tipo=...`
+ * (ou `QRCODE;<payload>;...` no início). Não inventa payload; só separa segmentos.
+ * @returns {{ payload: string, prefixo: string, sufixo: string }|null}
+ */
+function detectarEnvelopeQrcodeDestaxa(texto) {
+  const bruto = String(texto || '');
+  if (!bruto.trim()) return null;
+
+  // `mensagem=QRCODE;<payload>;tipo=...` ou truncado `mensagem=QRCODE` / `mensagem=QRCODE;`
+  const reMensagem = /(?:^|;)\s*mensagem=QRCODE(?=;|$)/i;
+  const mMsg = reMensagem.exec(bruto);
+  if (mMsg) {
+    const aposMarcador = bruto.slice(mMsg.index + mMsg[0].length);
+    const apos = aposMarcador.startsWith(';') ? aposMarcador.slice(1) : aposMarcador;
+    // Se o próximo token já é chave=valor (payload ausente): mensagem=QRCODE;tipo=TXT
+    const reInicioChave = new RegExp(
+      `^(${CHAVES_DELIMITADOR_QRCODE.join('|')})=`,
+      'i'
+    );
+    if (reInicioChave.test(apos.trim())) {
+      return {
+        payload: '',
+        prefixo: bruto.slice(0, mMsg.index),
+        sufixo: apos.trim()
+      };
+    }
+    const reTerm = new RegExp(
+      `;(${CHAVES_DELIMITADOR_QRCODE.join('|')})=`,
+      'i'
+    );
+    const mTerm = reTerm.exec(apos);
+    const fimPayload = mTerm ? mTerm.index : apos.length;
+    return {
+      payload: apos.slice(0, fimPayload).trim(),
+      prefixo: bruto.slice(0, mMsg.index),
+      sufixo: mTerm ? apos.slice(mTerm.index + 1) : ''
+    };
+  }
+
+  const reBare = /^\s*QRCODE;/i;
+  const mBare = reBare.exec(bruto);
+  if (mBare) {
+    const apos = bruto.slice(mBare.index + mBare[0].length);
+    const reTerm = new RegExp(
+      `;(${CHAVES_DELIMITADOR_QRCODE.join('|')})=`,
+      'i'
+    );
+    const mTerm = reTerm.exec(apos);
+    const fimPayload = mTerm ? mTerm.index : apos.length;
+    return {
+      payload: apos.slice(0, fimPayload).trim(),
+      prefixo: '',
+      sufixo: mTerm ? apos.slice(mTerm.index + 1) : ''
+    };
+  }
+
+  return null;
+}
+
+function parseParesDestaxaSimples(texto, mapa) {
+  for (const parte of String(texto || '').split(';')) {
     const p = parte.trim();
     if (!p || !p.includes('=')) continue;
     const idx = p.indexOf('=');
@@ -44,6 +107,24 @@ function parseParametrosDestaxa(texto) {
     if (chave) mapa[chave] = valor;
   }
   return mapa;
+}
+
+function parseParametrosDestaxa(texto) {
+  const mapa = {};
+  if (!texto || !String(texto).trim()) return mapa;
+
+  // DESTAXA-PIX-14 — preservar segmentos do envelope QRCODE (payload ≠ marcador "QRCODE").
+  const envelope = detectarEnvelopeQrcodeDestaxa(texto);
+  if (envelope) {
+    parseParesDestaxaSimples(envelope.prefixo, mapa);
+    parseParesDestaxaSimples(envelope.sufixo, mapa);
+    mapa.mensagem = envelope.payload;
+    mapa.qrcode_envelope = true;
+    mapa.qrcode_payload = envelope.payload;
+    return mapa;
+  }
+
+  return parseParesDestaxaSimples(texto, mapa);
 }
 
 /**
@@ -209,22 +290,130 @@ function buildPixInput({ valorCentavos } = {}) {
 }
 
 /**
- * Extrai QR/string PIX da saída 99 (RTF §3: tipo TXT/PNG; mensagem = payload).
- * Campos oficiais usados: `mensagem`, `tipo` (via acao.tipoDado ou parametros.tipo).
- * Não inventa nomes além dos documentados.
- * @returns {{ pixCopiaCola: string|null, pixQrPngBase64: string|null, exibirQrTela: boolean, tipoQr: string|null }}
+ * Tokens de `tipo` Destaxa (aceita `|` ou `;`, ex.: TXT;PNG;TXT).
+ */
+function tokensTipoDadoQr(tipoBruto) {
+  return String(tipoBruto || '')
+    .toUpperCase()
+    .split(/[|;]/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Classifica payload QR já separado do marcador QRCODE.
+ * Não inventa EMV/PNG: só reconhece formatos explícitos / magic bytes.
+ */
+function classificarPayloadQrPix(payloadBruto, tipoBruto) {
+  const payload = String(payloadBruto == null ? '' : payloadBruto).trim();
+  const tokens = tokensTipoDadoQr(tipoBruto);
+  const sugerePng = tokens.includes('PNG');
+  const sugereTxt = tokens.includes('TXT');
+  const { TIPOS_DADO_COLETA_PIX_QR } = require('./destaxaConstantes');
+
+  if (!payload || /^QRCODE$/i.test(payload)) {
+    return {
+      pixCopiaCola: null,
+      pixQrPngBase64: null,
+      exibirQrTela: false,
+      tipoQr: null,
+      formatoDetectado: 'INVALIDO_MARCADOR_OU_VAZIO'
+    };
+  }
+
+  if (/^00020\d/.test(payload)) {
+    return {
+      pixCopiaCola: payload,
+      pixQrPngBase64: null,
+      exibirQrTela: true,
+      tipoQr: sugereTxt ? TIPOS_DADO_COLETA_PIX_QR.TXT : 'EMV',
+      formatoDetectado: 'EMV'
+    };
+  }
+
+  if (/^data:image\/png;base64,/i.test(payload) || /^iVBOR/i.test(payload)) {
+    const b64 = payload.replace(/^data:image\/png;base64,/i, '');
+    return {
+      pixCopiaCola: null,
+      pixQrPngBase64: b64 || null,
+      exibirQrTela: Boolean(b64),
+      tipoQr: TIPOS_DADO_COLETA_PIX_QR.PNG,
+      formatoDetectado: 'PNG_BASE64'
+    };
+  }
+
+  // PNG em hex (magic 89 50 4E 47) — mesma sequência de bytes; só muda encoding p/ data URL.
+  const hexCompacto = payload.replace(/\s+/g, '');
+  if (/^89504E47/i.test(hexCompacto) && /^[0-9A-Fa-f]+$/.test(hexCompacto) && hexCompacto.length % 2 === 0) {
+    try {
+      const b64 = Buffer.from(hexCompacto, 'hex').toString('base64');
+      return {
+        pixCopiaCola: null,
+        pixQrPngBase64: b64,
+        exibirQrTela: Boolean(b64),
+        tipoQr: TIPOS_DADO_COLETA_PIX_QR.PNG,
+        formatoDetectado: 'PNG_HEX'
+      };
+    } catch (_) {
+      return {
+        pixCopiaCola: null,
+        pixQrPngBase64: null,
+        exibirQrTela: false,
+        tipoQr: null,
+        formatoDetectado: 'PNG_HEX_INVALIDO'
+      };
+    }
+  }
+
+  if (sugerePng && /^[A-Za-z0-9+/=\s]+$/.test(payload) && payload.replace(/\s/g, '').length >= 32) {
+    const b64 = payload.replace(/\s/g, '');
+    return {
+      pixCopiaCola: null,
+      pixQrPngBase64: b64,
+      exibirQrTela: true,
+      tipoQr: TIPOS_DADO_COLETA_PIX_QR.PNG,
+      formatoDetectado: 'PNG_BASE64_TIPO'
+    };
+  }
+
+  if (sugereTxt) {
+    return {
+      pixCopiaCola: payload,
+      pixQrPngBase64: null,
+      exibirQrTela: true,
+      tipoQr: TIPOS_DADO_COLETA_PIX_QR.TXT,
+      formatoDetectado: 'TXT'
+    };
+  }
+
+  return {
+    pixCopiaCola: null,
+    pixQrPngBase64: null,
+    exibirQrTela: false,
+    tipoQr: null,
+    formatoDetectado: 'INVALIDO_OU_INCOMPLETO'
+  };
+}
+
+/**
+ * Extrai QR/string PIX da saída 99 (RTF §3 + envelope QRCODE;payload;tipo=...).
+ * Campos oficiais: `mensagem`, `tipo`. Não reconstrói PIX por inferência.
+ * @returns {{ pixCopiaCola: string|null, pixQrPngBase64: string|null, exibirQrTela: boolean, tipoQr: string|null, formatoDetectado?: string }}
  */
 function extrairQrPixDaAcao(acaoOuSaida = null) {
   const vazio = {
     pixCopiaCola: null,
     pixQrPngBase64: null,
     exibirQrTela: false,
-    tipoQr: null
+    tipoQr: null,
+    formatoDetectado: null
   };
   if (acaoOuSaida == null) return vazio;
 
   let acao = acaoOuSaida;
+  let saidaBruta = null;
   if (typeof acaoOuSaida === 'string') {
+    saidaBruta = acaoOuSaida;
     acao = parseAcaoSolicitada(acaoOuSaida);
   }
   if (!acao || typeof acao !== 'object') return vazio;
@@ -233,35 +422,35 @@ function extrairQrPixDaAcao(acaoOuSaida = null) {
     acao.tipoDado
     || acao.parametros?.tipo
     || ''
-  ).trim().toUpperCase();
-  const mensagem = String(acao.mensagem || '').trim();
+  ).trim();
+
+  let mensagem = String(
+    acao.parametros?.qrcode_payload
+    || acao.mensagem
+    || ''
+  ).trim();
+
+  // Se a ação ainda trouxe o marcador cru, tentar envelope na saída / mensagem.
+  if (!mensagem || /^QRCODE$/i.test(mensagem) || /^QRCODE;/i.test(mensagem)) {
+    const fonte = saidaBruta
+      || (acao.parametros && acao.parametros.saidaOriginal)
+      || (typeof acao.saida === 'string' ? acao.saida : null)
+      || (mensagem && /^QRCODE;/i.test(mensagem) ? mensagem : null);
+    if (fonte) {
+      const env = detectarEnvelopeQrcodeDestaxa(fonte);
+      if (env) {
+        mensagem = env.payload;
+        if (!tipoBruto && env.sufixo) {
+          const tmp = {};
+          parseParesDestaxaSimples(env.sufixo, tmp);
+          return classificarPayloadQrPix(mensagem, tmp.tipo || '');
+        }
+      }
+    }
+  }
+
   if (!mensagem) return vazio;
-
-  const { TIPOS_DADO_COLETA_PIX_QR } = require('./destaxaConstantes');
-  const ehTxt = tipoBruto === TIPOS_DADO_COLETA_PIX_QR.TXT
-    || tipoBruto.split('|').includes(TIPOS_DADO_COLETA_PIX_QR.TXT);
-  const ehPng = tipoBruto === TIPOS_DADO_COLETA_PIX_QR.PNG
-    || tipoBruto.split('|').includes(TIPOS_DADO_COLETA_PIX_QR.PNG);
-  const pareceEmvPix = /^00020\d/.test(mensagem);
-
-  if (ehPng) {
-    const b64 = mensagem.replace(/^data:image\/png;base64,/i, '');
-    return {
-      pixCopiaCola: null,
-      pixQrPngBase64: b64 || null,
-      exibirQrTela: Boolean(b64),
-      tipoQr: TIPOS_DADO_COLETA_PIX_QR.PNG
-    };
-  }
-  if (ehTxt || pareceEmvPix) {
-    return {
-      pixCopiaCola: mensagem,
-      pixQrPngBase64: null,
-      exibirQrTela: true,
-      tipoQr: ehTxt ? TIPOS_DADO_COLETA_PIX_QR.TXT : 'EMV'
-    };
-  }
-  return vazio;
+  return classificarPayloadQrPix(mensagem, tipoBruto);
 }
 
 /** True quando a ação 99 deve exibir QR PIX no PDV (ack vazio após exibir). */
@@ -393,9 +582,11 @@ function classificarCodigoTransacao(codigo, opcoes = null) {
  */
 function parseAcaoSolicitada(saidaBruta) {
   const parametros = parseParametrosDestaxa(saidaBruta);
+  // Envelope QRCODE: mensagem já é o payload; marcar COLETA mesmo se tipo vier ambíguo.
   const mensagem = parametros.mensagem || '';
   const temOpcao = Object.prototype.hasOwnProperty.call(parametros, 'opcao');
   const temTipo = Object.prototype.hasOwnProperty.call(parametros, 'tipo');
+  const temQrcodeEnvelope = parametros.qrcode_envelope === true;
   const chave = parametros.chave != null && String(parametros.chave).trim()
     ? String(parametros.chave).trim()
     : null;
@@ -417,7 +608,7 @@ function parseAcaoSolicitada(saidaBruta) {
     };
   }
 
-  if (temTipo || chave) {
+  if (temTipo || chave || temQrcodeEnvelope) {
     return {
       tipo: TIPOS_ACAO.COLETA,
       mensagem,
@@ -598,6 +789,8 @@ function classificarRetornoA1(origemApi, detalhes = {}) {
 
 module.exports = {
   parseParametrosDestaxa,
+  detectarEnvelopeQrcodeDestaxa,
+  classificarPayloadQrPix,
   buildTransactionInput,
   buildContinuaInput,
   buildCrtInput,

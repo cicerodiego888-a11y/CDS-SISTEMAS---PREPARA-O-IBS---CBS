@@ -235,26 +235,38 @@ function registrarHistorico(acao, observacao = '') {
   gravarLog(acao, observacao);
 }
 
+/** DESTAXA-PIX — evita disputa com TEF: retry curto em SQLITE_BUSY, sem flood no console. */
+function executarEscritaLicencaComRetry(sql, params, rotulo, tentativa = 0) {
+  db.run(sql, params, (err) => {
+    if (!err) return;
+    const busy = /SQLITE_BUSY|SQLITE_LOCKED/i.test(String(err.message || err.code || ''));
+    if (busy && tentativa < 4) {
+      setTimeout(() => executarEscritaLicencaComRetry(sql, params, rotulo, tentativa + 1), 75 * (tentativa + 1));
+      return;
+    }
+    if (busy) {
+      // Não competir com autorização TEF: falha silenciosa (não crítica ao PDV).
+      return;
+    }
+    console.error(`${rotulo}:`, err.message);
+  });
+}
+
 function registrarExecucao() {
   const agoraIso = formatarDataIso();
-  const sql = `INSERT INTO licenca_execucao (data_execucao) VALUES (?)`;
-  db.run(sql, [agoraIso], (err) => {
-    if (err) {
-      console.error('Erro ao registrar execução de licença:', err.message);
-    }
-  });
+  executarEscritaLicencaComRetry(
+    `INSERT INTO licenca_execucao (data_execucao) VALUES (?)`,
+    [agoraIso],
+    'Erro ao registrar execução de licença'
+  );
 }
 
 function atualizarUltimaVerificacao(id) {
   const agoraIso = formatarDataIso();
-  db.run(
+  executarEscritaLicencaComRetry(
     `UPDATE licenca SET ultima_verificacao = ?, updated_at = ? WHERE id = ?`,
     [agoraIso, agoraIso, id],
-    (err) => {
-      if (err) {
-        console.error('Erro ao atualizar última verificação da licença:', err.message);
-      }
-    }
+    'Erro ao atualizar última verificação da licença'
   );
 }
 
@@ -303,17 +315,27 @@ async function obterLicenca() {
           }
 
       if (!dataAlterada) {
-        db.run(
-          `UPDATE licenca SET status = ?, ultima_execucao = ?, updated_at = ? WHERE id = ?`,
-          [licenca.status, agoraIso, agoraIso, licenca.id],
-          (updateErr) => {
-            if (updateErr) {
-              console.error('Erro ao atualizar última execução da licença:', updateErr.message);
+        const aplicar = (tentativa) => {
+          db.run(
+            `UPDATE licenca SET status = ?, ultima_execucao = ?, updated_at = ? WHERE id = ?`,
+            [licenca.status, agoraIso, agoraIso, licenca.id],
+            (updateErr) => {
+              if (updateErr) {
+                const busy = /SQLITE_BUSY|SQLITE_LOCKED/i.test(String(updateErr.message || updateErr.code || ''));
+                if (busy && tentativa < 4) {
+                  setTimeout(() => aplicar(tentativa + 1), 75 * (tentativa + 1));
+                  return;
+                }
+                if (!busy) {
+                  console.error('Erro ao atualizar última execução da licença:', updateErr.message);
+                }
+              }
+              licenca.diasRestantes = diasRestantes;
+              resolve(licenca);
             }
-            licenca.diasRestantes = diasRestantes;
-            resolve(licenca);
-          }
-        );
+          );
+        };
+        aplicar(0);
       } else {
         licenca.diasRestantes = diasRestantes;
         resolve(licenca);

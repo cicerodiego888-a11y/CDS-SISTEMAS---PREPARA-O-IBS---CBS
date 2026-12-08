@@ -1,0 +1,44 @@
+{
+  "registradoEm": "2026-12-08T16:58:05.210Z",
+  "sprint": "DESTAXA-PIX-11",
+  "escopo": "cancelar NFC-e #8 apos devolucao PIX venda 22",
+  "ok": true,
+  "notaAntes": {
+    "id": 8,
+    "venda_id": 22,
+    "numero": 1000003,
+    "status": "autorizada",
+    "chave": "23261247627408000151650010010000031131906027"
+  },
+  "cancelamento": {
+    "dados": {
+      "cStatLote": "128",
+      "cStatEvento": "135",
+      "xMotivoEvento": "Evento registrado e vinculado a NF-e",
+      "protocoloCancelamento": "223261109835478",
+      "dataCancelamento": "2026-12-08T13:58:07-03:00"
+    },
+    "novoStatus": "cancelada",
+    "confirmado": true
+  },
+  "vendaDepois": {
+    "id": 22,
+    "codigo": "VND-PIXLOOP-20261208163135",
+    "status": "cancelada",
+    "status_pagamento": "quitada",
+    "cancelada": 1,
+    "tef_transacao_id": 10
+  },
+  "tefDepois": {
+    "id": 10,
+    "status": "estornada",
+    "nsu": "27106",
+    "tipo": "pix_tef"
+  },
+  "nfceDepois": {
+    "id": 8,
+    "status": "cancelada",
+    "chave_acesso": "23261247627408000151650010010000031131906027",
+    "protocolo": "223261109767018"
+  }
+}

@@ -20,13 +20,25 @@
       ? acao.opcoes.map((o) => String(o).trim()).filter(Boolean)
       : [];
     const tipoDado = acao.tipoDado || null;
-    const mensagem = String(acao.mensagem || '');
+    let mensagem = String(acao.mensagem || '');
+    // DESTAXA-PIX-14 — não usar marcador "QRCODE" isolado; preferir payload já extraído pelo backend.
+    if (/^QRCODE$/i.test(mensagem.trim())) {
+      mensagem = '';
+    }
     const tipoQr = String(tipoDado || '').toUpperCase();
+    const tokensTipo = tipoQr.split(/[|;]/).map((t) => t.trim()).filter(Boolean);
+    const ehPng = tokensTipo.includes('PNG') || tipoQr === 'PNG';
+    const ehTxt = tokensTipo.includes('TXT') || tipoQr === 'TXT';
+    const copiaCola = acao.pix_copia_cola
+      || (ehTxt && mensagem && !/^QRCODE$/i.test(mensagem) ? mensagem : null)
+      || (/^00020\d/.test(mensagem.trim()) ? mensagem : null);
+    const pngB64 = acao.pix_qr_png_base64
+      || (ehPng && mensagem && !/^QRCODE$/i.test(mensagem) && !/^00020\d/.test(mensagem)
+        ? mensagem
+        : null);
     const exibirQr = acao.exibir_qr_tela === true
-      || tipoQr === 'TXT'
-      || tipoQr === 'PNG'
-      || /^00020\d/.test(mensagem.trim())
-      || Boolean(acao.pix_copia_cola || acao.pix_qr_png_base64);
+      || Boolean(copiaCola)
+      || Boolean(pngB64);
     return {
       tipo,
       mensagem,
@@ -35,8 +47,8 @@
       mascara: acao.mascara || null,
       chave: acao.chave || null,
       timeout: acao.timeout || null,
-      pix_copia_cola: acao.pix_copia_cola || (exibirQr && tipoQr !== 'PNG' ? mensagem : null),
-      pix_qr_png_base64: acao.pix_qr_png_base64 || (tipoQr === 'PNG' ? mensagem : null),
+      pix_copia_cola: copiaCola,
+      pix_qr_png_base64: pngB64,
       exibir_qr_tela: exibirQr,
       reconhecida: tipo === TIPOS.DISPLAY || tipo === TIPOS.COLETA || tipo === TIPOS.OPCAO
     };
@@ -45,6 +57,114 @@
   function ehExibicaoQrPix(acao) {
     const a = normalizarAcao(acao);
     return a.exibir_qr_tela === true;
+  }
+
+  function normalizarLocalExibicaoQrPix(valor) {
+    const bruto = String(valor == null ? '' : valor).trim().toUpperCase();
+    const s = bruto.replace(/\s+/g, '_');
+    if (
+      s === 'TELA_DO_COMPUTADOR'
+      || s === 'TELA_COMPUTADOR'
+      || s === 'TELA'
+      || s === 'PINPAD_+_COMPUTADOR'
+      || s === 'PINPAD_COMPUTADOR'
+      || bruto === 'PINPAD + COMPUTADOR'
+      || bruto === 'TELA DO COMPUTADOR'
+    ) {
+      return 'TELA_DO_COMPUTADOR';
+    }
+    return 'PINPAD';
+  }
+
+  async function obterLocalExibicaoQrPix(contexto = {}) {
+    if (contexto.pixQrLocalExibicao != null) {
+      const local = normalizarLocalExibicaoQrPix(contexto.pixQrLocalExibicao);
+      contexto._pixQrLocalExibicaoDiag = {
+        ok: true,
+        fonte: 'contexto',
+        valor: local,
+        bruto: contexto.pixQrLocalExibicao
+      };
+      return local;
+    }
+    if (contexto._pixQrLocalExibicaoCache) {
+      return contexto._pixQrLocalExibicaoCache;
+    }
+    const apiUrl = contexto.apiUrl;
+    const token = contexto.token || '';
+    if (!apiUrl) {
+      contexto._pixQrLocalExibicaoDiag = {
+        ok: false,
+        fonte: 'sem_apiUrl',
+        fallback: 'PINPAD',
+        motivo: 'apiUrl ausente — compatibilidade PINPAD'
+      };
+      try {
+        console.warn('[DESTAXA-PIX-14] preferência QR: apiUrl ausente — fallback PINPAD');
+      } catch (_) { /* ignore */ }
+      return 'PINPAD';
+    }
+    try {
+      const response = await fetch(`${apiUrl}/tef/configuracao`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) {
+        contexto._pixQrLocalExibicaoDiag = {
+          ok: false,
+          fonte: 'GET /tef/configuracao',
+          httpStatus: response.status,
+          fallback: 'PINPAD',
+          motivo: 'HTTP não OK — não confundir com preferência explícita PINPAD'
+        };
+        try {
+          console.warn(
+            '[DESTAXA-PIX-14] preferência QR: GET /tef/configuracao HTTP',
+            response.status,
+            '— fallback PINPAD (compatibilidade)'
+          );
+        } catch (_) { /* ignore */ }
+        return 'PINPAD';
+      }
+      const data = await response.json().catch(() => null);
+      if (!data || typeof data !== 'object') {
+        contexto._pixQrLocalExibicaoDiag = {
+          ok: false,
+          fonte: 'GET /tef/configuracao',
+          httpStatus: response.status,
+          fallback: 'PINPAD',
+          motivo: 'JSON inválido'
+        };
+        try {
+          console.warn('[DESTAXA-PIX-14] preferência QR: JSON inválido — fallback PINPAD');
+        } catch (_) { /* ignore */ }
+        return 'PINPAD';
+      }
+      const local = normalizarLocalExibicaoQrPix(data.pixQrLocalExibicao);
+      contexto._pixQrLocalExibicaoCache = local;
+      contexto._pixQrLocalExibicaoDiag = {
+        ok: true,
+        fonte: 'GET /tef/configuracao',
+        valor: local,
+        bruto: data.pixQrLocalExibicao
+      };
+      return local;
+    } catch (err) {
+      contexto._pixQrLocalExibicaoDiag = {
+        ok: false,
+        fonte: 'GET /tef/configuracao',
+        fallback: 'PINPAD',
+        motivo: 'falha_comunicacao',
+        erro: err && err.message ? String(err.message) : 'erro'
+      };
+      try {
+        console.warn(
+          '[DESTAXA-PIX-14] preferência QR: falha de comunicação — fallback PINPAD',
+          err && err.message
+        );
+      } catch (_) { /* ignore */ }
+      return 'PINPAD';
+    }
   }
 
   function ehContinuidade(resultado) {
@@ -274,13 +394,19 @@
       passos += 1;
       const acao = normalizarAcao(atual.acao);
       if (acao.tipo === TIPOS.COLETA && ehExibicaoQrPix(acao)) {
-        // PIX-TEF-01 — exibe QR no modal de processamento e ack (displayAck); não chama /pix/*.
+        // DESTAXA-PIX-12 — displayAck sempre (PinPad via Client). CDS só decide canvas adicional no PC.
+        // PINPAD: sem modal PC. TELA_DO_COMPUTADOR (= PINPAD+COMPUTADOR na UI): exibirQrPix (payload DLL intacto).
+        const localQr = await obterLocalExibicaoQrPix(contexto);
         const ModalTef = root.PdvTefProcessamentoModal;
-        if (ModalTef && typeof ModalTef.exibirQrPix === 'function') {
+        if (localQr === 'TELA_DO_COMPUTADOR'
+          && ModalTef && typeof ModalTef.exibirQrPix === 'function') {
           ModalTef.exibirQrPix({
             pix_copia_cola: acao.pix_copia_cola || atual.pix_copia_cola,
             pix_qr_png_base64: acao.pix_qr_png_base64 || atual.pix_qr_png_base64,
-            mensagem: acao.mensagem
+            mensagem: acao.mensagem,
+            valor: contexto.valor != null ? contexto.valor : (atual.valor || atual.transacao_valor),
+            vendaId,
+            vendaCodigo: contexto.vendaCodigo || null
           });
         }
         try {
@@ -449,6 +575,8 @@
     normalizarAcao,
     ehContinuidade,
     ehExibicaoQrPix,
+    normalizarLocalExibicaoQrPix,
+    obterLocalExibicaoQrPix,
     validarResposta,
     ehColetaPinPad,
     solicitarRespostaOperador,

@@ -652,6 +652,37 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
       }
 
       await reconciliarSlotDestaxaDaVenda(vendaId, tefTransacaoId, 'confirmacao_comercial');
+
+      // Loop homologação PIX: após quitação NÃO destrói janela de estorno TEF-27.
+      // aposPixQuitadoPrepararProxima só rearma se DESTAXA_PIX_LOOP_SKIP_REFUND=1.
+      try {
+        const tipoTef = String(tef.tipo || forma || '').toLowerCase();
+        if (tipoTef.includes('pix')) {
+          const pixLoop = require('../tef/destaxa/destaxaPixLoopHomologacao');
+          if (typeof pixLoop.aposPixQuitadoPrepararProxima === 'function'
+            && pixLoop.loopAtivo() === true) {
+            setImmediate(() => {
+              pixLoop.aposPixQuitadoPrepararProxima({
+                vendaId,
+                tefTransacaoId
+              }).then((prep) => {
+                if (prep && prep.skipped === true) {
+                  console.log('[DESTAXA-PIX-LOOP] pós-quitação: estorno preservado', prep.codigo || null);
+                } else if (prep && prep.ok === true) {
+                  console.log('[DESTAXA-PIX-LOOP] próxima tentativa pronta', prep.alvo || null);
+                } else {
+                  console.warn('[DESTAXA-PIX-LOOP] prep pós-quitação', prep && prep.codigo);
+                }
+              }).catch((errPrep) => {
+                console.error('[DESTAXA-PIX-LOOP] falha pós-quitação', errPrep);
+              });
+            });
+          }
+        }
+      } catch (errLoop) {
+        console.error('[DESTAXA-PIX-LOOP] hook indisponível', errLoop);
+      }
+
       return res.status(200).json(respostaComFiscal);
     } catch (err) {
       try { await execAsync('ROLLBACK'); } catch (_) { /* ignore */ }

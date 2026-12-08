@@ -171,6 +171,75 @@ function listarTransacoesFinalizadas(callback) {
   return consultar();
 }
 
+/**
+ * DESTAXA-PIX-18 — uma página SELECT (cursor id ASC). Somente leitura.
+ */
+function listarTransacoesPixPaginaParaRecuperacaoCiclo(opcoes, callback) {
+  const cb = typeof opcoes === 'function' ? opcoes : callback;
+  const opts = typeof opcoes === 'function' ? {} : (opcoes || {});
+  if (typeof cb !== 'function') {
+    throw new TypeError('callback obrigatório');
+  }
+  const {
+    montarSqlPaginaPix
+  } = require('./destaxa/destaxaPixRecuperacaoConsulta');
+  const { sql, params } = montarSqlPaginaPix({
+    escopo: opts.escopo || 'todas',
+    afterId: opts.afterId,
+    pageSize: opts.pageSize
+  });
+  const db = obterDb();
+  const consultar = () => db.all(sql, params, (err, rows) => {
+    if (err) return cb(err, []);
+    return cb(null, rows || []);
+  });
+  if (typeof db.whenReady === 'function') {
+    return db.whenReady((erro) => (erro ? cb(erro, []) : consultar()));
+  }
+  return consultar();
+}
+
+/**
+ * DESTAXA-PIX-18 — SELECT completo paginado (abertas + resolvidas).
+ * Substitui LIMIT 200 DESC que omitia pendentes antigas.
+ * Somente leitura (sem mutação no banco oficial).
+ */
+function listarTransacoesPixParaRecuperacaoCiclo(callback, opcoes = {}) {
+  if (typeof callback !== 'function') {
+    throw new TypeError('callback obrigatório');
+  }
+  const {
+    coletarTodasPaginasPix,
+    PAGE_SIZE_PADRAO
+  } = require('./destaxa/destaxaPixRecuperacaoConsulta');
+
+  const pageSize = opcoes.pageSize || PAGE_SIZE_PADRAO;
+  const maxPaginas = opcoes.maxPaginas;
+  const escopos = opcoes.escopos || ['abertas', 'resolvidas'];
+
+  const fnPagina = ({ afterId, pageSize: size, escopo }) => new Promise((resolve, reject) => {
+    listarTransacoesPixPaginaParaRecuperacaoCiclo({
+      afterId,
+      pageSize: size,
+      escopo
+    }, (err, rows) => (err ? reject(err) : resolve(rows || [])));
+  });
+
+  Promise.resolve()
+    .then(() => coletarTodasPaginasPix({
+      fnPagina,
+      escopos,
+      pageSize,
+      maxPaginas
+    }))
+    .then((resultado) => {
+      const linhas = resultado.linhas || [];
+      linhas._metaConsultaPix = resultado.meta;
+      return callback(null, linhas);
+    })
+    .catch((err) => callback(err, []));
+}
+
 function listarIdsTransacoesComTentativaReconciliacao(callback) {
   const db = obterDb();
   const consultar = () => db.all(`
@@ -771,6 +840,8 @@ module.exports = {
   listarTransacoesPendentes,
   listarTransacoesComBloqueioFinanceiro,
   listarTransacoesFinalizadas,
+  listarTransacoesPixParaRecuperacaoCiclo,
+  listarTransacoesPixPaginaParaRecuperacaoCiclo,
   listarIdsTransacoesComTentativaReconciliacao,
   listarEvidenciasReconciliacao,
   listarEventosOperacaoExterna,

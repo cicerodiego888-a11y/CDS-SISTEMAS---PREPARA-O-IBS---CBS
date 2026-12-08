@@ -464,6 +464,12 @@ async function obterConfiguracao() {
   const registro = await repository.buscarConfiguracaoCompleta();
   const config = mapearConfiguracaoSaida(registro);
   const resultado = aplicarDefaultsSeVazio(config);
+  try {
+    const { lerPreferencia } = require('./pixQrLocalExibicaoPreferencia');
+    resultado.pixQrLocalExibicao = lerPreferencia();
+  } catch (_) {
+    resultado.pixQrLocalExibicao = 'PINPAD';
+  }
   logConfig('carregada', resultado);
   return resultado;
 }
@@ -526,11 +532,25 @@ async function salvarConfiguracao(payload) {
     }
     : payload;
 
+  // DESTAXA-PIX-11/12 — preferência QR adicional no PC (JSON avançado; sem coluna/schema TEF).
+  let pixQrLocalExibicao = 'PINPAD';
+  try {
+    const { gravarPreferencia, lerPreferencia } = require('./pixQrLocalExibicaoPreferencia');
+    if (campoDefinido(payloadFinal, 'pixQrLocalExibicao')) {
+      pixQrLocalExibicao = gravarPreferencia(payloadFinal.pixQrLocalExibicao);
+    } else {
+      pixQrLocalExibicao = lerPreferencia();
+    }
+  } catch (_) {
+    pixQrLocalExibicao = 'PINPAD';
+  }
+
   const dados = garantirAmbientePersistivel(mapearPayloadEntrada(payloadFinal, existente));
   const registro = await repository.salvarConfiguracaoCompleta(dados, {
     atualizar: Boolean(existente?.principal)
   });
   const config = mapearConfiguracaoSaida(registro);
+  config.pixQrLocalExibicao = pixQrLocalExibicao;
   logConfig('salva', config);
   return config;
 }

@@ -1,0 +1,804 @@
+Calibri;
+*Riched20 10.0.19041
+
+# **DESTAXA -** Dll
+
+# **Biblioteca de Integração Destaxa**
+
+Arquivos DLL 
+
+Arquivo Destaxa Client
+
+# **Sumário**
+
+1. Introdução
+
+2. Usando a biblioteca com fluxo simples
+
+3. Usando a DLL
+
+4. Interface da Biblioteca de Automação Comercial
+
+5. API iniciaClientDestaxa
+
+6. API iniciaTransacaoDestaxa
+
+7. API continuaTransacaoDestaxa
+
+8. API finalizaTransacaoDestaxa
+
+9. Códigos de Retorno
+
+10. Anexo I - Ações de coleta
+
+## **Introdução**
+
+A biblioteca de integração da Destaxa é um módulo construído para facilitar a integração da Automação Comercial com o Client Destaxa.
+
+Apesar de ser possível da Automação Comercial integrar diretamente com o Client Destaxa, este módulo simplifica a comunicação permitindo que se foque apenas no fluxo e regras de negócios enquanto mantém transparente todos os detalhes técnicos.
+
+Este documento apresenta o conjunto de funções, ou seja as APIs, disponíveis na biblioteca de integração que devem ser usadas na Automação Comercial. Sendo assim, este documento é um guia de abrange todos os aspectos e detalhes que servirá a Automação Comercial que deseja fazer uma integração simplificada com a Destaxa.
+
+### **Atenção**
+
+Para evitar o uso recorrente de termos que inevitavelmente serão repetidos várias vezes neste documento, a partir deste ponto, sempre que nos referirmos a biblioteca de integração, usaremos a palavra DLL. Descontando que o significado técnico de DLL (Dynamic Link Library) só faça sentido para ambiente Windows e que em ambientes unix like os arquivos que servem para o mesmo propósito são conhecidos como SO (Shared Object), o termo DLL é mais popular e acreditamos que sirva para o propósito e função da biblioteca de integração. Ou seja, uma biblioteca nativa, compilada e que pode ser carregada dinamicamente independe se o sistema operacional é Windows ou Linux.
+
+Além da DLL, também usaremos AC para automação comercial e Client quando nos referirmos a cliente de integração da Destaxa.
+
+## **Usando a biblioteca com fluxo**
+
+Abaixo o diagrama de fluxo de uso da DLL pela AC:
+
+!fluxo-transacoes-simples-dark.png
+
+Fluxo simples de uso da DLL
+
+Ao abrir o terminal, deve-se chamar a função `iniciaClientDestaxa()` para configurar corretamente a DLL.
+
+Sempre que realizar uma venda, a função `iniciaTransacaoDestaxa()` deve ser chamada indicando a necessidade de realizar uma transação. Enquanto houver necessidade de interação com a DLL, seja para mostrar texto na tela ou capturar digitação, a AC deve chamar `continuaTransacaoDestaxa()` quantas vezes forem necessárias até receber o comprovante, indicando aprovação, ou receber código de negação. Ao final, a AC deve confirmar ou cancelar a transação corrente chamando `finalizaTransacaoDestaxa()`.
+
+## **Usando a DLL**
+
+A DLL fornece quatro APIs para uso da AC. São elas `iniciaClientDestaxa`, `iniciaTransacaoDestaxa`, `continuaTransacaoDestaxa` e `finalizaTransacaoDestaxa`.
+
+A função `iniciaClientDestaxa` só precisa ser chamada uma única vez, durante a abertura do terminal, e é utilizada para iniciar a DLL com parâmetros de configuração. Para saber quais parâmetros de configuração, veja anexo I.
+
+Uma vez configurado, para iniciar uma transação, a AC executa `iniciaTransacaoDestaxa` passando parâmetros que indicam qual é o tipo de transação, tipo de pagamento, valor, etc. A função pode retornar `"00"` para indicar que a transação foi iniciada com sucesso e pode prosseguir com a confirmação, ou pode retornar `"99"`, indicando que há necessidade de interação chamando a `continuaTransacaoDestaxa`. A função `iniciaTransacaoDestaxa` também pode retornar outros código indicando algum erro. Veja tabela de códigos de retorno para mais detalhes.
+
+A AC deve chamar `continuaTransacaoDestaxa` até não haver mais necessidade de interação. Normalmente `continuaTransacaoDestaxa` fica dentro de um loop que continua até que o retorno seja diferente de `"99"`. Código `"99"` significa que o Client necessita que a AC realize alguma ação. Uma ação pode pode ser exibir um texto na tela, coletar um dado ou selecionar uma opção. Essas ações são diversas e dependem do tipo da transação e do serviço prestado pela Destaxa. Por exemplo, ao solicitar uma transação de compra com cartão de crédito, o Client pode solicitar a AC o número de parcelas ou exibir um texto pedindo a atenção do cliente para digitar a senha no Pinpad. Veja capitulo referente a API `continuaTransacaoDestaxa` e Anexo I mais detalhes.
+
+Quando `continuaTransacaoDestaxa` retorna `"00"` significa que a transação foi aprovada e todas as informações sobre a transação e sobre o comprovante estão disponíveis. Neste caso, `finalizaTransacaoDestaxa` deve ser chamada confirmando ou cancelando a transação. Caso `continuaTransacaoDestaxa` retorne um código diferente de `"00"`, significa que a transação foi reprovada e detalhes sobre o motivo podem ser consultadas no parâmetro de retorno.
+
+## **Interface da Biblioteca de Automação Comercial**
+
+Como dito no capítulo anterior, a DLL fornece quatro APIs para uso da AC:
+
+| **Nome** | **Descrição** |
+
+| --- | --- |
+
+| `void iniciaClientDestaxa(char *resultado, char *entrada, int tamanho_entrada)` | Inicia e configura a DLL |
+
+| `void iniciaTransacaoDestaxa(char *resultado, const char *operacao, char *entrada, int tamanho_entrada, char *saida, int *tamanho_saida)` | Inicia uma transação |
+
+| `void continuaTransacaoDestaxa(char *resultado, char *entrada, int tamanho_entrada, char *saida, int *tamanho_saida)` | Continua a transação corrente interativamente |
+
+| `finalizaTransacaoDestaxa(char *resultado, int confirmacao)` | Finaliza confirmando ou cancelando a transação |
+
+Para garantir compatibilidade com o maior número possível de linguagens de programação, os parâmetros esperado pelas as APIs são de tipos primitivos, `char *` ou `int`. O tipo `char *` é um array de bytes (valores entre 0-255 conforme tabela ASCII) que aponta para uma área de dados pré alocada na memória do computador. Em termos gerais, `char *` pode ser visto como uma string e a maioria das linguagens de programação possuem mecanismos para transformar o seu tipo próprio de string para o tipo `char *`. O tipo `int` é um inteiro de 32bits que podem guardar um número entre -2,147,483,648 até 2,147,483,647.
+
+Cada parâmetro tem o mesmo propósito independente da API chamada. Ou seja, o parâmetro `resultado` sempre conterá o código de retorno da função indicando sucesso, erro ou necessidade de ação. Isso é verdade para `iniciaClientDestaxa`, `iniciaTransacaoDestaxa` ou `continuaTransacaoDestaxa`.
+
+| **Parâmetro** | **Descrição** |
+
+| --- | --- |
+
+| `resultado` | Array de 2 bytes. Após a chamada da função que requer esse parâmetro, a AC deve sempre consultar o valor contido nela. Por exemplo, se `resultado` for `"00"`, significa que a execução da função foi sucesso. Mesmo se tratando de um parâmetro de retorno, `resultado` deve ser pré alocado pela AC. |
+
+| `entrada` | Array de bytes contendo os parâmetros de entrada. Exceto `finalizaTransacaoDestaxa`, as funções da DLL podem receber informações a respeito da transação em execução. Por exemplo, a AC talvez queira já informar o valor e a modalidade de uma transação de venda com cartão. Essas informações são passadas neste parâmetro. |
+
+| `tamanho_entrada` | Parâmetro do tipo `int` que contém o total de bytes da string contida em `entrada`. Tendo em vista que não é possível saber o tamanho de `char *`, a DLL consulta `tamanho_entrada` para isso. |
+
+| `saida` | Array de bytes previamente alocado pela AC e deve ter tamanho suficiente para receber os dados de saída. Algumas transações podem retornar dados muito grandes, por exemplo, imagem do QRCODE para pagamento com PIX. Neste caso sugerimos que `saida` tenha 99000 bytes. Este é um tamanho suficiente para todos os tipos de transações da Destaxa |
+
+| `tamanho_saida` | Parâmetro do tipo `int` que receberá o tamanho da string contida em `saida` após o retorno da função chamada. Ou seja, os parâmetro `saida` e `tamanho_saida` são preenchidos pela DLL contendo as informações de resposta da API chamada. Quando passar o parâmetro `tamanho_saida` certifique-se que ele informe o tamanho disponível em Bytes do campo `saida`. Isso é importante pois a DLL não sabe o tamanho real do parâmetro . |
+
+| `confirmacao` | Tipo `int` que indica se a transação deve ser confirmada (código 0) ou cancelada (código 9). |
+
+> Atenção: Existe um padrão de formatação para entrada e saída. Ambas contém um conjunto de chave e valor separados por ";". Exemplo: parametro1=valor1;parametro2=valor2;parametro3=valor3.
+
+> 
+
+> 
+
+> Detalhes sobre o que escrever em `entrada` e o que ler de `saida` serão apresentadas nos próximos capítulos.
+
+> 
+
+## **API iniciaClientDestaxa**
+
+Ela inicializa a DLL configurando os parâmetros mínimos necessários para o seu funcionamento.
+
+É por meio da API `iniciaClientDestaxa` que ativa/desativa logs, informa nome da aplicação, versão, porta de comunicação TCP e nome do host do Client (se for diferente da padrão), etc.
+
+### **Assinatura:**
+
+```
+
+    void iniciaClientDestaxa(
+
+        char *resultado,
+
+        char *entrada,
+
+        int tamanho_entrada
+
+    );
+
+```
+
+### **Parâmetros da função:**
+
+| **Nome** | **E/S** | **Tipo** | **Tamanho** | **Descrição** |
+
+| --- | --- | --- | --- | --- |
+
+| `resultado` | S | A | 2 | Resultado da execução da função. `"00"` Indica sucesso. Qualquer outro valor indica erro. Veja tabela de código de erro para mais detalhes. |
+
+| `entrada` | E | A | * | Parâmetros de configuração da DLL no formato chave=valor; chave=valor. Seu tamanho pode variar tendo em vista que muitos parâmetros são opcionais. |
+
+| `tamanho_entrada` | E | N | 32bits | Tamanho da string `entrada` |
+
+### **O Parâmetro `entrada`, aceita os seguintes valores:**
+
+| **Nome** | **Obrigatório** | **Descrição** |
+
+| --- | --- | --- |
+
+| `versao` | Sim | Versão da Aplicação Comercial |
+
+| `aplicacao` | Sim | Nome da Aplicação Comercial |
+
+| `estabelecimento` | Não | Código do estabelecimento cadastrado no V$Pague para o qual as transações serão realizadas |
+
+| `loja` | Não | Código da loja cadastrado dentro do estabelecimento no V$Pague para a qual as transações serão realizadas |
+
+| `terminal` | Não | Código do terminal cadastrado dentro da loja no V$Pague através do qual as transações serão realizadas. |
+
+| `aplicacao_tela` | Não | Informação a ser exibida na tela do Pinpad. Deve ter no máximo 32 posições |
+
+| `porta_comunicacao_cliente` | Não | Indica qual a porta para estabelecer conexão TCP com o Client. Se não informado, será usado a porta padrão |
+
+| `endereco_comunicacao_client` | Não | Nome do host ou IP para estabelecer conexão TCP com o Client. Se não informado, será usado o IP 127.0.0.1 |
+
+| `diretorio_trabalho` | Não | Qual diretório a DLL deverá usar para salvar logs e arquivos de status |
+
+| `nivel_log` | Não | Qual o nível de log será registrado. Valores de 5-0 correspondem a `FATAL`, `ERROR`, `WARN`, `INFO`, `DEBUG` e `TRACE` respectivamente. Se passar valor menor que 0, log será desativado. |
+
+| `nome_arquivo_log` | Não | Nome do arquivo que será usado para salvar os logs. Se não for informado, os logs não serão salvos em arquivo |
+
+| `tam_max_log` | Não | Tamanho máximo do arquivo de log. O tamanho deve ser informado em bytes. Caso não informado, o tamanho padrão é de 1MB. |
+
+| `total_bkp_log` | Não | Quando o arquivo chegar ao tamanho máximo, um backup será salvo. O total de arquivos de backups que a DLL irá manter é definido por este parâmetro. O valor padrão é de 5 arquivos de backups |
+
+Considerando que a versão da AC é 9.99, o nome da aplicação é AC Teste, e: 1. deseja habilitar logs apenas de nível ERROR e FATAL, parâmetro `entrada` deve conter:
+
+`versao=9.99;aplicacao=AC Teste;nivel_log=4`
+
+1. deseja mudar a porta para 12345 e desabilitar a geração de log:
+
+    
+
+    `versao=9.99;aplicacao=AC Teste;nivel_log=-1;porta_comunicacao_cliente=12345`
+
+    
+
+2. deseja informar para a DLL se conectar usando o IP 127.1.1.10:
+
+    
+
+    `versao=9.99;aplicacao=AC Teste;endereco_comunicacao_client=127.1.1.10`
+
+    
+
+## **API iniciaTransacaoDestaxa**
+
+Inicia uma transação.
+
+A primeira função a ser chamada sempre que a AC quer iniciar uma transação. É nela que informamos qual é o tipo de transação desejada e, caso deseje, outros parâmetros de entrada não obrigatórios.
+
+### **Assinatura:**
+
+```
+
+void iniciaTransacaoDestaxa(
+
+    char *resultado,
+
+    const char *operacao,
+
+    char *entrada,
+
+    int tamanho_entrada,
+
+    char *saida,
+
+    int *tamanho_saida);
+
+```
+
+### **Parâmetros da função:**
+
+| **Nome** | **E/S** | **Tipo** | **Tamanho** | **Descrição** |
+
+| --- | --- | --- | --- | --- |
+
+| `resultado` | S | A | 2 | Resultado da execução da função. `"00"` Indica sucesso. `"99"` indica que o Client necessita que a AC realize alguma ação. Qualquer outro valor indica erro. Veja tabela de código de erro para mais detalhes. |
+
+| `operacao` | E | A | 3 | Indica qual é o tipo de transação desejado. Veja tabela de operação abaixo. |
+
+| `entrada` | E | A | * | Formato chave=valor; chave=valor. O Parâmetro `entrada` complementa a transação com informações adicionais. |
+
+| `tamanho_entrada` | E | N | 32bits | Tamanho da string em `entrada` |
+
+| `saida` | S | A | * | Parâmetros de saída no formato chave=valor; chave=valor. |
+
+| `tamanho_saida` | S | N | 32bits | Tamanho da string em `saida` |
+
+### **Tabela de operações:**
+
+| **Código** | **Descrição** |
+
+| --- | --- |
+
+| `CRT` | Compra com cartão. |
+
+| `PIX` | Compra com PIX. |
+
+| `MOB` | Recarga de celular. |
+
+| `PRE` | Cartão Pré-Autorização |
+
+| `EST` | Estorno de transação. |
+
+| `CPF` | Usar Pinpad para solicitar digitação do CPF. |
+
+### **Parâmetro `entrada`:**
+
+Complementa a transação com informações adicionais. Não é obrigatório, entretanto, caso não seja passado alguma informação necessária para a transação, o Client retornará `"99"` solicitando a digitação dos dados necessários. Sendo assim, para as informações que o AC tem de antemão, como por exemplo o valor da transação, a modalidade de pagamento, etc. podem ser informados no parâmetro `entrada`.
+
+Algumas informações aceitas no parâmetro entrada:
+
+| **Nome** | **Descrição** |
+
+| --- | --- |
+
+| `transacao_pagamento` | Forma de pagamento. Pode ser: `A vista`, `Parcelado` ou `Pré-datado` |
+
+| `transacao_tipo_cartao` | `Débito` ou `Credito` |
+
+| `transacao_valor` | Deve ser maior que zero e contém o valor da transação a ser. Ex: `100.99` |
+
+| `transacao_parcela` | Quando informado, conterá a quantidade de parcelas. |
+
+| `transacao_financiado` | Aplica-se somente para `transacao_pagamento=Parcelado`. Quando especificado, poderá ser `Estabelecimento` ou `Administradora`. Conterá quem deve ser o financiador utilizado na transação solicitada.  |
+
+| `coleta_pinpad_formato` | Aplica-se somente para o fluxo de coleta CPF, sendo necessário enviar o valor `1` para seguir o fluxo atualizado de coleta.  |
+
+Considerando que operação é compra com cartão: 
+
+1. Será parcelado no crédito com valor de R$99.99, então: 
+
+`operacao="CRT"     
+
+entrada= "transacao_pagamento=Parcelado;transacao_parcela=2;transacao_financiado=Estabelecimento;transacao_tipo_cartao=Credito;transacao_valor=99.99"
+
+tamanho_entrada=81` 
+
+2. Se prefere que o Client solicite as demais informações necessárias, então `entrada` é: 
+
+`operacao="CRT"     entrada=""     tamanho_entrada=0`
+
+### **Parâmetro `saida`:**
+
+Contém as informações de saída enviada pelo Client relacionado a transação em andamento. Caso `resultado` seja `"00"`, saída conterá as informações de aprovação da transação. Por exemplo NSU, Comprovante, Código de autorização, etc:
+
+| **Nome** | **Descrição** |
+
+| --- | --- |
+
+| `transacao_nsu` | Número Sequencial Único (NSU) gerado pelo V$Pague usado para identificar uma transação dentro de uma rede em uma data especifica |
+
+| `transacao_codigo_vspague` | Código único de transação criado pelo sistema V$Pague |
+
+| `transacao_pagamento` | Forma de pagamento. Pode ser: `A vista`, `Parcelado` ou `Pré-datado` |
+
+| `transacao_autorizacao` | Código de autorização da transação gerada pela administradora. Para transações PIX, retornará o código txid (identificador de transação do PSP Recebedor). Este campo possibilita implementar a funcionalidade de conciliação de pagamentos |
+
+| `transacao_rede` | Rede responsável pelo roteamento e/ou execução da transação (ex.: Banrisul, Cielo, Redecard, Tecban, etc.), também conhecida como credenciadora. |
+
+| `transacao_comprovante_1via` | 1a via do comprovante da transação |
+
+| `transacao_comprovante_2via` | 2a via do comprovante da transação |
+
+| `transacao_vencimento` | Contém o vencimento da transação executada. |
+
+| `transacao_administradora` | Bandeira do cartão |
+
+| `transacao_identificacao` | Identificação da loja na rede onde a transação foi executada |
+
+| `transacao_valor` | Valor total da transação |
+
+| `transacao_tipo_cartao` | `Débito` ou `Credito` |
+
+| `transacao_data` | Data da transação |
+
+Quando `resultado` for `"99"`, o parâmetro `saída` conterá o as ações que o AC deve executar. Veja capitulo sobre a API `continuaTransacaoDestaxa` para mais detalhes.
+
+## **API continuaTransacaoDestaxa**
+
+Continua uma transação executando as ações solicitadas pelo Client.
+
+### **Assinatura:**
+
+```
+
+void continuaTransacaoDestaxa(
+
+    char *resultado,
+
+    char *entrada,
+
+    int tamanho_entrada,
+
+    char *saida,
+
+    int *tamanho_saida);
+
+```
+
+### **Parâmetros da função:**
+
+| **Nome** | **E/S** | **Tipo** | **Tamanho** | **Descrição** |
+
+| --- | --- | --- | --- | --- |
+
+| `resultado` | S | A | 2 | Ser o valor de `resultado` for igual a `"00"` indica que não há mais ações. Se for `"99"` a AC deve continuar executando as ações solicitadas. Qualquer outro valor indica erro. Veja tabela de código de erro para mais detalhes. |
+
+| `entrada` | E | A | * | Formato chave=valor; chave=valor. O Parâmetro `entrada` repassa para o Client o resultado da ultima ação solicitada. |
+
+| `tamanho_entrada` | E | N | 32bits | Tamanho da string em `entrada` |
+
+| `saida` | S | A | * | Caso `resultado` continue retornando `"99"`, `saida` terá as informações da nova ação a ser executada pela AC. Formato chave=valor; chave=valor. |
+
+| `tamanho_saida` | S | N | 32bits | Tamanho da string em `saida` |
+
+### **Parâmetro `entrada`:**
+
+Algumas ações que o Client pode solicitar é a captura de algum dado necessário para prosseguir com a transação. Por exemplo, o Client pode pedir para a AC digitar o valor da transação caso o mesmo não tenha sido passado previamente na API `iniciaTransacaoDestaxa`, ou solicitar o número de parcelas caso a compra seja parcelada. Quando o Client pedir uma coleta, a AC deve informar o dado coletado preenchendo o parâmetro `entrada` com o campo `"informacao=<VALOR_DIGITADO>"`.
+
+### **Parâmetro `saida`:**
+
+Quando `resultado` após uma chamada a `continuaTransacaoDestaxa` for `"99"`, o parâmetro `saida` conterá todas as informações necessárias para a AC executar uma ação.
+
+Uma ação pode ser mostrar uma mensagem na tela, digitar um valor ou escolher uma das opções disponíveis. Para todos esses cenários, o parâmetro `saida` deve ser consultado.
+
+| **Ação** | **descrição** | **Exemplo** |
+
+| --- | --- | --- |
+
+| Display | O Client pode solicitar a AC mostrar um determinado texto na tela. Isso possibilita o acompanhar o status da transação. O texto que deve ser impresso na tela vem no campo `mensagem` | `"mensagem=Insira/passe/aproxime o cartão"` `"mensagem=APROVADA 123456"` |
+
+| Coleta | Quando o Client solicita uma coleta, campo `tipo` estará presente em `saida`. O campo `tipo` indica qual o tipo de dado (texto, numero, etc) deve ser coletado. Além do `tipo`, `saida` também fornecerá os campos `mensagem` e `mascara`. Estes campos em conjunto permitirão que a AC monte uma tela para receber a coleta solicitada. | `"mensagem=Valor;tipo=N;mascara=.##"` |
+
+| Opção | Na ação opção o Client envia as opções possível no campo `opcao`. A AC usar essa informação para montar uma tela de modo que o operador possa escolher uma das opções possíveis. Além do campo `opcao`, o parâmetro `saida` também conterá o campo `mensagem` e `tipo`. E assim como na ação coleta, o AC pode usar essas informações para montar a tela de opção. | `"mensagem=Forma de Pagamento;opcao=Debito|Credito;tipo=X"` |
+
+Considerando que o Cliente solicitará a AC mostrar o texto Insira ou Passe o Cartão: 
+
+1. após chamar `continuaTransacaoDestaxa`, `resultado` deverá ser `"99"` e `saida` será `"mensagem=Insira ou Passe o Cartão"`. 
+
+2. após a AC imprimir na tela a mensagem, deve chamar `continuaTransacaoDestaxa` novamente, o parâmetro `entrada` deve ser passado vazio e a AC deve aguardar o fim da chamada.
+
+ 3. quando `continuaTransacaoDestaxa` finalizar e o Client pedir uma ação de coleta, `resultado` deverá ser `"99"` e saída `"mensagem=Digite o valor;tipo=N;mascara=.##"` 
+
+4. a AC, após coleta via tela do valor de R$135.90 , deve chamar `continuaTransacaoDestaxa` preenchendo com `"informacao=135.00"` o parâmetro `entrada`. 5. este ciclo contínua até que `resultado` seja diferente de `"99"`.
+
+Para mais detalhes sobre os campos de coleta, veja Anexo I.
+
+## **API finalizaTransacaoDestaxa**
+
+Conclui a transação corrente. A API `finalizaTransacaoDestaxa` deve ser chamada após a AC realizar a impressão dos comprovantes, confirmando a transação. 
+
+### **Assinatura:**
+
+```
+
+void finalizaTransacaoDestaxa(
+
+    char *resultado,
+
+    int confirmacao);
+
+```
+
+### **Parâmetros da função:**
+
+| **Nome** | **E/S** | **Tipo** | **Tamanho** | **Descrição** |
+
+| --- | --- | --- | --- | --- |
+
+| `resultado` | S | A | 2 | Resultado da execução da função. `"00"` Indica sucesso. Qualquer outro valor indica erro. Veja tabela de código de erro para mais detalhes.. |
+
+| `confirmacao` | E | N | 32bits | Código da confirmação. Quando `0` indica que o Client pode confirmar as transações, se for `9`, então o cancelamento será executado. |
+
+A API `finalizaTransacaoDestaxa` pode ser chamada a qualquer momento caso a AC deseja cancelar a transação corrente e interromper o fluxo. Para isso, o código de confirmação deve ser `9`.
+
+## **Códigos de Retorno do parâmetro `resultado`**
+
+A tabela abaixo lista todos os possíveis códigos retornados pelas funções da DLL no parâmetro `resultado`:
+
+| **Código** | **Descrição** |
+
+| --- | --- |
+
+| `00` | API executada com sucesso. |
+
+| `03` | Transação cancelada pelo operador. |
+
+| `04` | Transação cancelada pelo cliente. |
+
+| `05` | Dados coletados insuficientes ou inválidos |
+
+| `06` | Problemas entre o V$PagueClient e V$PagueServer. |
+
+| `07` | Problemas entre o V$PagueServer e a Rede. |
+
+| `08` | Tempo limite de espera excedido. |
+
+| `09` | Transação cancelada pelo Client. |
+
+| `99` | Cliente solicita uma ação da AC. Pode ser imprimir um texto na tela ou realizar uma coleta |
+
+| `FF` | Parâmetros passados para a API são inválidos. |
+
+| `F0` | A chamada a API é invalida. Este erro pode acontecer quando chamar alguma API na sequencia errada. |
+
+| `F1` | Erro de comunicação com o Client. |
+
+| `F2` | Erro interno da DLL. Este erro indica falta de recursos para alocar memória ou de disco. |
+
+| `FE` | Erro não identificado ou inesperado. |
+
+| `A0` | Uma ou mais transação não foi confirmada corretamente. Será necessário verificar os logs para mais detalhes. |
+
+| `A1` | Existem transações não confirmada. Será necessário que as confirme ou cancele antes de iniciar novas transações. |
+
+## **Anexo I - Ações de coleta**
+
+### **campo `tipo`**
+
+Enviado pelo Client para a AC sempre quando for coletar alguma informação, e conterá o tipo de informação a ser coletada:
+
+| **Tipo** | **Descrição** |
+
+| --- | --- |
+
+| `*` | Não exibível podendo ser alfanumérico ou caractere especial |
+
+| `A` | Alfabético |
+
+| `D` | `Data/hora | |`N`| Numérico com casas decimais ou não | |`X` |
+
+### **campo `opcao`**
+
+Quando informado conterá a lista com as opções permitidas para seleção. Uma delas deverá ser selecionada. Os valores serão separados pelo caractere `|`.
+
+### **campo `chave`**
+
+Quando solicitado a coleta de alguma informação o campo `chave` conterá a palavra-chave referente à informação que está sendo coletada.
+
+### **campo `timeout`**
+
+Indica o tempo máximo em segundos que o Client aguardará a resposta do AC. Se o tempo for ultrapassado a transação será cancelada.
+
+### **campo `informacao`**
+
+Contém a informação coletada pela Aplicação Comercial
+
+### **campo `mascara`**
+
+Máscara de coleta que determinará também o tamanho máximo da informação. Os 3 pontos () indica tamanho variável:
+
+1. `...*` - Utilizado na coleta de informações confidenciais. A cada caractere digitado deve ser exibido um asterisco (*) na tela.
+
+2. `X...X` - Utilizado na coleta de campos alfabéticos e alfanuméricos.
+
+3. `dd?MM?y...y hh?mm?ss?SSS` - Utilizado na coleta de data e/ou hora:
+
+    - dd é o dia do mês;
+
+    - MM é o mês;
+
+    - yy é o ano;
+
+    - hh é a hora;
+
+    - mm é o minuto;
+
+    - ss é o segundo;
+
+    - SSS são os milésimos de segundos;
+
+    - ? qualquer símbolo delimitador;
+
+4. `###...##.#...#` - Utilizado na coleta de campos numéricos. A máscara constitui de # para os digitos numéricos (0 a 9), e do . para indicar a possibilidade de casas decimais:
+
+    - ###.## indica que o valor deve ter no máximo 3 casas inteiras e 2 decimais;
+
+    - ### indica que o valor deve ter no máximo 3 casas inteiras;
+
+    -   indica que o valor pode ter quantidade ilimitada de casas;
+
+    - . indica que o valor pode ter quantidade ilimitada de casas inteiras e casas decimais;
+
+    - .## indica que o valor pode ter quantidade ilimitada de casas inteiras e até 2 casas decimais;
+
+    - #. indica que o valor pode ter quantidade de até 1 casa inteira e quantidade ilimitada de casas decimais;
+
+5. `x...A?a...N?x...N?n...X`Utilizado para coleta de campos alfanuméricos com predefinição do tipo do dado para cada posição. O caractere maiúsculo indica a obrigatoriedade de preenchimento e o minúsculo não. Pode-se inserir caracteres especiais na máscara para auxiliar no entendimento. Onde:
+
+    - A ou a é um caractere alfabético;
+
+    - H ou h é um caractere hexadecimal (0 a 9 e A a F);
+
+    - N ou n é um caractere numérico;
+
+    - X ou x é um caractere alfanumérico;
+
+    - ? qualquer símbolo especial a ser apresentado com a máscara para auxiliar o entendimento do usuário.
+
+Quando `mascara` não for informado, as máscaras padrões para `tipo` serão:
+
+- - Não exibível com tamanho ilimitado;
+
+- `A` - Letras com tamanho ilimitado;
+
+- `D` - Data no formato dd/MM/yy;
+
+- `N` - Numérico no formato .;
+
+- `X` - Alfanumérico com tamanho ilimitado.
+
+---
+
+# **Exemplos de Transações e Fluxos Práticos**
+
+Abaixo, detalhamos os fluxos mais comuns de integração com a DLL, demonstrando a sequência exata de chamadas e retornos.
+
+> **Dica de Leitura:** Em todos os fluxos, sempre que a DLL retornar o Código `99`, significa que a Automação Comercial (AC) deve ler o parâmetro **Resposta** (`saida`), interagir com o usuário (seja exibindo uma mensagem ou coletando um dado) e, em seguida, chamar a função `continuaTransacaoDestaxa`.
+
+> 
+
+### **1. Requisição Completa (Cartão Vender)**
+
+Neste fluxo, a Automação já envia todas as informações necessárias na primeira chamada, reduzindo a quantidade de interações (coletas) com o operador.
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `transacao_tipo_cartao=Credito;
+
+transacao_pagamento=A vista;
+
+transacao_valor=10.00` | `99` | `mensagem=APROXIME, INSIRA OU PASSE O CARTAO;
+
+chave=transacao_cartao_numero;
+
+timeout=5` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=AGUARDE A SENHA` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Solicitando autorizacao, aguarde...;
+
+timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=APROVADA 123456;
+
+timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `00` | Dados da transação aprovada (NSU, Autorização, Comprovantes 1ª e 2ª via). |
+
+| `finalizaTransacaoDestaxa` | `0` (Confirma a venda) | `00` | Transação confirmada e finalizada no Client. |
+
+---
+
+### **1.1 Negada - Cartão Vender**
+
+Cenário onde a Automação já envia todas as informações necessárias na primeira chamada, porém recebe um retorno negativo da DLL, encerrando o fluxo sem a necessidade de chamar o método `finalizaTransacaoDestaxa` .
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `transacao_tipo_cartao=Credito;
+
+transacao_pagamento=A vista;
+
+transacao_valor=10.00` | `99` | `mensagem=APROXIME, INSIRA OU PASSE O CARTAO;
+
+chave=transacao_cartao_numero;
+
+timeout=5` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=AGUARDE A SENHA` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Solicitando autorizacao, aguarde...;
+
+timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `09` | `mensagem=Transação Negada` |
+
+---
+
+### **2. Requisição Incompleta (Coleta durante o fluxo transacional)**
+
+Neste exemplo, a Automação inicia a venda apenas com o valor, forçando a DLL a solicitar o tipo de cartão e a forma de pagamento.
+
+> **Observação Importante:** Mesmo que a sua Automação envie sempre todas as informações na chamada inicial (como no fluxo 1), é **obrigatório** implementar este fluxo de coleta contínua. Caso um novo produto ou regra de negócio desça no número lógico do terminal em produção, a DLL solicitará novas informações (código `99`). Se a automação não estiver preparada para exibir essas coletas em tela, o terminal ficará travado.
+
+> 
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `transacao_valor=10.00` | `99` | `mensagem=Tipo do Cartao;
+
+opcao=Credito;Debito;
+
+chave=transacao_tipo_cartao;
+
+tipo=X;
+
+timeout=120` |
+
+| `continuaTransacaoDestaxa` | `informacao=Credito` | `99` | `mensagem=APROXIME, INSIRA OU PASSE O CARTAO;chave=transacao_cartao_numero;timeout=5` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Forma de Pagamento;opcao=1-A vista;2-Financ.Adm.;3-Financ.Loja;chave=transacao_pagamento;tipo=X;timeout=120` |
+
+| `continuaTransacaoDestaxa` | `informacao=1-A vista` | `99` | `mensagem=AGUARDE A SENHA` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Solicitando autorizacao, aguarde...;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=APROVADA 123456;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `00` | Dados da transação aprovada (NSU, Autorização, Comprovantes). |
+
+| `finalizaTransacaoDestaxa` | `0` | `00` | Transação confirmada e finalizada no Client. |
+
+---
+
+### **3. Requisição Carteira Digital (Digital Pagar - PIX)**
+
+Fluxo para pagamento via PIX, onde a automação deve extrair a string do QrCode e exibi-la em tela.
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `transacao_valor=10.00` (operação PIX) | `99` | `mensagem=Solicitando autorizacao, aguarde...;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=QRCODE;89504E...;tipo=TXT;PNG;TXT` 
+
+(AC deve renderizar o QRCode retornado) |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Transacao aprovada.;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `00` | Dados da transação PIX (NSU, Comprovantes com texto PIX - Via Estabelecimento/Cliente). |
+
+| `finalizaTransacaoDestaxa` | `0` | `00` | Transação confirmada e finalizada no Client. |
+
+---
+
+### **4. Cancelamento de Transação (Enviando todas as informações)**
+
+Fluxo rápido para estorno, onde a AC já possui em banco de dados a Data e o NSU original da transação a ser cancelada.
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `transacao_data=2026-03-10;
+
+transacao_nsu=079321;
+
+transacao_valor=10.00` | `99` | `mensagem=Confirma o cancelamento desta transacao ?...;opcao=Sim;Nao;tipo=X` |
+
+| `continuaTransacaoDestaxa` | `informacao=Sim` | `99` | `mensagem=Solicitando autorizacao, aguarde...;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=O cancelamento do PIX foi concluido e o pagamento foi devolvido.;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `00` | Dados do cancelamento (NSU de cancelamento e comprovantes de estorno). |
+
+| `finalizaTransacaoDestaxa` | `0` | `00` | Estorno confirmado. |
+
+---
+
+### **5. Cancelamento de Transação (Coletando informações / Menu TEF)**
+
+Ideal para fluxos de "Menu TEF Administrativo", onde o operador digita a data, NSU e valor manualmente via tela para localizar o estorno.
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | *(Apenas instrução da operação de estorno)* | `99` | `mensagem=Data Transacao Original;mascara=dd/MM/yy;chave=transacao_data;tipo=D;timeout=120` |
+
+| `continuaTransacaoDestaxa` | `informacao=10/03/26` | `99` | `mensagem=Numero do Documento;chave=transacao_nsu;tipo=N;timeout=120` |
+
+| `continuaTransacaoDestaxa` | `informacao=054312` | `99` | `mensagem=Valor da Transacao;mascara=.##;chave=transacao_valor;tipo=N;timeout=120` |
+
+| `continuaTransacaoDestaxa` | `informacao=10.00` | `99` | `mensagem=APROXIME, INSIRA OU PASSE O CARTAO;chave=transacao_cartao_numero;timeout=5` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Confirma o cancelamento desta transacao ?...;opcao=Sim;Nao;tipo=X` |
+
+| `continuaTransacaoDestaxa` | `informacao=Sim` | `99` | `mensagem=Processando o cartao com CHIP` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=Solicitando autorizacao, aguarde...;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `99` | `mensagem=CANCELAMENTO OK;timeout=120` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `00` | Dados do cancelamento e comprovantes. |
+
+| `finalizaTransacaoDestaxa` | `0` | `00` | Estorno confirmado. |
+
+---
+
+### **6. Coleta de CPF via Pinpad (Novo Fluxo)**
+
+Fluxo exclusivo para solicitar a digitação do CPF do cliente de forma segura diretamente no Pinpad (Ideal para Menu TEF).
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `coleta_pinpad_formato=1;` | `99` | `mensagem=AGUARDE DIGITACAO NO PINPAD` |
+
+| `continuaTransacaoDestaxa` | *(vazio)* | `00` | `informacao=53926584125` (Retorna o CPF digitado pelo cliente no Pinpad). |
+
+| `finalizaTransacaoDestaxa` | `0` | `00` | Encerra o fluxo de coleta. |
+
+---
+
+### **7. Aborte da Leitura do Cartão com Venda Digitada Habilitada**
+
+Demonstra o processo de interrupção (aborte) de uma transação pelo operador no momento em que o sistema aguarda a passagem ou inserção do cartão.
+
+> **Observação Importante: Mesmo que o cliente não utilize esse fluxo em produção, é de extrema importância implementar seu tratamento, pois algumas Adquirentes descem na carga.**
+
+> 
+
+| **Chamada** | **Entrada (entrada)** | **Código de Retorno** | **Resposta (saida) / Ação Exigida** |
+
+| --- | --- | --- | --- |
+
+| `iniciaTransacaoDestaxa` | `transacao_valor=1.00;
+
+transacao_parcela=1;
+
+transacao_tipo_cartao=Credito...` | `99` | `mensagem=Aguarde a passagem/insercao/aproximacao do cartao no PIN-Pad.;chave=transacao_cartao_numero` |
+
+| `finalizaTransacaoDestaxa` | `9` 
+
+(Operador clica em Cancelar na tela da AC) | `99` | **Atenção!** O Client não aborta imediatamente. Ele exige confirmação de segurança |
+
+| `continuaTransacaoDestaxa` |  | `99` |  `mensagem=<SIM> CANCELAR, <NAO> LER;opcao=Sim;Nao;Digitar` |
+
+| `continuaTransacaoDestaxa` | `informacao=Sim` | `00` | O Client confirmará o aborte da transação e encerrará o loop. |
+
+| `finalizaTransacaoDestaxa` | `0` | `00` | Encerra o fluxo de coleta. |
+
+---
+
+ 

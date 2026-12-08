@@ -53,7 +53,9 @@ const DEFAULT = {
   licenca_whatsapp_url: '',
   licenca_mensagem_renovacao: MENSAGEM_RENOVACAO_PADRAO,
   // Hotfix RC1.3 — plano exibido na Barra de Status (opcional; senão deriva do tipo)
-  licenca_plano: ''
+  licenca_plano: '',
+  // DESTAXA-PIX-11/12 — exibição adicional do QR no PC (PINPAD | TELA_DO_COMPUTADOR=PINPAD+COMPUTADOR)
+  pixQrLocalExibicao: 'PINPAD'
 };
 
 const TIPOS = ['ERP_SEM_FISCAL', 'ERP_FISCAL', 'ERP_MULTICAIXA'];
@@ -329,6 +331,16 @@ function normalizeConfig(obj) {
     licenca_whatsapp_url: String(obj?.licenca_whatsapp_url || '').trim(),
     licenca_mensagem_renovacao: normalizeLicencaMensagem(obj?.licenca_mensagem_renovacao),
     licenca_plano: String(obj?.licenca_plano || '').trim(),
+    pixQrLocalExibicao: (() => {
+      try {
+        const {
+          normalizarLocalExibicaoQrPix
+        } = require('./tef/pixQrLocalExibicaoPreferencia');
+        return normalizarLocalExibicaoQrPix(obj?.pixQrLocalExibicao);
+      } catch (_) {
+        return DEFAULT.pixQrLocalExibicao;
+      }
+    })(),
     ...normalizePadraoFiscal(obj)
   };
 }
@@ -663,6 +675,9 @@ function saveConfig(obj) {
     licenca_plano: Object.prototype.hasOwnProperty.call(obj || {}, 'licenca_plano')
       ? validation.config.licenca_plano
       : (current.licenca_plano || ''),
+    pixQrLocalExibicao: Object.prototype.hasOwnProperty.call(obj || {}, 'pixQrLocalExibicao')
+      ? validation.config.pixQrLocalExibicao
+      : (current.pixQrLocalExibicao || DEFAULT.pixQrLocalExibicao),
     imprimir_comprovante_entrega: pickBool(obj, 'imprimir_comprovante_entrega', validation.config, current),
     imprimir_comprovante_prestacao: pickBool(obj, 'imprimir_comprovante_prestacao', validation.config, current),
     imprimir_danfe_nfce_entrega: pickBool(obj, 'imprimir_danfe_nfce_entrega', validation.config, current),

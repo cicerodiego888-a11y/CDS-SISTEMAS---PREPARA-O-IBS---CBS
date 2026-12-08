@@ -25,7 +25,8 @@ const TEF_CAMPOS_POR_ABA = {
     pinpad: ['pinpadHabilitado', 'pinpadModelo', 'fabricante', 'modelo', 'tipoConexao', 'portaCom', 'pinpadIp', 'pinpadPorta', 'serial'],
     operacoes: [
         'debito', 'creditoAvista', 'creditoParcelado', 'voucher',
-        'pix', 'cancelamento', 'reimpressao', 'preAutorizacao'
+        'pix', 'cancelamento', 'reimpressao', 'preAutorizacao',
+        'pixQrLocalExibicao'
     ]
 };
 
@@ -124,10 +125,30 @@ async function carregarConfiguracaoTEF() {
     tefConfigCache = data || {};
 }
 
+function normalizarPixQrLocalExibicaoTEF(valor) {
+    const bruto = String(valor == null ? '' : valor).trim().toUpperCase();
+    const s = bruto.replace(/\s+/g, '_');
+    if (
+        s === 'TELA_DO_COMPUTADOR'
+        || s === 'TELA_COMPUTADOR'
+        || s === 'TELA'
+        || s === 'PINPAD_+_COMPUTADOR'
+        || s === 'PINPAD_COMPUTADOR'
+        || bruto === 'PINPAD + COMPUTADOR'
+        || bruto === 'TELA DO COMPUTADOR'
+    ) {
+        return 'TELA_DO_COMPUTADOR';
+    }
+    return 'PINPAD';
+}
+
 function obterValorCampoTEF(id) {
     const valor = tefConfigCache[id];
     if (TEF_CAMPOS_CHECKBOX.has(id)) {
         return valor === true || valor === 'true' || valor === '1';
+    }
+    if (id === 'pixQrLocalExibicao') {
+        return normalizarPixQrLocalExibicaoTEF(valor);
     }
     return valor ?? '';
 }
@@ -135,6 +156,10 @@ function obterValorCampoTEF(id) {
 function definirValorCampoTEF(id, valor) {
     if (TEF_CAMPOS_CHECKBOX.has(id)) {
         tefConfigCache[id] = valor ? 'true' : 'false';
+        return;
+    }
+    if (id === 'pixQrLocalExibicao') {
+        tefConfigCache[id] = normalizarPixQrLocalExibicaoTEF(valor);
         return;
     }
     tefConfigCache[id] = valor ?? '';
@@ -694,6 +719,18 @@ function renderizarAbaOperacoesTEF(conteudo) {
                             <div class="form-check">
                                 <input type="checkbox" id="pix" class="form-check-input">
                                 <label class="form-check-label" for="pix">Pix</label>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label" for="pixQrLocalExibicao">Exibição adicional do QR Code no computador</label>
+                            <select id="pixQrLocalExibicao" class="form-select">
+                                <option value="PINPAD">PINPAD</option>
+                                <option value="TELA_DO_COMPUTADOR">PINPAD + COMPUTADOR</option>
+                            </select>
+                            <div class="form-text" id="pixQrLocalExibicaoHelp">
+                                <div><strong>PINPAD:</strong> Exibe o QR Code no PinPad. Não exibe adicionalmente no computador.</div>
+                                <div><strong>PINPAD + COMPUTADOR:</strong> Exibe o QR Code no PinPad e também na tela do computador.</div>
+                                <div class="mt-1">Padrão: PINPAD. O CDS controla somente a exibição adicional no computador. A exibição no PinPad é controlada pelo Client Destaxa.</div>
                             </div>
                         </div>
                         <div class="col-md-6">

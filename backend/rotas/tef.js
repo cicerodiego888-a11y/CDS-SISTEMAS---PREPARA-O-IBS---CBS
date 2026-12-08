@@ -990,6 +990,55 @@ router.get('/homologacao-tef28/status', verificarToken, (req, res) => {
 });
 
 /**
+ * DESTAXA-PIX-07 — recupera somente a venda 14 (PIX TEF-28) para o PDV.
+ * Não cria venda nova. Não chama DLL, TX_START, TX_CONTINUE, TX_FINALIZE nem QR.
+ * Não consome permit.
+ */
+router.post('/homologacao-tef28/pix07/recuperar-venda-14', verificarToken, async (req, res) => {
+  try {
+    const {
+      recuperarVenda14PixHomologacao,
+      ALVO
+    } = require('../services/tef/destaxa/destaxaPix07RecuperacaoVenda');
+    const body = req.body || {};
+    const out = await recuperarVenda14PixHomologacao({
+      ...body,
+      venda_id: body.venda_id != null ? body.venda_id : ALVO.vendaId,
+      codigo: body.codigo || body.identificador || ALVO.codigo,
+      slot_id: body.slot_id || body.slotId || ALVO.slotId,
+      valor_centavos: body.valor_centavos != null ? body.valor_centavos : ALVO.valorCentavos,
+      confirmacao_manual_operador: body.confirmacao_manual_operador === true
+    });
+    if (!out.ok) {
+      return res.status(400).json({
+        sucesso: false,
+        ...out,
+        dll_chamada: false,
+        tx_start: false,
+        permit_consumido: false,
+        cobranca_iniciada: false,
+        venda_nova_criada: false
+      });
+    }
+    return res.json({
+      sucesso: true,
+      ...out
+    });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.codigo || 'PIX07_ERRO',
+      dll_chamada: false,
+      tx_start: false,
+      permit_consumido: false,
+      cobranca_iniciada: false,
+      venda_nova_criada: false
+    });
+  }
+});
+
+/**
  * TEF-53 — decisão Sim/Não de liberação restrita (gate global permanece OFF).
  * Não executa TX_START/DLL. Não desbloqueia slot inconclusivo.
  */
@@ -1201,6 +1250,42 @@ router.post('/homologacao-tef28/sincronizar-crt-confirmado', autorizarCancelamen
 });
 
 /**
+ * Sincroniza PIX já confirmado no slot TEF27-PIX.
+ * Não inicia cobrança/devolução; não liga gates.
+ */
+router.post('/homologacao-tef28/sincronizar-pix-confirmado', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const {
+      sincronizarPixConfirmadoHomologacaoTef28
+    } = require('../services/tef/destaxa/destaxaEstPdvService');
+    const out = await sincronizarPixConfirmadoHomologacaoTef28(req.body || {}, {
+      origemTef28Autenticada: true,
+      usuarioId: req.user?.id || req.user?.usuario_id || null
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_sincronizar_pix',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number(req.body?.tef_transacao_id) || null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        venda_id: Number(req.body?.venda_id) || null,
+        slot_id: req.body?.slot_id || 'TEF27-PIX',
+        crt_chamada: false,
+        est_executado: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json(out);
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message, dll_chamada: false, crt_chamada: false });
+  }
+});
+
+/**
  * TEF-28/29 — EST via permit tipado.
  * Ctx server-side apenas: origem autenticada. NÃO aceita executarCicloReal/modo/forcar_real do body.
  * Ciclo real só se sessão TEF-28 + permit + vínculo + driver Destaxa resolvido no servidor.
@@ -1303,19 +1388,42 @@ router.get('/homologacao-tef28/go-est-real', verificarToken, (req, res) => {
   }
 });
 
-/** TEF-28 — devolução PIX (nunca EST Destaxa). */
-router.post('/homologacao-tef28/pix/devolucao', autorizarCancelamentoTef, (req, res) => {
+/** TEF-28 — devolução PIX (fase DEVOLUCAO_PIX / slot TEF27-PIX; opcode Destaxa EST+NSU). */
+router.post('/homologacao-tef28/pix/devolucao', autorizarCancelamentoTef, async (req, res) => {
   try {
     const {
       iniciarDevolucaoPixHomologacaoTef28
     } = require('../services/tef/destaxa/destaxaEstPdvService');
-    const out = iniciarDevolucaoPixHomologacaoTef28(req.body || {}, {
+    const {
+      detectarContornoCliente
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    if (detectarContornoCliente(body)) {
+      return res.status(400).json({
+        sucesso: false,
+        cancelConfirmed: false,
+        codigo: 'TEF28_CONTORNO_CLIENTE_RECUSADO',
+        mensagem: 'Payload não autoriza devolução PIX.',
+        dll_chamada: false,
+        est_destaxa_chamado: false
+      });
+    }
+    const out = await iniciarDevolucaoPixHomologacaoTef28(body, {
       origemTef28Autenticada: true,
       usuarioId: req.user?.id || req.user?.usuario_id || null
     });
-    res.status(out.sucesso ? 200 : 400).json(out);
+    const ambienteSemDriver = out.codigo === 'TEF28_EST_AMBIENTE_SEM_DRIVER'
+      || out.codigo === 'TEF28_EST_DRIVER_FALHA';
+    res.status(out.sucesso || out.cancelConfirmed ? 200 : (ambienteSemDriver ? 503 : 400)).json(out);
   } catch (error) {
-    res.status(500).json({ sucesso: false, error: error.message, dll_chamada: false, est_destaxa_chamado: false });
+    console.error('[TEF28] pix/devolucao 500', error);
+    res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.codigo || 'TEF28_PIX_DEVOLUCAO_EXCEPTION',
+      dll_chamada: false,
+      est_destaxa_chamado: false
+    });
   }
 });
 
@@ -1356,6 +1464,76 @@ router.post('/estorno/iniciar', autorizarCancelamentoTef, async (req, res) => {
       cancelConfirmed: false,
       dll_chamada: false,
       error: error.message || 'Erro ao iniciar EST no PDV.'
+    });
+  }
+});
+
+/**
+ * DESTAXA-PIX-15 — Abort PIX em andamento via FINALIZE(9).
+ * Não confundir com POST /tef/cancelar (EST/comercial).
+ */
+router.post('/abortar-pix', async (req, res) => {
+  try {
+    const {
+      transacao_id,
+      transacaoId,
+      venda_id,
+      vendaId,
+      idempotency_key
+    } = req.body || {};
+    const id = transacao_id ?? transacaoId;
+    if (id == null || String(id).trim() === '') {
+      return res.status(400).json({
+        ok: false,
+        sucesso: false,
+        codigo: 'PIX_ABORT_SEM_TRANSACAO',
+        cancelConfirmed: false,
+        podeNovaCobranca: false,
+        error: 'transacao_id obrigatório'
+      });
+    }
+
+    const resultado = await tefService.abortarPixEmAndamento({
+      transacao_id: id,
+      venda_id: venda_id ?? vendaId ?? null,
+      idempotency_key: idempotency_key || null
+    });
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'abortar_pix_finalize9',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: Number(id) || null,
+      detalhes: {
+        estado: resultado?.estado || null,
+        codigo: resultado?.codigo || null,
+        cancelConfirmed: resultado?.cancelConfirmed === true,
+        dll_chamada: resultado?.dll_chamada === true,
+        podeNovaCobranca: resultado?.podeNovaCobranca === true,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    }).catch((auditErr) => console.error('Erro auditoria abortar-pix:', auditErr));
+
+    const http = resultado?.cancelConfirmed === true || resultado?.estado === 'NEGADO'
+      ? 200
+      : (resultado?.estado === 'PAGAMENTO_APROVADO' ? 409 : 422);
+    return res.status(http).json({
+      ...resultado,
+      sucesso: resultado?.cancelConfirmed === true || resultado?.estado === 'NEGADO'
+    });
+  } catch (error) {
+    console.error('Erro TEF abortar-pix:', error);
+    return res.status(500).json({
+      ok: false,
+      sucesso: false,
+      cancelConfirmed: false,
+      podeNovaCobranca: false,
+      financialState: 'UNKNOWN',
+      codigo: 'PIX_ABORT_ERRO',
+      error: error.message || 'Erro ao abortar PIX'
     });
   }
 });

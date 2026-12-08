@@ -1,0 +1,1934 @@
+{
+  "startedAt": "2026-12-08T16:57:29.252Z",
+  "user": {
+    "id": 1,
+    "username": "Diego"
+  },
+  "statusAntes": {
+    "status": 200,
+    "data": {
+      "sucesso": true,
+      "estorno_real_habilitado": false,
+      "estornoComercialHabilitadoNoCds": false,
+      "bloqueado": false,
+      "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+      "motivo_bloqueio": null,
+      "modo_permitido": "tef28_devolucao_pix",
+      "rotulo_menu": "Devolução PIX (TEF-28)",
+      "tef28_menu": {
+        "caminho": "tef28_devolucao_pix",
+        "autorizadoTef28": true,
+        "rotuloMenu": "Devolução PIX (TEF-28)",
+        "slotId": "TEF27-PIX",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "sessaoAtiva": true,
+        "gates": {
+          "destaxaRealTransactionEnabled": false,
+          "destaxaRealRaw": "0",
+          "estornoComercialHabilitadoNoCds": false,
+          "tef28NaoLigaGateGlobal": true,
+          "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+          "confirmadoGatesGlobaisOff": true
+        },
+        "codigo": null,
+        "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+        "dll_chamada": false,
+        "modalidade": "pix"
+      },
+      "diagnostico_tef28": {
+        "autorizadoTef28": true,
+        "codigo": null,
+        "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+        "rotuloMenu": "Devolução PIX (TEF-28)",
+        "sessaoAtiva": true,
+        "syncCrtConfirmado": false,
+        "syncPixConfirmado": true,
+        "caminho": "tef28_devolucao_pix",
+        "modalidade": "pix",
+        "gates": {
+          "destaxaRealTransactionEnabled": false,
+          "destaxaRealRaw": "0",
+          "estornoComercialHabilitadoNoCds": false,
+          "tef28NaoLigaGateGlobal": true,
+          "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+          "confirmadoGatesGlobaisOff": true
+        },
+        "estado_unico": {
+          "fonte": "ledger_tef28",
+          "sessaoAtiva": true,
+          "slotId": "TEF27-PIX",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "slotEstado": "PRONTO_REVERSAO",
+          "pagamentoPermit": "CONSUMED",
+          "estPermit": null,
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "goEstado": "AUSENTE",
+          "goId": null,
+          "alvoEsperado": {
+            "vendaId": 22,
+            "tefTransacaoId": 10
+          },
+          "recusadoPreTx": false,
+          "prontoParaEst": false,
+          "dll_chamada": false,
+          "est_executado": false,
+          "crt_chamada": false
+        },
+        "slotId": "TEF27-PIX",
+        "slot_tef27": {
+          "slotId": "TEF27-PIX",
+          "modalidade": "pix",
+          "estado": "PRONTO_REVERSAO",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "estPermit": null,
+          "devolucaoPixPermit": "ISSUED",
+          "pagamentoPermit": "CONSUMED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "slot_tef27_debito": {
+          "slotId": "TEF27-DEBITO",
+          "modalidade": "cartao_debito",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "estPermit": "ISSUED",
+          "devolucaoPixPermit": null,
+          "pagamentoPermit": "ISSUED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "slot_tef27_credito": {
+          "slotId": "TEF27-CREDITO",
+          "modalidade": "cartao_credito",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "estPermit": "ISSUED",
+          "devolucaoPixPermit": null,
+          "pagamentoPermit": "ISSUED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "slot_tef27_pix": {
+          "slotId": "TEF27-PIX",
+          "modalidade": "pix",
+          "estado": "PRONTO_REVERSAO",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "estPermit": null,
+          "devolucaoPixPermit": "ISSUED",
+          "pagamentoPermit": "CONSUMED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "passos_pendentes": [],
+        "menu": {
+          "caminho": "tef28_devolucao_pix",
+          "autorizadoTef28": true,
+          "rotuloMenu": "Devolução PIX (TEF-28)",
+          "slotId": "TEF27-PIX",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "sessaoAtiva": true,
+          "gates": {
+            "destaxaRealTransactionEnabled": false,
+            "destaxaRealRaw": "0",
+            "estornoComercialHabilitadoNoCds": false,
+            "tef28NaoLigaGateGlobal": true,
+            "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+            "confirmadoGatesGlobaisOff": true
+          },
+          "codigo": null,
+          "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+          "dll_chamada": false,
+          "modalidade": "pix"
+        },
+        "dll_chamada": false,
+        "est_executado": false,
+        "crt_chamada": false
+      },
+      "passos_pendentes": [],
+      "slot_tef27": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "estado": "PRONTO_REVERSAO",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "estPermit": null,
+        "devolucaoPixPermit": "ISSUED",
+        "pagamentoPermit": "CONSUMED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "slot_tef27_debito": {
+        "slotId": "TEF27-DEBITO",
+        "modalidade": "cartao_debito",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "estPermit": "ISSUED",
+        "devolucaoPixPermit": null,
+        "pagamentoPermit": "ISSUED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "slot_tef27_credito": {
+        "slotId": "TEF27-CREDITO",
+        "modalidade": "cartao_credito",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "estPermit": "ISSUED",
+        "devolucaoPixPermit": null,
+        "pagamentoPermit": "ISSUED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "slot_tef27_pix": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "estado": "PRONTO_REVERSAO",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "estPermit": null,
+        "devolucaoPixPermit": "ISSUED",
+        "pagamentoPermit": "CONSUMED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "venda_id": 22,
+      "tef_transacao_id": 10,
+      "estados": {
+        "NAO_SOLICITADO": "NÃO SOLICITADO",
+        "ESTORNO_SOLICITADO": "ESTORNO SOLICITADO",
+        "ESTORNO_CONFIRMADO": "ESTORNO CONFIRMADO",
+        "ESTORNO_RECUSADO": "ESTORNO RECUSADO",
+        "ESTORNO_DESCONHECIDO_OU_TIMEOUT": "ESTORNO DESCONHECIDO / TIMEOUT",
+        "ESTORNO_JA_REALIZADO": "ESTORNO JÁ REALIZADO",
+        "TRANSACAO_ORIGINAL_NAO_LOCALIZADA": "TRANSAÇÃO ORIGINAL NÃO LOCALIZADA"
+      },
+      "criterios": [
+        {
+          "id": "H-EST-01",
+          "descricao": "Formatos de transacao_data aceitos e parseáveis (fluxo rápido yyyy-MM-dd; coleta dd/MM/yy)",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": "Validar em PinPad/Client real o formato preferido do estabelecimento"
+        },
+        {
+          "id": "H-EST-02",
+          "descricao": "data/NSU/valor como entrada de iniciaTransacaoDestaxa e/ou coleta 99",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": null
+        },
+        {
+          "id": "H-EST-03",
+          "descricao": "Matriz: 99 continua; 00+finaliza0 confirma; timeout/A0/A1 não confirmam",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": null
+        },
+        {
+          "id": "H-EST-04",
+          "descricao": "Exemplos oficiais fluxo rápido e menu (Biblioteca pp.24–25)",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": "Evidência física de homologação ainda pendente"
+        },
+        {
+          "id": "H-EST-05",
+          "descricao": "Autorização permanece trilha CDS (não entra na entrada DLL EST dos exemplos)",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": null
+        },
+        {
+          "id": "H-EST-06",
+          "descricao": "Gate estornoComercialHabilitadoNoCds=true somente após homologação comercial/PO",
+          "bloqueioAtual": "estornoComercialHabilitadoNoCds=false",
+          "satisfeitoContratoTecnico": false,
+          "pendenciaHomologacaoComercial": "Execução real e flag comercial ainda bloqueadas"
+        },
+        {
+          "id": "H-EST-07",
+          "descricao": "Prazo: EST apenas no mesmo dia da transação original",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": "Confirmar exceção/fora do dia com Destaxa se negócio exigir"
+        }
+      ],
+      "contrato": {
+        "operacao": "EST",
+        "statusHomologacao": "CONTRATO_TECNICO_IMPLEMENTADO_MOCK",
+        "prazoMesmoDiaObrigatorio": true
+      },
+      "persistencia_futura": {
+        "tabela": "tef_transacoes",
+        "estrategia": "atualizar payload_retorno da TEF original + eventual linha filha de estorno",
+        "camposPropostos": {
+          "payload_retorno_estorno": {
+            "solicitado_em": "ISO-8601",
+            "estado": "ESTADOS_PERSISTENTES_EST",
+            "financialState": "UNCHANGED|CANCELLED",
+            "cancelConfirmed": "boolean",
+            "nsu_original": "string",
+            "autorizacao_original": "string",
+            "nsu_estorno": "string|null",
+            "comprovantes": "ciphertext/refs",
+            "passos": "array auditoria ciclo",
+            "vinculo": "{ tef_transacao_id_original, venda_id }"
+          },
+          "status_apos_confirmacao": "cancelado somente se cancelConfirmed===true",
+          "proibido": [
+            "alterar status TEF aprovado só porque o operador abriu o modal EST",
+            "cancelar venda comercial só porque EST foi solicitado",
+            "gravar cancelConfirmed sem 00 + finaliza(0)=00"
+          ]
+        },
+        "observacao": "TEF-25 não cria migração nem escreve no banco oficial."
+      },
+      "tef_resumo": {
+        "id": 10,
+        "venda_id": 22,
+        "status": "aprovado",
+        "valor": 1,
+        "tipo": "pix_tef",
+        "nsu": "27106",
+        "autorizacao": "bbe345a92af744159ea3443506f1e36c",
+        "bandeira": null,
+        "adquirente": "Shipay",
+        "venda_status": "concluida",
+        "venda_total": 1
+      },
+      "driver_est": {
+        "pronto": true,
+        "codigo": null,
+        "fonte": "native_host_bridge",
+        "origem": "runtime",
+        "dll_nativa": true,
+        "dllLoaded": true,
+        "causaDllLoadedFalse": null,
+        "exportsValid": true,
+        "bridgeDisponivel": true,
+        "bridgeConectado": true,
+        "nativeHostEstado": "READY",
+        "execucaoNativa": "native-host",
+        "contratoEst": {
+          "inicia": true,
+          "continua": true,
+          "finaliza": true
+        },
+        "contratoEstDisponivel": true,
+        "contextoTefManagerRegistrado": true,
+        "intentAutorizado": true,
+        "txStartAutorizado": true,
+        "driverProntoParaEst": true,
+        "segurancaTxStart": {
+          "autorizavel": true,
+          "emExecucao": true,
+          "contextoTefManagerRegistrado": true,
+          "intentAutorizado": true,
+          "txStartAutorizado": true,
+          "intentTransactionId": "10",
+          "allowedOperations": [
+            "TX_START",
+            "TX_CONTINUE",
+            "TX_FINALIZE"
+          ],
+          "purpose": "TEF28_EST",
+          "hostBootstrap": {
+            "ok": true,
+            "permitAuthorized": true,
+            "mensagem": null
+          },
+          "motivo": "SECURITY_BOOTSTRAP autorizou TX_START EST TEF-28 (sem TX_START/DLL financeira).",
+          "tx_start_enviado": false,
+          "dll_chamada_financeira": false
+        },
+        "permitLedger": {
+          "slotId": "TEF27-DEBITO",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "estStatus": "ISSUED",
+          "estResultado": null,
+          "estMensagem": null,
+          "pagamentoStatus": "ISSUED"
+        },
+        "goEstReal": {
+          "sprint": "TEF-37",
+          "estado": "AUSENTE",
+          "go": null,
+          "alvo": {
+            "slotId": "TEF27-DEBITO",
+            "vendaId": 87,
+            "tefTransacaoId": 15,
+            "valorCentavos": 100,
+            "nsu": "2906",
+            "autorizacao": "211139",
+            "modalidade": "cartao_debito",
+            "operacao": "EST"
+          },
+          "fraseEsperada": "CONFIRMO GO TEF37 EST REAL VENDA87 TEF15 NSU2906",
+          "gate_global_on": false,
+          "dll_chamada_financeira": false,
+          "est_executado": false,
+          "crt_chamada": false
+        },
+        "autorizacao_seguranca": true,
+        "execucao_financeira_autorizada": false,
+        "mensagem": "Bridge+DLL+contrato EST+intent TefManager+TX_START autorizados (sem EST executado neste diagnóstico).",
+        "dll_chamada_financeira": false,
+        "est_executado": false
+      },
+      "rota_est_tef28": "/api/tef/homologacao-tef28/pix/devolucao",
+      "rota_devolucao_pix_tef28": "/api/tef/homologacao-tef28/pix/devolucao",
+      "est_autoexecuta": false,
+      "crt_chamada": false,
+      "dll_chamada_financeira": false,
+      "est_executado": false,
+      "tef27": {
+        "sprint": "TEF-27",
+        "liberacaoOperacionalAtiva": false,
+        "destaxaRealTransactionEnabled": false,
+        "destaxaRealTransactionRaw": "0",
+        "estornoComercialHabilitadoNoCds": false,
+        "operacoesReaisGlobaisPermitidas": [
+          "CRT"
+        ],
+        "plano": {
+          "sprint": "TEF-27",
+          "liberacaoOperacionalAtiva": false,
+          "habilitarDestaxaRealTransactionEnabled": false,
+          "habilitarEstornoComercialGlobal": false,
+          "totalAutorizadoCentavos": 300,
+          "valorPorTesteCentavos": 100,
+          "quantidadeTestes": 3,
+          "slots": [
+            {
+              "id": "TEF27-DEBITO",
+              "modalidade": "cartao_debito",
+              "operacaoPagamento": "CRT",
+              "operacaoEstorno": "EST",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "exigeNfceManual": true,
+              "exigeConfirmacaoManualAntesDeCadaOperacao": true,
+              "proibeReutilizarTefOuVendaAnterior": true
+            },
+            {
+              "id": "TEF27-CREDITO",
+              "modalidade": "cartao_credito",
+              "operacaoPagamento": "CRT",
+              "operacaoEstorno": "EST",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "exigeNfceManual": true,
+              "exigeConfirmacaoManualAntesDeCadaOperacao": true,
+              "proibeReutilizarTefOuVendaAnterior": true
+            },
+            {
+              "id": "TEF27-PIX",
+              "modalidade": "pix",
+              "operacaoPagamento": "PIX",
+              "operacaoEstorno": null,
+              "devolucaoPixSeparadaDeEstCartao": true,
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "exigeNfceManual": true,
+              "exigeConfirmacaoManualAntesDeCadaOperacao": true,
+              "proibeReutilizarTefOuVendaAnterior": true,
+              "proibeChamarEstDestaxa": true
+            }
+          ],
+          "idsProibidos": {
+            "tefTransacaoIds": [
+              14,
+              15,
+              17,
+              19
+            ],
+            "vendaIds": [
+              86,
+              87,
+              97,
+              99,
+              105
+            ]
+          },
+          "regras": {
+            "confirmacaoManualObrigatoria": true,
+            "naoContornarPorPayloadCliente": true,
+            "estSomenteAposTefAprovadaVinculada": true,
+            "estConfirmadoSomenteCom00EFinaliza0": true,
+            "cancelamentoOk99NaoConfirma": true,
+            "timeoutExigeReconciliacao": true,
+            "naoCancelarFiscalAutomaticamente": true,
+            "nfceManualPeloOperador": true,
+            "pixDevolucaoSemEstCartao": true,
+            "naoUsarTef14NemVenda86": true
+          },
+          "mecanismoProposto": {
+            "baseExistente": "destaxaAutorizacaoExcepcional.js (one-shot CRT débito R$1)",
+            "extensao": [
+              "Emitir até 3 permits one-shot tipados (DEBITO/CREDITO/PIX) em ledger local",
+              "Cada permit: valor=100 centavos, modalidade fixa, venda_id nova, anti-reuso",
+              "CRT/PIX: consumir permit antes da TX; EST: segundo consumo vinculado à TEF aprovada do mesmo slot",
+              "PIX devolução: canal provedor PIX (não OPERACOES.EST Destaxa)",
+              "Recusar se DESTAXA_REAL_TRANSACTION_ENABLED=1 global (preferir one-shot com gate OFF) OU exigir gate OFF + permit"
+            ],
+            "ativacao": "Somente após autorização final do operador em sprint dedicada — TEF27 deixa liberacaoOperacionalAtiva=false"
+          }
+        },
+        "prontoParaAtivacaoOperacional": false,
+        "mensagem": "Liberação operacional TEF27 DESATIVADA — aguardando autorização final do operador."
+      },
+      "tef28": {
+        "sprint": "TEF-28",
+        "fraseConfirmacaoAtivacao": "CONFIRMO HOMOLOGACAO TEF28 TRES VENDAS REAIS",
+        "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+        "sessao": {
+          "id": "sessao_e9aae327310348b44e1f4cea",
+          "status": "ATIVA",
+          "ativa": true,
+          "ativadoEm": "2026-12-08T16:37:56.738Z",
+          "ativadoPor": {
+            "usuarioId": 1,
+            "usuarioNome": "destaxa-pix-loop"
+          },
+          "expiraEm": "2026-12-09T00:37:56.738Z",
+          "encerradoEm": null,
+          "motivoEncerramento": null,
+          "totalPagamentosAutorizadosCentavos": 300,
+          "slots": {
+            "TEF27-DEBITO": {
+              "slotId": "TEF27-DEBITO",
+              "modalidade": "cartao_debito",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "estado": "AGUARDANDO_VINCULO",
+              "vendaId": null,
+              "tefTransacaoId": null,
+              "proibeChamarEstDestaxa": false,
+              "fases": {
+                "PAGAMENTO": {
+                  "permitId": "permit_e623183f61f22eb1111ebf02",
+                  "slotId": "TEF27-DEBITO",
+                  "fase": "PAGAMENTO",
+                  "modalidade": "cartao_debito",
+                  "operacao": "CRT",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.738Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                },
+                "EST": {
+                  "permitId": "permit_19f3eaabb4c7cdced5323d5b",
+                  "slotId": "TEF27-DEBITO",
+                  "fase": "EST",
+                  "modalidade": "cartao_debito",
+                  "operacao": "EST",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                }
+              }
+            },
+            "TEF27-CREDITO": {
+              "slotId": "TEF27-CREDITO",
+              "modalidade": "cartao_credito",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "estado": "AGUARDANDO_VINCULO",
+              "vendaId": null,
+              "tefTransacaoId": null,
+              "proibeChamarEstDestaxa": false,
+              "fases": {
+                "PAGAMENTO": {
+                  "permitId": "permit_c9f4722b9740594a9f40d25f",
+                  "slotId": "TEF27-CREDITO",
+                  "fase": "PAGAMENTO",
+                  "modalidade": "cartao_credito",
+                  "operacao": "CRT",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                },
+                "EST": {
+                  "permitId": "permit_5050d04afc196ba8212de470",
+                  "slotId": "TEF27-CREDITO",
+                  "fase": "EST",
+                  "modalidade": "cartao_credito",
+                  "operacao": "EST",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                }
+              }
+            },
+            "TEF27-PIX": {
+              "slotId": "TEF27-PIX",
+              "modalidade": "pix",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "estado": "PRONTO_REVERSAO",
+              "vendaId": 22,
+              "tefTransacaoId": 10,
+              "proibeChamarEstDestaxa": true,
+              "fases": {
+                "PAGAMENTO": {
+                  "permitId": "permit_94659b208878a5542a78e1ee",
+                  "slotId": "TEF27-PIX",
+                  "fase": "PAGAMENTO",
+                  "modalidade": "pix",
+                  "operacao": "PIX",
+                  "valorCentavos": 100,
+                  "status": "CONSUMED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": "2026-12-08T16:54:24.911Z",
+                  "resultado": "CONFIRMADO",
+                  "bloqueadoMotivo": null,
+                  "resultadoEm": "2026-12-08T16:54:24.911Z",
+                  "resultadoMensagem": "PIX confirmado sincronizado — sem nova cobrança"
+                },
+                "DEVOLUCAO_PIX": {
+                  "permitId": "permit_5dbc5663abbc20d14eef3a82",
+                  "slotId": "TEF27-PIX",
+                  "fase": "DEVOLUCAO_PIX",
+                  "modalidade": "pix",
+                  "operacao": "DEVOLUCAO_PIX",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null,
+                  "resultadoEm": null,
+                  "resultadoMensagem": null
+                }
+              }
+            }
+          }
+        },
+        "idsProibidos": {
+          "tefTransacaoIds": [
+            14,
+            15,
+            17,
+            19
+          ],
+          "vendaIds": [
+            86,
+            87,
+            97,
+            99,
+            105
+          ]
+        },
+        "gates": {
+          "destaxaRealTransactionEnabled": false,
+          "destaxaRealRaw": "0",
+          "estornoComercialHabilitadoNoCds": false,
+          "tef28NaoLigaGateGlobal": true,
+          "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+          "confirmadoGatesGlobaisOff": true
+        },
+        "eventosRecentes": [
+          {
+            "em": "2026-12-08T14:27:33.861Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 18
+          },
+          {
+            "em": "2026-12-08T15:29:45.122Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_f89177d26bd5837586b905e8",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "permitId": "permit_36f639129918cf33c7a2f66f",
+            "vendaId": 18,
+            "tefTransacaoId": null,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:19:15.150Z",
+            "tipo": "sessao.encerrada_manual",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_f89177d26bd5837586b905e8",
+            "motivo": "PIX10_FALHA_PIX_SEM_NSU_QR_ILEGIVEL",
+            "permitsRevogados": 5,
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-10-po"
+            }
+          },
+          {
+            "em": "2026-12-08T16:19:15.168Z",
+            "tipo": "sessao.ativada",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_31c40d79cfd08d83134ac4e3",
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-10-po"
+            },
+            "slots": [
+              "TEF27-DEBITO",
+              "TEF27-CREDITO",
+              "TEF27-PIX"
+            ]
+          },
+          {
+            "em": "2026-12-08T16:19:15.214Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 20
+          },
+          {
+            "em": "2026-12-08T16:22:12.444Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_31c40d79cfd08d83134ac4e3",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "permitId": "permit_ac8faf9b0b5c2ed5217cf9d7",
+            "vendaId": 20,
+            "tefTransacaoId": null,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:22:40.853Z",
+            "tipo": "fase.confirmada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "tefTransacaoId": 9,
+            "vendaId": 20
+          },
+          {
+            "em": "2026-12-08T16:31:35.827Z",
+            "tipo": "sessao.encerrada_manual",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_31c40d79cfd08d83134ac4e3",
+            "motivo": "PIX11_LIBERAR_ATE_SEGUNDA_ORDEM",
+            "permitsRevogados": 5,
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            }
+          },
+          {
+            "em": "2026-12-08T16:31:35.856Z",
+            "tipo": "sessao.ativada",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_6e9ae2a42aad8fd692484418",
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            },
+            "slots": [
+              "TEF27-DEBITO",
+              "TEF27-CREDITO",
+              "TEF27-PIX"
+            ]
+          },
+          {
+            "em": "2026-12-08T16:31:35.906Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 22
+          },
+          {
+            "em": "2026-12-08T16:36:02.669Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_6e9ae2a42aad8fd692484418",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "permitId": "permit_fff914bca6eea8da7fe0c2c4",
+            "vendaId": 22,
+            "tefTransacaoId": null,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:37:54.501Z",
+            "tipo": "fase.confirmada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "tefTransacaoId": 10,
+            "vendaId": 22
+          },
+          {
+            "em": "2026-12-08T16:37:56.679Z",
+            "tipo": "sessao.encerrada_manual",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_6e9ae2a42aad8fd692484418",
+            "motivo": "PIX_LOOP_POS_QUITACAO_VENDA_22_TEF_10",
+            "permitsRevogados": 5,
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            }
+          },
+          {
+            "em": "2026-12-08T16:37:56.739Z",
+            "tipo": "sessao.ativada",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_e9aae327310348b44e1f4cea",
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            },
+            "slots": [
+              "TEF27-DEBITO",
+              "TEF27-CREDITO",
+              "TEF27-PIX"
+            ]
+          },
+          {
+            "em": "2026-12-08T16:39:37.487Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 23
+          },
+          {
+            "em": "2026-12-08T16:54:24.906Z",
+            "tipo": "slot.pix_vinculo_pendente_liberado_para_sync",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaPendente": 23,
+            "vendaSync": 22,
+            "tefTransacaoId": 10
+          },
+          {
+            "em": "2026-12-08T16:54:24.911Z",
+            "tipo": "slot.pix_sincronizado_pos_confirmacao",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 22,
+            "tefTransacaoId": 10,
+            "semNovaCobranca": true
+          },
+          {
+            "em": "2026-12-08T16:55:31.543Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_e9aae327310348b44e1f4cea",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX",
+            "permitId": "permit_5dbc5663abbc20d14eef3a82",
+            "vendaId": 22,
+            "tefTransacaoId": 10,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:55:36.279Z",
+            "tipo": "fase.recusada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX"
+          },
+          {
+            "tipo": "permit.devolucao_pix.restaurado_pos_09",
+            "em": "2026-12-08T16:56:53.313Z",
+            "slotId": "TEF27-PIX",
+            "vendaId": 22,
+            "tefTransacaoId": 10,
+            "motivo": "Abort Destaxa 09 sem TX financeira concluída — reabrir DEVOLUCAO_PIX",
+            "dll_chamada_financeira": false,
+            "est_executado": false
+          }
+        ],
+        "dll_chamada": false,
+        "sefaz_acionada": false
+      }
+    }
+  },
+  "sync": {
+    "status": 200,
+    "data": {
+      "ok": true,
+      "jaSincronizado": true,
+      "mensagem": "Slot PIX já pronto para devolução (PIX sincronizado).",
+      "slot": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "valorCentavos": 100,
+        "produtoReferencia": "lixa d’água nº 120",
+        "estado": "PRONTO_REVERSAO",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "proibeChamarEstDestaxa": true,
+        "fases": {
+          "PAGAMENTO": {
+            "permitId": "permit_94659b208878a5542a78e1ee",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "modalidade": "pix",
+            "operacao": "PIX",
+            "valorCentavos": 100,
+            "status": "CONSUMED",
+            "emitidoEm": "2026-12-08T16:37:56.739Z",
+            "consumidoEm": "2026-12-08T16:54:24.911Z",
+            "resultado": "CONFIRMADO",
+            "bloqueadoMotivo": null,
+            "resultadoEm": "2026-12-08T16:54:24.911Z",
+            "resultadoMensagem": "PIX confirmado sincronizado — sem nova cobrança"
+          },
+          "DEVOLUCAO_PIX": {
+            "permitId": "permit_5dbc5663abbc20d14eef3a82",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX",
+            "modalidade": "pix",
+            "operacao": "DEVOLUCAO_PIX",
+            "valorCentavos": 100,
+            "status": "ISSUED",
+            "emitidoEm": "2026-12-08T16:37:56.739Z",
+            "consumidoEm": null,
+            "resultado": null,
+            "bloqueadoMotivo": null,
+            "resultadoEm": null,
+            "resultadoMensagem": null
+          }
+        }
+      },
+      "devolucaoPermitIssuido": true,
+      "dll_chamada": false,
+      "sefaz_acionada": false,
+      "tef": {
+        "id": 10,
+        "status": "aprovado",
+        "valor": 1,
+        "tipo": "pix_tef",
+        "nsu": "27106",
+        "autorizacao": "bbe345a92af744159ea3443506f1e36c"
+      },
+      "venda": {
+        "id": 22,
+        "tef_transacao_id": 10
+      },
+      "crt_chamada": false,
+      "est_executado": false
+    }
+  },
+  "statusPosSync": {
+    "status": 200,
+    "data": {
+      "sucesso": true,
+      "estorno_real_habilitado": false,
+      "estornoComercialHabilitadoNoCds": false,
+      "bloqueado": false,
+      "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+      "motivo_bloqueio": null,
+      "modo_permitido": "tef28_devolucao_pix",
+      "rotulo_menu": "Devolução PIX (TEF-28)",
+      "tef28_menu": {
+        "caminho": "tef28_devolucao_pix",
+        "autorizadoTef28": true,
+        "rotuloMenu": "Devolução PIX (TEF-28)",
+        "slotId": "TEF27-PIX",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "sessaoAtiva": true,
+        "gates": {
+          "destaxaRealTransactionEnabled": false,
+          "destaxaRealRaw": "0",
+          "estornoComercialHabilitadoNoCds": false,
+          "tef28NaoLigaGateGlobal": true,
+          "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+          "confirmadoGatesGlobaisOff": true
+        },
+        "codigo": null,
+        "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+        "dll_chamada": false,
+        "modalidade": "pix"
+      },
+      "diagnostico_tef28": {
+        "autorizadoTef28": true,
+        "codigo": null,
+        "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+        "rotuloMenu": "Devolução PIX (TEF-28)",
+        "sessaoAtiva": true,
+        "syncCrtConfirmado": false,
+        "syncPixConfirmado": true,
+        "caminho": "tef28_devolucao_pix",
+        "modalidade": "pix",
+        "gates": {
+          "destaxaRealTransactionEnabled": false,
+          "destaxaRealRaw": "0",
+          "estornoComercialHabilitadoNoCds": false,
+          "tef28NaoLigaGateGlobal": true,
+          "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+          "confirmadoGatesGlobaisOff": true
+        },
+        "estado_unico": {
+          "fonte": "ledger_tef28",
+          "sessaoAtiva": true,
+          "slotId": "TEF27-PIX",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "slotEstado": "PRONTO_REVERSAO",
+          "pagamentoPermit": "CONSUMED",
+          "estPermit": null,
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "goEstado": "AUSENTE",
+          "goId": null,
+          "alvoEsperado": {
+            "vendaId": 22,
+            "tefTransacaoId": 10
+          },
+          "recusadoPreTx": false,
+          "prontoParaEst": false,
+          "dll_chamada": false,
+          "est_executado": false,
+          "crt_chamada": false
+        },
+        "slotId": "TEF27-PIX",
+        "slot_tef27": {
+          "slotId": "TEF27-PIX",
+          "modalidade": "pix",
+          "estado": "PRONTO_REVERSAO",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "estPermit": null,
+          "devolucaoPixPermit": "ISSUED",
+          "pagamentoPermit": "CONSUMED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "slot_tef27_debito": {
+          "slotId": "TEF27-DEBITO",
+          "modalidade": "cartao_debito",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "estPermit": "ISSUED",
+          "devolucaoPixPermit": null,
+          "pagamentoPermit": "ISSUED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "slot_tef27_credito": {
+          "slotId": "TEF27-CREDITO",
+          "modalidade": "cartao_credito",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "estPermit": "ISSUED",
+          "devolucaoPixPermit": null,
+          "pagamentoPermit": "ISSUED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "slot_tef27_pix": {
+          "slotId": "TEF27-PIX",
+          "modalidade": "pix",
+          "estado": "PRONTO_REVERSAO",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "estPermit": null,
+          "devolucaoPixPermit": "ISSUED",
+          "pagamentoPermit": "CONSUMED",
+          "estResultado": null,
+          "estResultadoMensagem": null,
+          "devolucaoPixResultado": null,
+          "devolucaoPixResultadoMensagem": null
+        },
+        "passos_pendentes": [],
+        "menu": {
+          "caminho": "tef28_devolucao_pix",
+          "autorizadoTef28": true,
+          "rotuloMenu": "Devolução PIX (TEF-28)",
+          "slotId": "TEF27-PIX",
+          "vendaId": 22,
+          "tefTransacaoId": 10,
+          "sessaoAtiva": true,
+          "gates": {
+            "destaxaRealTransactionEnabled": false,
+            "destaxaRealRaw": "0",
+            "estornoComercialHabilitadoNoCds": false,
+            "tef28NaoLigaGateGlobal": true,
+            "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+            "confirmadoGatesGlobaisOff": true
+          },
+          "codigo": null,
+          "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+          "dll_chamada": false,
+          "modalidade": "pix"
+        },
+        "dll_chamada": false,
+        "est_executado": false,
+        "crt_chamada": false
+      },
+      "passos_pendentes": [],
+      "slot_tef27": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "estado": "PRONTO_REVERSAO",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "estPermit": null,
+        "devolucaoPixPermit": "ISSUED",
+        "pagamentoPermit": "CONSUMED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "slot_tef27_debito": {
+        "slotId": "TEF27-DEBITO",
+        "modalidade": "cartao_debito",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "estPermit": "ISSUED",
+        "devolucaoPixPermit": null,
+        "pagamentoPermit": "ISSUED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "slot_tef27_credito": {
+        "slotId": "TEF27-CREDITO",
+        "modalidade": "cartao_credito",
+        "estado": "AGUARDANDO_VINCULO",
+        "vendaId": null,
+        "tefTransacaoId": null,
+        "estPermit": "ISSUED",
+        "devolucaoPixPermit": null,
+        "pagamentoPermit": "ISSUED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "slot_tef27_pix": {
+        "slotId": "TEF27-PIX",
+        "modalidade": "pix",
+        "estado": "PRONTO_REVERSAO",
+        "vendaId": 22,
+        "tefTransacaoId": 10,
+        "estPermit": null,
+        "devolucaoPixPermit": "ISSUED",
+        "pagamentoPermit": "CONSUMED",
+        "estResultado": null,
+        "estResultadoMensagem": null,
+        "devolucaoPixResultado": null,
+        "devolucaoPixResultadoMensagem": null
+      },
+      "venda_id": 22,
+      "tef_transacao_id": 10,
+      "estados": {
+        "NAO_SOLICITADO": "NÃO SOLICITADO",
+        "ESTORNO_SOLICITADO": "ESTORNO SOLICITADO",
+        "ESTORNO_CONFIRMADO": "ESTORNO CONFIRMADO",
+        "ESTORNO_RECUSADO": "ESTORNO RECUSADO",
+        "ESTORNO_DESCONHECIDO_OU_TIMEOUT": "ESTORNO DESCONHECIDO / TIMEOUT",
+        "ESTORNO_JA_REALIZADO": "ESTORNO JÁ REALIZADO",
+        "TRANSACAO_ORIGINAL_NAO_LOCALIZADA": "TRANSAÇÃO ORIGINAL NÃO LOCALIZADA"
+      },
+      "criterios": [
+        {
+          "id": "H-EST-01",
+          "descricao": "Formatos de transacao_data aceitos e parseáveis (fluxo rápido yyyy-MM-dd; coleta dd/MM/yy)",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": "Validar em PinPad/Client real o formato preferido do estabelecimento"
+        },
+        {
+          "id": "H-EST-02",
+          "descricao": "data/NSU/valor como entrada de iniciaTransacaoDestaxa e/ou coleta 99",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": null
+        },
+        {
+          "id": "H-EST-03",
+          "descricao": "Matriz: 99 continua; 00+finaliza0 confirma; timeout/A0/A1 não confirmam",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": null
+        },
+        {
+          "id": "H-EST-04",
+          "descricao": "Exemplos oficiais fluxo rápido e menu (Biblioteca pp.24–25)",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": "Evidência física de homologação ainda pendente"
+        },
+        {
+          "id": "H-EST-05",
+          "descricao": "Autorização permanece trilha CDS (não entra na entrada DLL EST dos exemplos)",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": null
+        },
+        {
+          "id": "H-EST-06",
+          "descricao": "Gate estornoComercialHabilitadoNoCds=true somente após homologação comercial/PO",
+          "bloqueioAtual": "estornoComercialHabilitadoNoCds=false",
+          "satisfeitoContratoTecnico": false,
+          "pendenciaHomologacaoComercial": "Execução real e flag comercial ainda bloqueadas"
+        },
+        {
+          "id": "H-EST-07",
+          "descricao": "Prazo: EST apenas no mesmo dia da transação original",
+          "bloqueioAtual": null,
+          "satisfeitoContratoTecnico": true,
+          "pendenciaHomologacaoComercial": "Confirmar exceção/fora do dia com Destaxa se negócio exigir"
+        }
+      ],
+      "contrato": {
+        "operacao": "EST",
+        "statusHomologacao": "CONTRATO_TECNICO_IMPLEMENTADO_MOCK",
+        "prazoMesmoDiaObrigatorio": true
+      },
+      "persistencia_futura": {
+        "tabela": "tef_transacoes",
+        "estrategia": "atualizar payload_retorno da TEF original + eventual linha filha de estorno",
+        "camposPropostos": {
+          "payload_retorno_estorno": {
+            "solicitado_em": "ISO-8601",
+            "estado": "ESTADOS_PERSISTENTES_EST",
+            "financialState": "UNCHANGED|CANCELLED",
+            "cancelConfirmed": "boolean",
+            "nsu_original": "string",
+            "autorizacao_original": "string",
+            "nsu_estorno": "string|null",
+            "comprovantes": "ciphertext/refs",
+            "passos": "array auditoria ciclo",
+            "vinculo": "{ tef_transacao_id_original, venda_id }"
+          },
+          "status_apos_confirmacao": "cancelado somente se cancelConfirmed===true",
+          "proibido": [
+            "alterar status TEF aprovado só porque o operador abriu o modal EST",
+            "cancelar venda comercial só porque EST foi solicitado",
+            "gravar cancelConfirmed sem 00 + finaliza(0)=00"
+          ]
+        },
+        "observacao": "TEF-25 não cria migração nem escreve no banco oficial."
+      },
+      "tef_resumo": {
+        "id": 10,
+        "venda_id": 22,
+        "status": "aprovado",
+        "valor": 1,
+        "tipo": "pix_tef",
+        "nsu": "27106",
+        "autorizacao": "bbe345a92af744159ea3443506f1e36c",
+        "bandeira": null,
+        "adquirente": "Shipay",
+        "venda_status": "concluida",
+        "venda_total": 1
+      },
+      "driver_est": {
+        "pronto": true,
+        "codigo": null,
+        "fonte": "native_host_bridge",
+        "origem": "runtime",
+        "dll_nativa": true,
+        "dllLoaded": true,
+        "causaDllLoadedFalse": null,
+        "exportsValid": true,
+        "bridgeDisponivel": true,
+        "bridgeConectado": true,
+        "nativeHostEstado": "READY",
+        "execucaoNativa": "native-host",
+        "contratoEst": {
+          "inicia": true,
+          "continua": true,
+          "finaliza": true
+        },
+        "contratoEstDisponivel": true,
+        "contextoTefManagerRegistrado": true,
+        "intentAutorizado": true,
+        "txStartAutorizado": true,
+        "driverProntoParaEst": true,
+        "segurancaTxStart": {
+          "autorizavel": true,
+          "emExecucao": true,
+          "contextoTefManagerRegistrado": true,
+          "intentAutorizado": true,
+          "txStartAutorizado": true,
+          "intentTransactionId": "10",
+          "allowedOperations": [
+            "TX_START",
+            "TX_CONTINUE",
+            "TX_FINALIZE"
+          ],
+          "purpose": "TEF28_EST",
+          "hostBootstrap": {
+            "ok": true,
+            "permitAuthorized": true,
+            "mensagem": null
+          },
+          "motivo": "SECURITY_BOOTSTRAP autorizou TX_START EST TEF-28 (sem TX_START/DLL financeira).",
+          "tx_start_enviado": false,
+          "dll_chamada_financeira": false
+        },
+        "permitLedger": {
+          "slotId": "TEF27-DEBITO",
+          "estado": "AGUARDANDO_VINCULO",
+          "vendaId": null,
+          "tefTransacaoId": null,
+          "estStatus": "ISSUED",
+          "estResultado": null,
+          "estMensagem": null,
+          "pagamentoStatus": "ISSUED"
+        },
+        "goEstReal": {
+          "sprint": "TEF-37",
+          "estado": "AUSENTE",
+          "go": null,
+          "alvo": {
+            "slotId": "TEF27-DEBITO",
+            "vendaId": 87,
+            "tefTransacaoId": 15,
+            "valorCentavos": 100,
+            "nsu": "2906",
+            "autorizacao": "211139",
+            "modalidade": "cartao_debito",
+            "operacao": "EST"
+          },
+          "fraseEsperada": "CONFIRMO GO TEF37 EST REAL VENDA87 TEF15 NSU2906",
+          "gate_global_on": false,
+          "dll_chamada_financeira": false,
+          "est_executado": false,
+          "crt_chamada": false
+        },
+        "autorizacao_seguranca": true,
+        "execucao_financeira_autorizada": false,
+        "mensagem": "Bridge+DLL+contrato EST+intent TefManager+TX_START autorizados (sem EST executado neste diagnóstico).",
+        "dll_chamada_financeira": false,
+        "est_executado": false
+      },
+      "rota_est_tef28": "/api/tef/homologacao-tef28/pix/devolucao",
+      "rota_devolucao_pix_tef28": "/api/tef/homologacao-tef28/pix/devolucao",
+      "est_autoexecuta": false,
+      "crt_chamada": false,
+      "dll_chamada_financeira": false,
+      "est_executado": false,
+      "tef27": {
+        "sprint": "TEF-27",
+        "liberacaoOperacionalAtiva": false,
+        "destaxaRealTransactionEnabled": false,
+        "destaxaRealTransactionRaw": "0",
+        "estornoComercialHabilitadoNoCds": false,
+        "operacoesReaisGlobaisPermitidas": [
+          "CRT"
+        ],
+        "plano": {
+          "sprint": "TEF-27",
+          "liberacaoOperacionalAtiva": false,
+          "habilitarDestaxaRealTransactionEnabled": false,
+          "habilitarEstornoComercialGlobal": false,
+          "totalAutorizadoCentavos": 300,
+          "valorPorTesteCentavos": 100,
+          "quantidadeTestes": 3,
+          "slots": [
+            {
+              "id": "TEF27-DEBITO",
+              "modalidade": "cartao_debito",
+              "operacaoPagamento": "CRT",
+              "operacaoEstorno": "EST",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "exigeNfceManual": true,
+              "exigeConfirmacaoManualAntesDeCadaOperacao": true,
+              "proibeReutilizarTefOuVendaAnterior": true
+            },
+            {
+              "id": "TEF27-CREDITO",
+              "modalidade": "cartao_credito",
+              "operacaoPagamento": "CRT",
+              "operacaoEstorno": "EST",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "exigeNfceManual": true,
+              "exigeConfirmacaoManualAntesDeCadaOperacao": true,
+              "proibeReutilizarTefOuVendaAnterior": true
+            },
+            {
+              "id": "TEF27-PIX",
+              "modalidade": "pix",
+              "operacaoPagamento": "PIX",
+              "operacaoEstorno": null,
+              "devolucaoPixSeparadaDeEstCartao": true,
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "exigeNfceManual": true,
+              "exigeConfirmacaoManualAntesDeCadaOperacao": true,
+              "proibeReutilizarTefOuVendaAnterior": true,
+              "proibeChamarEstDestaxa": true
+            }
+          ],
+          "idsProibidos": {
+            "tefTransacaoIds": [
+              14,
+              15,
+              17,
+              19
+            ],
+            "vendaIds": [
+              86,
+              87,
+              97,
+              99,
+              105
+            ]
+          },
+          "regras": {
+            "confirmacaoManualObrigatoria": true,
+            "naoContornarPorPayloadCliente": true,
+            "estSomenteAposTefAprovadaVinculada": true,
+            "estConfirmadoSomenteCom00EFinaliza0": true,
+            "cancelamentoOk99NaoConfirma": true,
+            "timeoutExigeReconciliacao": true,
+            "naoCancelarFiscalAutomaticamente": true,
+            "nfceManualPeloOperador": true,
+            "pixDevolucaoSemEstCartao": true,
+            "naoUsarTef14NemVenda86": true
+          },
+          "mecanismoProposto": {
+            "baseExistente": "destaxaAutorizacaoExcepcional.js (one-shot CRT débito R$1)",
+            "extensao": [
+              "Emitir até 3 permits one-shot tipados (DEBITO/CREDITO/PIX) em ledger local",
+              "Cada permit: valor=100 centavos, modalidade fixa, venda_id nova, anti-reuso",
+              "CRT/PIX: consumir permit antes da TX; EST: segundo consumo vinculado à TEF aprovada do mesmo slot",
+              "PIX devolução: canal provedor PIX (não OPERACOES.EST Destaxa)",
+              "Recusar se DESTAXA_REAL_TRANSACTION_ENABLED=1 global (preferir one-shot com gate OFF) OU exigir gate OFF + permit"
+            ],
+            "ativacao": "Somente após autorização final do operador em sprint dedicada — TEF27 deixa liberacaoOperacionalAtiva=false"
+          }
+        },
+        "prontoParaAtivacaoOperacional": false,
+        "mensagem": "Liberação operacional TEF27 DESATIVADA — aguardando autorização final do operador."
+      },
+      "tef28": {
+        "sprint": "TEF-28",
+        "fraseConfirmacaoAtivacao": "CONFIRMO HOMOLOGACAO TEF28 TRES VENDAS REAIS",
+        "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+        "sessao": {
+          "id": "sessao_e9aae327310348b44e1f4cea",
+          "status": "ATIVA",
+          "ativa": true,
+          "ativadoEm": "2026-12-08T16:37:56.738Z",
+          "ativadoPor": {
+            "usuarioId": 1,
+            "usuarioNome": "destaxa-pix-loop"
+          },
+          "expiraEm": "2026-12-09T00:37:56.738Z",
+          "encerradoEm": null,
+          "motivoEncerramento": null,
+          "totalPagamentosAutorizadosCentavos": 300,
+          "slots": {
+            "TEF27-DEBITO": {
+              "slotId": "TEF27-DEBITO",
+              "modalidade": "cartao_debito",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "estado": "AGUARDANDO_VINCULO",
+              "vendaId": null,
+              "tefTransacaoId": null,
+              "proibeChamarEstDestaxa": false,
+              "fases": {
+                "PAGAMENTO": {
+                  "permitId": "permit_e623183f61f22eb1111ebf02",
+                  "slotId": "TEF27-DEBITO",
+                  "fase": "PAGAMENTO",
+                  "modalidade": "cartao_debito",
+                  "operacao": "CRT",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.738Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                },
+                "EST": {
+                  "permitId": "permit_19f3eaabb4c7cdced5323d5b",
+                  "slotId": "TEF27-DEBITO",
+                  "fase": "EST",
+                  "modalidade": "cartao_debito",
+                  "operacao": "EST",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                }
+              }
+            },
+            "TEF27-CREDITO": {
+              "slotId": "TEF27-CREDITO",
+              "modalidade": "cartao_credito",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "estado": "AGUARDANDO_VINCULO",
+              "vendaId": null,
+              "tefTransacaoId": null,
+              "proibeChamarEstDestaxa": false,
+              "fases": {
+                "PAGAMENTO": {
+                  "permitId": "permit_c9f4722b9740594a9f40d25f",
+                  "slotId": "TEF27-CREDITO",
+                  "fase": "PAGAMENTO",
+                  "modalidade": "cartao_credito",
+                  "operacao": "CRT",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                },
+                "EST": {
+                  "permitId": "permit_5050d04afc196ba8212de470",
+                  "slotId": "TEF27-CREDITO",
+                  "fase": "EST",
+                  "modalidade": "cartao_credito",
+                  "operacao": "EST",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null
+                }
+              }
+            },
+            "TEF27-PIX": {
+              "slotId": "TEF27-PIX",
+              "modalidade": "pix",
+              "valorCentavos": 100,
+              "produtoReferencia": "lixa d’água nº 120",
+              "estado": "PRONTO_REVERSAO",
+              "vendaId": 22,
+              "tefTransacaoId": 10,
+              "proibeChamarEstDestaxa": true,
+              "fases": {
+                "PAGAMENTO": {
+                  "permitId": "permit_94659b208878a5542a78e1ee",
+                  "slotId": "TEF27-PIX",
+                  "fase": "PAGAMENTO",
+                  "modalidade": "pix",
+                  "operacao": "PIX",
+                  "valorCentavos": 100,
+                  "status": "CONSUMED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": "2026-12-08T16:54:24.911Z",
+                  "resultado": "CONFIRMADO",
+                  "bloqueadoMotivo": null,
+                  "resultadoEm": "2026-12-08T16:54:24.911Z",
+                  "resultadoMensagem": "PIX confirmado sincronizado — sem nova cobrança"
+                },
+                "DEVOLUCAO_PIX": {
+                  "permitId": "permit_5dbc5663abbc20d14eef3a82",
+                  "slotId": "TEF27-PIX",
+                  "fase": "DEVOLUCAO_PIX",
+                  "modalidade": "pix",
+                  "operacao": "DEVOLUCAO_PIX",
+                  "valorCentavos": 100,
+                  "status": "ISSUED",
+                  "emitidoEm": "2026-12-08T16:37:56.739Z",
+                  "consumidoEm": null,
+                  "resultado": null,
+                  "bloqueadoMotivo": null,
+                  "resultadoEm": null,
+                  "resultadoMensagem": null
+                }
+              }
+            }
+          }
+        },
+        "idsProibidos": {
+          "tefTransacaoIds": [
+            14,
+            15,
+            17,
+            19
+          ],
+          "vendaIds": [
+            86,
+            87,
+            97,
+            99,
+            105
+          ]
+        },
+        "gates": {
+          "destaxaRealTransactionEnabled": false,
+          "destaxaRealRaw": "0",
+          "estornoComercialHabilitadoNoCds": false,
+          "tef28NaoLigaGateGlobal": true,
+          "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+          "confirmadoGatesGlobaisOff": true
+        },
+        "eventosRecentes": [
+          {
+            "em": "2026-12-08T14:27:33.861Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 18
+          },
+          {
+            "em": "2026-12-08T15:29:45.122Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_f89177d26bd5837586b905e8",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "permitId": "permit_36f639129918cf33c7a2f66f",
+            "vendaId": 18,
+            "tefTransacaoId": null,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:19:15.150Z",
+            "tipo": "sessao.encerrada_manual",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_f89177d26bd5837586b905e8",
+            "motivo": "PIX10_FALHA_PIX_SEM_NSU_QR_ILEGIVEL",
+            "permitsRevogados": 5,
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-10-po"
+            }
+          },
+          {
+            "em": "2026-12-08T16:19:15.168Z",
+            "tipo": "sessao.ativada",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_31c40d79cfd08d83134ac4e3",
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-10-po"
+            },
+            "slots": [
+              "TEF27-DEBITO",
+              "TEF27-CREDITO",
+              "TEF27-PIX"
+            ]
+          },
+          {
+            "em": "2026-12-08T16:19:15.214Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 20
+          },
+          {
+            "em": "2026-12-08T16:22:12.444Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_31c40d79cfd08d83134ac4e3",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "permitId": "permit_ac8faf9b0b5c2ed5217cf9d7",
+            "vendaId": 20,
+            "tefTransacaoId": null,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:22:40.853Z",
+            "tipo": "fase.confirmada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "tefTransacaoId": 9,
+            "vendaId": 20
+          },
+          {
+            "em": "2026-12-08T16:31:35.827Z",
+            "tipo": "sessao.encerrada_manual",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_31c40d79cfd08d83134ac4e3",
+            "motivo": "PIX11_LIBERAR_ATE_SEGUNDA_ORDEM",
+            "permitsRevogados": 5,
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            }
+          },
+          {
+            "em": "2026-12-08T16:31:35.856Z",
+            "tipo": "sessao.ativada",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_6e9ae2a42aad8fd692484418",
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            },
+            "slots": [
+              "TEF27-DEBITO",
+              "TEF27-CREDITO",
+              "TEF27-PIX"
+            ]
+          },
+          {
+            "em": "2026-12-08T16:31:35.906Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 22
+          },
+          {
+            "em": "2026-12-08T16:36:02.669Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_6e9ae2a42aad8fd692484418",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "permitId": "permit_fff914bca6eea8da7fe0c2c4",
+            "vendaId": 22,
+            "tefTransacaoId": null,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:37:54.501Z",
+            "tipo": "fase.confirmada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "fase": "PAGAMENTO",
+            "tefTransacaoId": 10,
+            "vendaId": 22
+          },
+          {
+            "em": "2026-12-08T16:37:56.679Z",
+            "tipo": "sessao.encerrada_manual",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_6e9ae2a42aad8fd692484418",
+            "motivo": "PIX_LOOP_POS_QUITACAO_VENDA_22_TEF_10",
+            "permitsRevogados": 5,
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            }
+          },
+          {
+            "em": "2026-12-08T16:37:56.739Z",
+            "tipo": "sessao.ativada",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_e9aae327310348b44e1f4cea",
+            "operador": {
+              "usuarioId": 1,
+              "usuarioNome": "destaxa-pix-loop"
+            },
+            "slots": [
+              "TEF27-DEBITO",
+              "TEF27-CREDITO",
+              "TEF27-PIX"
+            ]
+          },
+          {
+            "em": "2026-12-08T16:39:37.487Z",
+            "tipo": "slot.venda_vinculada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 23
+          },
+          {
+            "em": "2026-12-08T16:54:24.906Z",
+            "tipo": "slot.pix_vinculo_pendente_liberado_para_sync",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaPendente": 23,
+            "vendaSync": 22,
+            "tefTransacaoId": 10
+          },
+          {
+            "em": "2026-12-08T16:54:24.911Z",
+            "tipo": "slot.pix_sincronizado_pos_confirmacao",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "vendaId": 22,
+            "tefTransacaoId": 10,
+            "semNovaCobranca": true
+          },
+          {
+            "em": "2026-12-08T16:55:31.543Z",
+            "tipo": "permit.consumido",
+            "sprint": "TEF-28",
+            "sessaoId": "sessao_e9aae327310348b44e1f4cea",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX",
+            "permitId": "permit_5dbc5663abbc20d14eef3a82",
+            "vendaId": 22,
+            "tefTransacaoId": 10,
+            "valorCentavos": 100,
+            "modalidade": "pix"
+          },
+          {
+            "em": "2026-12-08T16:55:36.279Z",
+            "tipo": "fase.recusada",
+            "sprint": "TEF-28",
+            "slotId": "TEF27-PIX",
+            "fase": "DEVOLUCAO_PIX"
+          },
+          {
+            "tipo": "permit.devolucao_pix.restaurado_pos_09",
+            "em": "2026-12-08T16:56:53.313Z",
+            "slotId": "TEF27-PIX",
+            "vendaId": 22,
+            "tefTransacaoId": 10,
+            "motivo": "Abort Destaxa 09 sem TX financeira concluída — reabrir DEVOLUCAO_PIX",
+            "dll_chamada_financeira": false,
+            "est_executado": false
+          }
+        ],
+        "dll_chamada": false,
+        "sefaz_acionada": false
+      }
+    }
+  },
+  "devolucao": {
+    "status": 200,
+    "data": {
+      "sucesso": true,
+      "cancelConfirmed": true,
+      "estado": "ESTORNO_CONFIRMADO",
+      "estado_rotulo": "ESTORNO CONFIRMADO",
+      "financialState": "CANCELLED",
+      "codigo": "DESTAXA_EST_CONFIRMADO",
+      "mensagem": "Estorno confirmado após 00 + finalizaTransacaoDestaxa(0)=00.",
+      "dll_chamada": true,
+      "dll_chamada_financeira": true,
+      "est_destaxa_chamado": true,
+      "modo": "tef28_pix_real",
+      "autorizacao_ciclo_server_side": true,
+      "autorizacao_financeira_via_payload": false,
+      "autorizacao_seguranca": true,
+      "execucao_financeira": true,
+      "driver_fonte": "native_host_bridge",
+      "venda_cancelada": false,
+      "cancelamento_fiscal_automatico": false,
+      "exige_finaliza_00": true,
+      "envelope_tef35": true,
+      "segurancaTxStart": {
+        "autorizavel": true,
+        "emExecucao": true,
+        "contextoTefManagerRegistrado": true,
+        "intentAutorizado": true,
+        "txStartAutorizado": true,
+        "intentTransactionId": "10",
+        "allowedOperations": [
+          "TX_START",
+          "TX_CONTINUE",
+          "TX_FINALIZE"
+        ],
+        "purpose": "TEF28_EST",
+        "hostBootstrap": {
+          "ok": true,
+          "permitAuthorized": true,
+          "mensagem": null
+        },
+        "motivo": "SECURITY_BOOTSTRAP autorizou TX_START EST TEF-28 (sem TX_START/DLL financeira).",
+        "tx_start_enviado": false,
+        "dll_chamada_financeira": false
+      },
+      "permit_consumido": true,
+      "est_executado": false,
+      "devolucao_pix_executada": true,
+      "crt_chamada": false,
+      "reconciliacao_obrigatoria": false,
+      "permit_id": "permit_5dbc5663abbc20d14eef3a82",
+      "vinculo": {
+        "tef_transacao_id_original": 10,
+        "venda_id": 22,
+        "slot_id": "TEF27-PIX"
+      },
+      "procedimento": "devolucao_pix_destaxa_nsu",
+      "passos": [
+        {
+          "api": "iniciaTransacaoDestaxa",
+          "codigo": "99",
+          "saida": "tipo=X;opcao=Sim|Nao;mensagem=Confirma o cancelamento desta transacao ?\nPIX     \nDATA  08/12/2026\nVALOR VENDA  1,00\nVALOR A CANC. 1,00\nDOC  027106\n\n\n\nConfirma o cancelamento desta transacao ?;"
+        },
+        {
+          "api": "continuaTransacaoDestaxa",
+          "codigo": "99",
+          "saida": "timeout=120;mensagem=Solicitando autorizacao, aguarde...;",
+          "entrada": "informacao=Sim",
+          "mensagemIntermediariaNaoConclui": false
+        },
+        {
+          "api": "continuaTransacaoDestaxa",
+          "codigo": "99",
+          "saida": "timeout=120;mensagem=O cancelamento do PIX foi concluido e o pagamento foi devolvido.;",
+          "entrada": "",
+          "mensagemIntermediariaNaoConclui": true
+        },
+        {
+          "api": "continuaTransacaoDestaxa",
+          "codigo": "00",
+          "saida": "transacao_vencimento=08/12/2026 13:57:36.887;transacao_valor=1;transacao_resposta=0;transacao_rede_cnpj=37.422.117/0001-73;transacao_rede=Shipay;transacao_produto=PIX;transacao_pagamento=A vista;transacao_nsu=27107;transacao_data=08/12/2026 13:57:37.868;transacao_comprovante_2via=/\\/\\/\\/\\/\\/\\/\\/\\ Destaxa /\\/\\/\\/\\/\\/\\/\\/\\\r\n\r\nPIX - Via Cliente\r\n\r\nDestaxa\r\nrua\r\nCPF/CNPJ: 18.760.540/0001-39\r\n\r\nCANCELAMENTO PIX A VISTA\r\n\r\nVALOR:  R$ 1.00\r\nDATA: 08/12/2026      HORA: 13:57:37\r\nCV: TACB0139  DOC: 027107\r\n\r\nTRANSACAO ORIGINAL\r\nDOC: 027106\r\nDATA: 08/12/2026      HORA: 13:36:10\r\nVALOR: 1.00\r\n/\\/\\/\\/\\/\\/\\/\\/\\ Destaxa /\\/\\/\\/\\/\\/\\/\\/\\;transacao_comprovante_1via=/\\/\\/\\/\\/\\/\\/\\/\\ Destaxa /\\/\\/\\/\\/\\/\\/\\/\\\r\n\r\nPIX - Via Estabelecimento\r\n\r\nDestaxa\r\nrua\r\nCPF/CNPJ: 18.760.540/0001-39\r\n\r\nCANCELAMENTO PIX A VISTA\r\n\r\nVALOR:  R$ 1.00\r\nDATA: 08/12/2026      HORA: 13:57:37\r\nCV: TACB0139  DOC: 027107\r\n\r\nTRANSACAO ORIGINAL\r\nDOC: 027106\r\nDATA: 08/12/2026      HORA: 13:36:10\r\nVALOR: 1.00\r\n/\\/\\/\\/\\/\\/\\/\\/\\ Destaxa /\\/\\/\\/\\/\\/\\/\\/\\;transacao_codigo_vspague=10100017279559;transacao_codigo_vespague=10100017279559;transacao_autorizacao=bbe345a92af744159ea3443506f1e36c;transacao=Administracao Cancelar;terminal=TACB0139;servico=executar;retorno=0;mensagem=O cancelamento do PIX foi concluido e o pagamento foi devolvido.;loja=LojaACB;estabelecimento=Destaxa;",
+          "entrada": "",
+          "mensagemIntermediariaNaoConclui": true
+        },
+        {
+          "api": "finalizaTransacaoDestaxa",
+          "confirmacao": 0,
+          "codigo": "00",
+          "saida": ""
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-12-08T16:57:38.300Z"
+}

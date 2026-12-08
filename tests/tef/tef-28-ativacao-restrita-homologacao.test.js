@@ -284,6 +284,15 @@ async function main() {
       slot_id: 'TEF27-DEBITO',
       fase: 'EST',
       valor_centavos: 100,
+      venda_id: 86,
+      tef_transacao_id: 14,
+      confirmacao_manual_operador: true
+    }).codigo, 'TEF28_TEF_PROIBIDA');
+    // TEF #14 reciclada em venda nova NÃO é proibida
+    assert.notEqual(tef28.consumirPermitFaseTef28Atomico({
+      slot_id: 'TEF27-DEBITO',
+      fase: 'EST',
+      valor_centavos: 100,
       venda_id: 9101,
       tef_transacao_id: 14,
       confirmacao_manual_operador: true

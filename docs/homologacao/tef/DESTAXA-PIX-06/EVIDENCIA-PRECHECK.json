@@ -1,0 +1,92 @@
+{
+  "registradoEm": "2026-12-08T12:58:26.803Z",
+  "sprint": "DESTAXA-PIX-06",
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+  "esperado": {
+    "sessaoId": "sessao_b46236e883e3e212924b6bbe",
+    "permitId": "permit_54becc9ca690ac3c9888d19c",
+    "slotId": "TEF27-PIX",
+    "vendaId": 14,
+    "valorCentavos": 100
+  },
+  "sessao": {
+    "id": "sessao_b46236e883e3e212924b6bbe",
+    "status": "ATIVA",
+    "ativadoEm": "2026-12-08T12:53:50.525Z",
+    "expiraEm": "2026-12-08T20:53:50.525Z",
+    "expiraEmMs": 1796763230525
+  },
+  "permit": {
+    "permitId": "permit_54becc9ca690ac3c9888d19c",
+    "status": "ISSUED",
+    "operacao": "PIX",
+    "valorCentavos": 100,
+    "consumidoEm": null
+  },
+  "slot": {
+    "slotId": "TEF27-PIX",
+    "estado": "PRONTO_PAGAMENTO",
+    "vendaId": 14
+  },
+  "gate": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": null,
+      "normalizado": "",
+      "habilitado": false,
+      "ambiguo": false
+    },
+    "user": "",
+    "allowlist": [
+      "CRT"
+    ]
+  },
+  "componentes": {
+    "vspagueClient": null,
+    "confs": [
+      "C:\\VBI\\V$Pague\\Client\\V$PagueClient_Destaxa_LojaACB_TACB0139.conf"
+    ],
+    "dlls": [],
+    "pinpadDb": [
+      {
+        "id": 1,
+        "porta": null,
+        "fabricante": "Gertec",
+        "modelo": "PPC930",
+        "ativo": 1,
+        "nome": "Gertec PPC930"
+      }
+    ]
+  },
+  "venda": {
+    "id": 14,
+    "codigo": "VND-PIX05-20261208125350",
+    "total": 1,
+    "status": "aberta",
+    "status_pagamento": "pendente",
+    "status_venda": "ABERTA",
+    "forma_pagamento": "pix_tef",
+    "cancelada": 0,
+    "tef_transacao_id": null
+  },
+  "pendentes": [],
+  "checks": {
+    "sessaoIdOk": true,
+    "sessaoAtiva": true,
+    "ttlOk": true,
+    "permitIdOk": true,
+    "permitIssued": true,
+    "operacaoPix": true,
+    "valorOk": true,
+    "consumidoNull": true,
+    "vendaVinculada14": true,
+    "slotPronto": true,
+    "gateOff": true,
+    "allowlistSomenteCrt": true,
+    "vendaAberta": true,
+    "semPendentesTef": true
+  },
+  "prontoParaPoManual": true,
+  "cobrancaIniciadaPeloCursor": false,
+  "txStart": false
+}

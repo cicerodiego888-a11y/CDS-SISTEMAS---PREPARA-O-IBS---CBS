@@ -59,6 +59,7 @@ let started = false;
 let repo = null;
 let timers = [];
 let lastAlertFingerprints = new Set();
+let snapshotBusyDeferred = false;
 
 function pickMs(block) {
   if (!block) return null;
@@ -205,9 +206,23 @@ async function takeSnapshot() {
     });
     return { id: result.id, row };
   } catch (err) {
+    const msg = err && err.message ? err.message : String(err);
+    const busy = /SQLITE_BUSY|SQLITE_LOCKED/i.test(msg);
+    // Observe-only: sob contenção TEF, não competir — adia e evita flood de alerta.
+    if (busy) {
+      if (!snapshotBusyDeferred) {
+        snapshotBusyDeferred = true;
+        obsLog('OBS HISTORY SNAPSHOT DEFERRED', { motivo: 'sqlite_busy' });
+        setTimeout(() => {
+          snapshotBusyDeferred = false;
+          takeSnapshot().catch(() => {});
+        }, 15000);
+      }
+      return null;
+    }
     obsLog('OBS ERROR', {
       fase: 'history.snapshot',
-      erro: err && err.message ? err.message : String(err)
+      erro: msg
     });
     return null;
   }
@@ -480,6 +495,7 @@ function _resetForTests() {
   stop();
   repo = null;
   lastAlertFingerprints = new Set();
+  snapshotBusyDeferred = false;
   started = false;
 }
 

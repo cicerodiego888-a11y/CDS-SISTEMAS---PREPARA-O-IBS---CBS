@@ -1,0 +1,53 @@
+{
+  "geradoEm": "2026-12-08T17:06:09.424Z",
+  "sprint": "DESTAXA-PIX-11",
+  "chave": "pixQrLocalExibicao",
+  "padrao": "PINPAD",
+  "caminhoJsonSandbox": "C:\\Users\\User\\AppData\\Local\\Temp\\pix11-evid-RNpcTl\\dados\\config\\configuracoes.json",
+  "passos": [
+    {
+      "nome": "padrao",
+      "ok": true,
+      "detalhe": {
+        "PADRAO": "PINPAD"
+      }
+    },
+    {
+      "nome": "ausente→PINPAD",
+      "ok": true
+    },
+    {
+      "nome": "invalido→PINPAD",
+      "ok": true
+    },
+    {
+      "nome": "gravar TELA",
+      "ok": true,
+      "detalhe": {
+        "t1": "TELA_DO_COMPUTADOR"
+      }
+    },
+    {
+      "nome": "relê TELA",
+      "ok": true
+    },
+    {
+      "nome": "JSON contém chave",
+      "ok": true,
+      "detalhe": {
+        "jsonPath": "C:\\Users\\User\\AppData\\Local\\Temp\\pix11-evid-RNpcTl\\dados\\config\\configuracoes.json",
+        "valor": "TELA_DO_COMPUTADOR"
+      }
+    },
+    {
+      "nome": "troca→PINPAD",
+      "ok": true
+    },
+    {
+      "nome": "inválido grava PINPAD",
+      "ok": true
+    }
+  ],
+  "ok": true,
+  "limitacaoDestaxa": "CDS controla apenas abertura do QR na tela do computador. Exclusividade no PinPad depende de mecanismo oficial do Client Destaxa (não implementado / não inventado)."
+}

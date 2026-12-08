@@ -1,0 +1,89 @@
+{
+  "capturadoEm": "2026-12-08T12:47:50.682Z",
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\\\CDS-SISTEMAS\\\\tef\\\\destaxa-homologacao-tef28.json",
+  "atualizadoEm": "2026-12-08T12:38:41.457Z",
+  "sessao": {
+    "id": "sessao_1ad8df9c2b2cf3e68f830995",
+    "status": "EXPIRADA",
+    "ativadoEm": "2026-12-08T00:30:51.874Z",
+    "expiraEm": "2026-12-08T08:30:51.874Z",
+    "expiraEmMs": 1796718651874,
+    "encerradoEm": "2026-12-08T12:38:41.455Z",
+    "motivoEncerramento": "TTL_SESSAO"
+  },
+  "permits": [
+    {
+      "slot": "TEF27-DEBITO",
+      "estadoSlot": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "fase": "PAGAMENTO",
+      "permitId": "permit_1fbb7f1aa39ccdf43a43c5cf",
+      "status": "BLOQUEADO",
+      "operacao": "CRT",
+      "consumidoEm": null,
+      "bloqueadoMotivo": "TTL_SESSAO"
+    },
+    {
+      "slot": "TEF27-DEBITO",
+      "estadoSlot": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "fase": "EST",
+      "permitId": "permit_d0cf63d93e889a895c7ba02c",
+      "status": "BLOQUEADO",
+      "operacao": "EST",
+      "consumidoEm": null,
+      "bloqueadoMotivo": "TTL_SESSAO"
+    },
+    {
+      "slot": "TEF27-CREDITO",
+      "estadoSlot": "PRONTO_REVERSAO",
+      "vendaId": 13,
+      "fase": "PAGAMENTO",
+      "permitId": "permit_b91bd1ab7b0d488b76c5a5aa",
+      "status": "CONSUMED",
+      "operacao": "CRT",
+      "consumidoEm": "2026-12-08T00:32:26.168Z",
+      "bloqueadoMotivo": null
+    },
+    {
+      "slot": "TEF27-CREDITO",
+      "estadoSlot": "PRONTO_REVERSAO",
+      "vendaId": 13,
+      "fase": "EST",
+      "permitId": "permit_275a315426e628e8b4af4e5a",
+      "status": "BLOQUEADO",
+      "operacao": "EST",
+      "consumidoEm": null,
+      "bloqueadoMotivo": "TTL_SESSAO"
+    },
+    {
+      "slot": "TEF27-PIX",
+      "estadoSlot": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "fase": "PAGAMENTO",
+      "permitId": "permit_e2c9044a117ee7778d9a816d",
+      "status": "BLOQUEADO",
+      "operacao": "PIX",
+      "consumidoEm": null,
+      "bloqueadoMotivo": "TTL_SESSAO"
+    },
+    {
+      "slot": "TEF27-PIX",
+      "estadoSlot": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "fase": "DEVOLUCAO_PIX",
+      "permitId": "permit_f4179b99b217345d7232affe",
+      "status": "BLOQUEADO",
+      "operacao": "DEVOLUCAO_PIX",
+      "consumidoEm": null,
+      "bloqueadoMotivo": "TTL_SESSAO"
+    }
+  ],
+  "eventoExpiracao": {
+    "em": "2026-12-08T12:38:41.455Z",
+    "tipo": "sessao.expirada",
+    "sprint": "TEF-28",
+    "sessaoId": "sessao_1ad8df9c2b2cf3e68f830995",
+    "permitsRevogados": 5
+  }
+}

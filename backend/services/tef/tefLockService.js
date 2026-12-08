@@ -108,20 +108,32 @@ class TefLockService {
   _adquirirLockBanco(chave, timeoutMs) {
     return new Promise((resolve, reject) => {
       const expiracao = new Date(Date.now() + timeoutMs).toISOString();
-      
-      db.run(`
-        INSERT INTO tef_locks (chave, expiracao, criado_em)
-        VALUES (?, ?, datetime('now'))
-      `, [chave, expiracao], (err) => {
-        if (err) {
-          if (err.message.includes('UNIQUE constraint')) {
-            // Lock já existe
-            return resolve(false);
+      const tentarInsert = (aposLimpeza) => {
+        db.run(`
+          INSERT INTO tef_locks (chave, expiracao, criado_em)
+          VALUES (?, ?, datetime('now'))
+        `, [chave, expiracao], (err) => {
+          if (err) {
+            if (/UNIQUE constraint/i.test(err.message || '')) {
+              if (aposLimpeza) return resolve(false);
+              // Remove só se expirado — evita TEF preso em lock zumbi sob SQLITE_BUSY.
+              db.run(
+                `DELETE FROM tef_locks WHERE chave = ? AND expiracao < datetime('now')`,
+                [chave],
+                () => tentarInsert(true)
+              );
+              return;
+            }
+            if (/SQLITE_BUSY|SQLITE_LOCKED/i.test(err.message || err.code || '')) {
+              setTimeout(() => tentarInsert(aposLimpeza), 40);
+              return;
+            }
+            return reject(err);
           }
-          return reject(err);
-        }
-        resolve(true);
-      });
+          resolve(true);
+        });
+      };
+      tentarInsert(false);
     });
   }
   
@@ -130,13 +142,22 @@ class TefLockService {
    */
   _liberarLockBanco(chave) {
     return new Promise((resolve, reject) => {
-      db.run(`
-        DELETE FROM tef_locks
-        WHERE chave = ?
-      `, [chave], (err) => {
-        if (err) return reject(err);
-        resolve();
-      });
+      const tentar = (tentativa) => {
+        db.run(`
+          DELETE FROM tef_locks
+          WHERE chave = ?
+        `, [chave], (err) => {
+          if (err) {
+            if (/SQLITE_BUSY|SQLITE_LOCKED/i.test(err.message || err.code || '') && tentativa < 5) {
+              setTimeout(() => tentar(tentativa + 1), 40 * (tentativa + 1));
+              return;
+            }
+            return reject(err);
+          }
+          resolve();
+        });
+      };
+      tentar(0);
     });
   }
   

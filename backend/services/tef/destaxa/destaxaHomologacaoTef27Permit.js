@@ -30,11 +30,46 @@ const SPRINT = 'TEF-27';
 /** Hard-off: nenhuma operação financeira real TEF27 até revisão do operador. */
 const LIBERACAO_OPERACIONAL_ATIVA = false;
 
+/**
+ * IDs históricos de homologação que NÃO devem ser reutilizados.
+ * IMPORTANTE: não bloquear TEF só pelo número — o autoincrement do SQLite
+ * recicla 14/15/17/19 em transações novas (ex.: venda 30 / TEF #14 aprovada).
+ * Bloqueio de TEF exige o PAR histórico (tef + venda).
+ */
+const PARES_PROIBIDOS = Object.freeze([
+  Object.freeze({ tefTransacaoId: 14, vendaId: 86 }),
+  Object.freeze({ tefTransacaoId: 15, vendaId: 87 }),
+  Object.freeze({ tefTransacaoId: 17, vendaId: 97 }),
+  Object.freeze({ tefTransacaoId: 19, vendaId: 105 })
+]);
+
 const IDS_PROIBIDOS = Object.freeze({
-  // TEF-14/86 + 87/15 + 17/97 (TEF-54) + 99 (TEF-57) + 105 (TEF-60 PIX pré-TX)
+  // Legado (documentação / testes); checagem operacional usa ehVendaProibida / ehTefProibida.
   tefTransacaoIds: Object.freeze([14, 15, 17, 19]),
-  vendaIds: Object.freeze([86, 87, 97, 99, 105])
+  vendaIds: Object.freeze([86, 87, 97, 99, 105]),
+  pares: PARES_PROIBIDOS
 });
+
+function ehVendaProibida(vendaId) {
+  const v = Number(vendaId);
+  return Number.isSafeInteger(v) && v > 0 && IDS_PROIBIDOS.vendaIds.includes(v);
+}
+
+/**
+ * @param {number|string|null} tefId
+ * @param {number|string|null} [vendaId] — obrigatório para bloquear; sem venda não bloqueia por id TEF sozinho
+ */
+function ehTefProibida(tefId, vendaId = null) {
+  const t = Number(tefId);
+  if (!Number.isSafeInteger(t) || t <= 0) return false;
+  const v = vendaId != null ? Number(vendaId) : null;
+  if (!Number.isSafeInteger(v) || v <= 0) {
+    // Sem contexto de venda: IDs numéricos de TEF NÃO são proibidos isoladamente.
+    return false;
+  }
+  if (ehVendaProibida(v)) return true;
+  return PARES_PROIBIDOS.some((p) => p.tefTransacaoId === t && p.vendaId === v);
+}
 
 const SLOTS = Object.freeze([
   Object.freeze({
@@ -170,16 +205,16 @@ function avaliarPedidoHomologacaoTef27(pedido = {}) {
 
   const vendaId = pedido.venda_id != null ? Number(pedido.venda_id) : null;
   const tefId = pedido.tef_transacao_id != null ? Number(pedido.tef_transacao_id) : null;
-  if (vendaId != null && IDS_PROIBIDOS.vendaIds.includes(vendaId)) {
+  if (vendaId != null && ehVendaProibida(vendaId)) {
     erros.push({
       codigo: 'TEF27_VENDA_PROIBIDA',
-      mensagem: 'Reutilização da venda 86 é proibida.'
+      mensagem: 'Reutilização de venda histórica proibida (TEF-27).'
     });
   }
-  if (tefId != null && IDS_PROIBIDOS.tefTransacaoIds.includes(tefId)) {
+  if (tefId != null && ehTefProibida(tefId, vendaId)) {
     erros.push({
       codigo: 'TEF27_TEF_PROIBIDA',
-      mensagem: 'Reutilização da TEF-14 é proibida.'
+      mensagem: 'Reutilização do par TEF/venda histórico é proibida (TEF-27).'
     });
   }
 
@@ -258,6 +293,9 @@ module.exports = {
   SPRINT,
   LIBERACAO_OPERACIONAL_ATIVA,
   IDS_PROIBIDOS,
+  PARES_PROIBIDOS,
+  ehVendaProibida,
+  ehTefProibida,
   SLOTS,
   PLANO,
   inspecionarEstadoGatesTef27,

@@ -94,6 +94,10 @@ function resolverRespostaContinua(acao, respostasInterativas, passoIdx) {
       return respostasInterativas.informacao || respostasInterativas.valor || '';
     }
   }
+  // OPCAO Sem|Nao (ex.: confirmação de cancelamento PIX/EST) — sem payload, confirma.
+  if (acao?.tipo === 'OPCAO' || (acao?.opcoes && acao.opcoes.length)) {
+    return 'Sim';
+  }
   // DISPLAY / mensagem intermediária → continua com entrada vazia
   return '';
 }
@@ -108,8 +112,9 @@ async function executarCicloEst(pedido = {}, opcoes = {}) {
   const permitirSimulacao = opcoes.permitirSimulacao === true;
   const driver = opcoes.driver || null;
   const agora = opcoes.agora || new Date();
+  const fasePermit = String(opcoes.permitTef28?.fase || '').toUpperCase();
   const permitTef28 = opcoes.permitTef28 && opcoes.permitTef28.tef28 === true
-    && opcoes.permitTef28.fase === 'EST'
+    && (fasePermit === 'EST' || fasePermit === 'DEVOLUCAO_PIX')
     && opcoes.permitTef28.oneShot === true
     ? opcoes.permitTef28
     : null;

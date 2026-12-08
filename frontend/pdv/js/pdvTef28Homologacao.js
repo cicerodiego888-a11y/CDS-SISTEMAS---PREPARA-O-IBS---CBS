@@ -194,24 +194,22 @@
    * Não inicia TX_START. Exibe modalidade, valor e finalidade.
    */
   function pedirLiberacaoGateHomologacao({ modalidade, valor, vendaId, slotId, slotEstado, permitStatus }) {
+    // DESTAXA-PIX-15 — UI operador sem jargão técnico (slot/permit ficam só no console).
+    try {
+      console.info('[TEF28] liberação', { modalidade, vendaId, slotId, slotEstado, permitStatus });
+    } catch (_) { /* ignore */ }
     const rotulo = rotuloModalidade(modalidade);
     const texto = [
-      'Liberar gate financeiro para esta operação de homologação?',
+      'Preparando pagamento PIX...',
       '',
-      `Finalidade: HOMOLOGAÇÃO DESTAXA TEF-28`,
-      `Modalidade: ${rotulo}`,
-      `Valor: R$ ${Number(valor).toFixed(2)} (somente R$ 1,00)`,
+      `Forma: ${rotulo}`,
+      `Valor: R$ ${Number(valor).toFixed(2)}`,
       `Venda: #${vendaId}`,
-      `Slot: ${slotId}`,
-      slotEstado ? `Estado do slot: ${slotEstado}` : null,
-      permitStatus ? `Permit PAGAMENTO: ${permitStatus}` : null,
       '',
-      'Gate global permanece OFF (DESTAXA_REAL_TRANSACTION_ENABLED=0).',
-      'Sim = usa somente permit TEF-28 tipado desta modalidade.',
-      'Não = encerra sem iniciar operação financeira.',
+      'Deseja continuar com este pagamento?',
       '',
       '[OK = Sim]  [Cancelar = Não]'
-    ].filter(Boolean).join('\n');
+    ].join('\n');
     return window.confirm(texto) === true;
   }
 
@@ -219,16 +217,18 @@
    * TEF-53 — 2ª confirmação explícita após Sim.
    */
   function pedirConfirmacaoOperador({ modalidade, valor, vendaId, slotId }) {
+    try {
+      console.info('[TEF28] confirmação operador', { modalidade, vendaId, slotId });
+    } catch (_) { /* ignore */ }
     const rotulo = rotuloModalidade(modalidade);
     const texto = [
-      `CONFIRMAÇÃO EXPLÍCITA — HOMOLOGAÇÃO ${rotulo}`,
+      'Confirmar pagamento?',
       '',
+      `Forma: ${rotulo}`,
       `Valor: R$ ${Number(valor).toFixed(2)}`,
       `Venda: #${vendaId}`,
-      `Slot: ${slotId}`,
       '',
-      'Confirma consumir o permit tipado ISSUED e seguir no fluxo restrito TEF-28?',
-      'Ainda não envia TX_START até o backend validar e o PDV chamar /tef/pagar.'
+      'Sim = continuar. Não = voltar sem cobrar.'
     ].join('\n');
     return window.confirm(texto) === true;
   }
@@ -236,16 +236,16 @@
   function pedirSenhaAdminSeNecessario(data) {
     if (!data || data.requer_senha_admin !== true) return null;
     const senha = window.prompt(
-      'Esta etapa exige senha de administrador (cancelar_tef) para vincular a venda ao slot TEF-28:'
+      'Confirme com a senha de administrador para continuar:'
     );
     return senha != null && String(senha).trim() !== '' ? String(senha) : null;
   }
 
   function mensagemSlotInconclusivo(slotId, estado, permitStatus) {
-    return `Operação anterior em ${slotId} precisa ser reconciliada `
-      + `(estado=${estado}, permit=${permitStatus}). `
-      + 'A confirmação TEF-53 não libera nem reutiliza este slot; '
-      + 'nova sessão/permit só após resolução segura do estado anterior.';
+    try {
+      console.warn('[TEF28] pendência interna', { slotId, estado, permitStatus });
+    } catch (_) { /* ignore */ }
+    return 'Verificando pagamento anterior... Aguarde antes de tentar novamente.';
   }
 
   async function decidirLiberacaoNoBackend(payload) {
@@ -272,7 +272,7 @@
     const modalidade = normalizarModalidade(tipo);
     const slotIdFixo = slotIdParaTipo(tipo);
     const valorNum = Number(valor);
-    const venda = Number(vendaId);
+    let venda = Number(vendaId);
     const valorCentavos = Math.round(valorNum * 100);
 
     if (!slotIdFixo || !['cartao_debito', 'cartao_credito', 'pix'].includes(modalidade)) {
@@ -444,12 +444,50 @@
       }
     } else if (slot.estado === 'PRONTO_PAGAMENTO') {
       if (Number(slot.vendaId) !== venda) {
-        return {
-          ok: false,
-          codigo: 'TEF28_VENDA_DIVERGENTE',
-          mensagem: `Slot ${slotIdFixo} já vinculado à venda #${slot.vendaId}. Use essa venda ou reative a sessão.`,
-          slots: resumo
-        };
+        // DESTAXA-PIX-07: slot PIX já na venda ALVO + R$1,00 → remapeia para a ALVO
+        // (evita TEF28_VENDA_DIVERGENTE quando o PDV criou venda nova por engano).
+        const Pix07 = root.PdvPix07RecuperacaoVenda;
+        const pix07Alvo = Pix07 && Pix07.ALVO ? Pix07.ALVO : null;
+        const pix07VendaId = pix07Alvo ? Number(pix07Alvo.vendaId) : NaN;
+        if (modalidade === 'pix'
+          && valorCentavos === 100
+          && Number.isInteger(pix07VendaId)
+          && Number(slot.vendaId) === pix07VendaId
+          && Pix07
+          && typeof Pix07.garantirVenda14ParaPagamento === 'function') {
+          const garantia = await Pix07.garantirVenda14ParaPagamento({
+            formaPagamentoNormalizada: 'pix_tef',
+            ehPagamentoMisto: false,
+            total: 1,
+            pedirConfirmacaoSlot: false,
+            naoAplicarCarrinho: true,
+            silencioso: true
+          });
+          if (garantia && garantia.ok === true && Number(garantia.vendaId) === pix07VendaId) {
+            venda = pix07VendaId;
+            root.__pdvVendaAguardandoTefId = pix07VendaId;
+          } else {
+            return {
+              ok: false,
+              codigo: garantia && garantia.codigo === 'PIX07_OPERADOR_CANCELOU'
+                ? 'PIX07_OPERADOR_CANCELOU'
+                : 'TEF28_VENDA_DIVERGENTE',
+              mensagem: garantia && garantia.codigo === 'PIX07_OPERADOR_CANCELOU'
+                ? 'Operador cancelou a reutilização da venda PIX-07. Nenhuma cobrança iniciada.'
+                : `Slot ${slotIdFixo} já vinculado à venda #${slot.vendaId}. Use o botão PIX-07 ou reative a sessão.`,
+              slots: resumo
+            };
+          }
+        } else {
+          return {
+            ok: false,
+            codigo: 'TEF28_VENDA_DIVERGENTE',
+            mensagem: Number.isInteger(pix07VendaId) && Number(slot.vendaId) === pix07VendaId
+              ? `Slot ${slotIdFixo} já vinculado à venda #${pix07VendaId}. Use o botão PIX-07 · Venda ${pix07VendaId} (não crie venda nova).`
+              : `Slot ${slotIdFixo} já vinculado à venda #${slot.vendaId}. Use essa venda ou reative a sessão.`,
+            slots: resumo
+          };
+        }
       }
       if (!fasePag || fasePag.status !== 'ISSUED') {
         return {

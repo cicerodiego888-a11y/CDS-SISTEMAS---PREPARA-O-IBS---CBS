@@ -273,10 +273,14 @@ class DestaxaTransacaoOrquestrador {
       const permitTef28 = this._exceptionalPermit && this._exceptionalPermit.tef28 === true
         ? this._exceptionalPermit
         : null;
-      // TEF-37 — EST homologação TEF-28 via permit tipado (sem gate global).
+      // TEF-37 — EST/PIX homologação TEF-28 via permit tipado (sem gate global).
+      // DEVOLUCAO_PIX no ledger autoriza opcode Destaxa EST (reversão por NSU).
+      const operacaoPermit = String(permitTef28?.operacao || '').toUpperCase();
+      const fasePermit = String(permitTef28?.fase || '').toUpperCase();
       const opPermitidaPorTef28 = Boolean(
         permitTef28
-        && String(permitTef28.operacao || '').toUpperCase() === op
+        && (operacaoPermit === op
+          || (op === 'EST' && fasePermit === 'DEVOLUCAO_PIX' && operacaoPermit === 'DEVOLUCAO_PIX'))
         && (op === 'CRT' || op === 'PIX' || op === 'EST')
       );
       if (!OPERACOES_REAIS_PERMITIDAS.includes(op) && !opPermitidaPorTef28) {

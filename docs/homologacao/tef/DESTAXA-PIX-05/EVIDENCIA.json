@@ -1,0 +1,245 @@
+{
+  "registradoEm": "2026-12-08T12:53:44.756Z",
+  "sprint": "DESTAXA-PIX-05",
+  "autorizacaoPo": "2026-12-08 — nova sessão TEF-28 + permit PIX PAGAMENTO R$1,00; sem cobrança",
+  "dll_chamada": false,
+  "tx_start": false,
+  "tx_continue": false,
+  "tx_finalize": false,
+  "permitConsumido": false,
+  "cobrancaExecutada": false,
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+  "allowlistGlobal": [
+    "CRT"
+  ],
+  "valorHomologacaoCentavos": 100,
+  "precheck": {
+    "sessao": {
+      "id": "sessao_1ad8df9c2b2cf3e68f830995",
+      "status": "EXPIRADA",
+      "expiraEm": "2026-12-08T08:30:51.874Z",
+      "motivoEncerramento": "TTL_SESSAO"
+    },
+    "pix": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "modalidade": "pix",
+      "pagamento": {
+        "permitId": "permit_e2c9044a117ee7778d9a816d",
+        "status": "BLOQUEADO",
+        "operacao": "PIX",
+        "valorCentavos": 100,
+        "consumidoEm": null,
+        "bloqueadoMotivo": "TTL_SESSAO"
+      },
+      "reversao": {
+        "fase": "DEVOLUCAO_PIX",
+        "permitId": "permit_f4179b99b217345d7232affe",
+        "status": "BLOQUEADO",
+        "operacao": "DEVOLUCAO_PIX",
+        "consumidoEm": null
+      }
+    },
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "modalidade": "cartao_debito",
+      "pagamento": {
+        "permitId": "permit_1fbb7f1aa39ccdf43a43c5cf",
+        "status": "BLOQUEADO",
+        "operacao": "CRT",
+        "valorCentavos": 100,
+        "consumidoEm": null,
+        "bloqueadoMotivo": "TTL_SESSAO"
+      },
+      "reversao": {
+        "fase": "EST",
+        "permitId": "permit_d0cf63d93e889a895c7ba02c",
+        "status": "BLOQUEADO",
+        "operacao": "EST",
+        "consumidoEm": null
+      }
+    },
+    "credito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 13,
+      "modalidade": "cartao_credito",
+      "pagamento": {
+        "permitId": "permit_b91bd1ab7b0d488b76c5a5aa",
+        "status": "CONSUMED",
+        "operacao": "CRT",
+        "valorCentavos": 100,
+        "consumidoEm": "2026-12-08T00:32:26.168Z",
+        "bloqueadoMotivo": null
+      },
+      "reversao": {
+        "fase": "EST",
+        "permitId": "permit_275a315426e628e8b4af4e5a",
+        "status": "BLOQUEADO",
+        "operacao": "EST",
+        "consumidoEm": null
+      }
+    },
+    "gate": {
+      "process": {
+        "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+        "raw": null,
+        "normalizado": "",
+        "habilitado": false,
+        "ambiguo": false
+      },
+      "user": ""
+    }
+  },
+  "gateAposOff": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": "0",
+      "normalizado": "0",
+      "habilitado": false,
+      "ambiguo": false
+    },
+    "user": ""
+  },
+  "venda": {
+    "ok": true,
+    "venda": {
+      "id": 14,
+      "codigo": "VND-PIX05-20261208125350",
+      "total": 1,
+      "status": "aberta",
+      "status_pagamento": "pendente",
+      "status_venda": "ABERTA",
+      "forma_pagamento": "pix_tef",
+      "cancelada": 0
+    },
+    "pendentesAntes": [],
+    "caixaSessaoId": 6,
+    "produtoId": 1
+  },
+  "ativacao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Sessão TEF-28 ativada — 3 slots liberados via permits; gates globais OFF.",
+    "dll_chamada": false,
+    "sessao": {
+      "id": "sessao_b46236e883e3e212924b6bbe",
+      "status": "ATIVA",
+      "ativa": true,
+      "ativadoEm": "2026-12-08T12:53:50.525Z",
+      "expiraEm": "2026-12-08T20:53:50.525Z"
+    },
+    "gates": {
+      "destaxaRealTransactionEnabled": false,
+      "destaxaRealRaw": "0",
+      "estornoComercialHabilitadoNoCds": false,
+      "tef28NaoLigaGateGlobal": true,
+      "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "confirmadoGatesGlobaisOff": true
+    }
+  },
+  "vinculo": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Venda 14 vinculada a TEF27-PIX.",
+    "dll_chamada": false
+  },
+  "pos": {
+    "sessao": {
+      "id": "sessao_b46236e883e3e212924b6bbe",
+      "status": "ATIVA",
+      "ativadoEm": "2026-12-08T12:53:50.525Z",
+      "expiraEm": "2026-12-08T20:53:50.525Z",
+      "expiraEmMs": 1796763230525
+    },
+    "pix": {
+      "estado": "PRONTO_PAGAMENTO",
+      "vendaId": 14,
+      "modalidade": "pix",
+      "pagamento": {
+        "permitId": "permit_54becc9ca690ac3c9888d19c",
+        "status": "ISSUED",
+        "operacao": "PIX",
+        "valorCentavos": 100,
+        "consumidoEm": null,
+        "bloqueadoMotivo": null
+      },
+      "reversao": {
+        "fase": "DEVOLUCAO_PIX",
+        "permitId": "permit_6131391bda6e49fa83a26f6a",
+        "status": "ISSUED",
+        "operacao": "DEVOLUCAO_PIX",
+        "consumidoEm": null
+      }
+    },
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "modalidade": "cartao_debito",
+      "pagamento": {
+        "permitId": "permit_28b81f7dca78911d1dc2ca61",
+        "status": "ISSUED",
+        "operacao": "CRT",
+        "valorCentavos": 100,
+        "consumidoEm": null,
+        "bloqueadoMotivo": null
+      },
+      "reversao": {
+        "fase": "EST",
+        "permitId": "permit_3c058090a0fb67f14a72f54b",
+        "status": "ISSUED",
+        "operacao": "EST",
+        "consumidoEm": null
+      }
+    },
+    "credito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "modalidade": "cartao_credito",
+      "pagamento": {
+        "permitId": "permit_c165b47656a6f447e4f23791",
+        "status": "ISSUED",
+        "operacao": "CRT",
+        "valorCentavos": 100,
+        "consumidoEm": null,
+        "bloqueadoMotivo": null
+      },
+      "reversao": {
+        "fase": "EST",
+        "permitId": "permit_20d035f702acfdc6962a5a05",
+        "status": "ISSUED",
+        "operacao": "EST",
+        "consumidoEm": null
+      }
+    },
+    "gate": {
+      "process": {
+        "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+        "raw": "0",
+        "normalizado": "0",
+        "habilitado": false,
+        "ambiguo": false
+      },
+      "user": ""
+    },
+    "historicoPreservado": {
+      "sessaoAnteriorId": "sessao_1ad8df9c2b2cf3e68f830995",
+      "sessaoAnteriorStatus": "EXPIRADA",
+      "eventoExpiracaoAnteriorPresente": true,
+      "eventoAtivacaoPresente": true
+    }
+  },
+  "ok": true,
+  "codigo": null,
+  "resultadoEsperado": {
+    "sessaoAtiva": true,
+    "permitPixIssued": true,
+    "cobrancaExecutada": false
+  },
+  "preservacaoCartao": {
+    "crtNaoAlteradoNoCodigo": true,
+    "debitoFluxoNaoAlterado": true,
+    "creditoFluxoNaoAlterado": true,
+    "nota": "ativarSessaoTef28 oficial cria 3 slots com permits novos ISSUED; somente TEF27-PIX foi vinculado à venda. Débito/crédito permanecem AGUARDANDO_VINCULO sem consumo e sem cobrança."
+  }
+}

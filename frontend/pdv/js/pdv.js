@@ -1687,6 +1687,11 @@ window.__pdvCancelarTentativaTef = async function __pdvCancelarTentativaTef() {
         const vendaId = window.__pdvVendaAguardandoTefId || null;
         const snap = ModalTef && typeof ModalTef.snapshot === 'function' ? ModalTef.snapshot() : null;
         const tefId = snap && snap.transacaoId ? snap.transacaoId : null;
+        const modalidadeSnap = String(
+            (snap && (snap.modalidade || snap.tipo)) || ''
+        ).toLowerCase();
+        const ehPixEmAndamento = modalidadeSnap.includes('pix')
+            || Boolean(window.__pdvTefModalidadePix === true);
         const estadoAnterior = snap
             ? {
                 etapa: snap.etapa,
@@ -1731,6 +1736,134 @@ window.__pdvCancelarTentativaTef = async function __pdvCancelarTentativaTef() {
                 estadoPosterior: 'CONFIRMED_CANCELLED',
                 vendaId: null
             });
+            return;
+        }
+
+        // DESTAXA-PIX-15 — PIX em andamento: abort protocolar FINALIZE(9) antes de liberar forma.
+        if (ehPixEmAndamento && tefId) {
+            showNotification('Cancelando pagamento...', 'info');
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'PROCESSANDO',
+                    mensagem: 'Cancelando pagamento...',
+                    fonte: 'local'
+                });
+            }
+            let abortRes = null;
+            try {
+                const abortResp = await fetch(`${API_URL}/tef/abortar-pix`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+                    },
+                    body: JSON.stringify({
+                        transacao_id: tefId,
+                        venda_id: vendaId
+                    })
+                });
+                abortRes = await abortResp.json().catch(() => ({}));
+                abortRes.httpStatus = abortResp.status;
+            } catch (abortErr) {
+                abortRes = {
+                    ok: false,
+                    cancelConfirmed: false,
+                    podeNovaCobranca: false,
+                    financialState: 'UNKNOWN',
+                    estado: 'FALHA_COMUNICACAO',
+                    codigo: 'TEF_NETWORK',
+                    error: abortErr.message || 'Falha de rede no abort PIX',
+                    httpStatus: 0
+                };
+            }
+
+            logCancelarTentativaTefPdv({
+                tentativa: tefId,
+                estadoAnterior,
+                acao: 'ABORTAR_PIX_FINALIZE9',
+                endpoint: `${API_URL}/tef/abortar-pix`,
+                httpStatus: abortRes.httpStatus,
+                resultado: abortRes.codigo || abortRes.estado,
+                vendaId,
+                tefTransacaoId: tefId
+            });
+
+            if (abortRes.cancelConfirmed === true) {
+                showNotification('Pagamento cancelado.', 'success');
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: 'CANCELAR_TENTATIVA',
+                        financialState: 'CONFIRMED_CANCELLED',
+                        forcarOperador: true,
+                        fonte: 'local'
+                    });
+                }
+                const liberaAposAbort = await liberarFormaPagamentoTefPdv(vendaId, tefId);
+                if (liberaAposAbort.podeNovaCobranca === true) {
+                    liberarFormaPagamentoLocalPdv();
+                }
+                if (ModalTef && typeof ModalTef.fechar === 'function') {
+                    ModalTef.fechar(true);
+                }
+                return;
+            }
+
+            if (abortRes.estado === 'PAGAMENTO_APROVADO'
+                || abortRes.financialState === 'CONFIRMED_SUCCESS') {
+                showNotification(
+                    'Pagamento PIX foi aprovado — não é possível cancelar esta tentativa. Use estorno/devolução se necessário.',
+                    'warning'
+                );
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: 'APROVADO',
+                        financialState: 'CONFIRMED_SUCCESS',
+                        forcarOperador: true,
+                        fonte: 'local'
+                    });
+                }
+                return;
+            }
+
+            if (abortRes.estado === 'NEGADO' || abortRes.financialState === 'CONFIRMED_DENIED') {
+                showNotification('Pagamento PIX negado', 'warning');
+                if (ModalTef && typeof ModalTef.notificar === 'function') {
+                    ModalTef.notificar({
+                        tipo: 'NEGADO',
+                        financialState: 'CONFIRMED_DENIED',
+                        forcarOperador: true,
+                        fonte: 'local'
+                    });
+                }
+                if (abortRes.podeLiberarVenda === true) {
+                    const liberaNeg = await liberarFormaPagamentoTefPdv(vendaId, tefId);
+                    if (liberaNeg.podeNovaCobranca === true) {
+                        liberarFormaPagamentoLocalPdv();
+                    }
+                }
+                return;
+            }
+
+            // UNKNOWN / timeout / falha / gate TL — não liberar nova cobrança.
+            showNotification(
+                'Verificando pagamento anterior... Aguarde antes de tentar novamente.',
+                'warning'
+            );
+            try {
+                console.warn('[DESTAXA-PIX-15] abort inconclusivo', abortRes);
+            } catch (_) { /* ignore */ }
+            if (ModalTef && typeof ModalTef.notificar === 'function') {
+                ModalTef.notificar({
+                    tipo: 'BLOQUEIO_UNKNOWN_FINAL',
+                    codigo: abortRes.codigo || 'PIX_ABORT_INCONCLUSIVO',
+                    financialState: 'UNKNOWN',
+                    inconclusivo: true,
+                    bloqueioRecuperacao: true,
+                    finalizarConsulta: true,
+                    forcarOperador: true,
+                    fonte: 'local'
+                });
+            }
             return;
         }
 
@@ -1905,6 +2038,7 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
             }, null);
         }
 
+        window.__pdvTefModalidadePix = ehPixTef === true;
         if (ModalTef && typeof ModalTef.iniciar === 'function') {
             ModalTef.iniciar({
                 valor: valorTef,
@@ -2058,11 +2192,45 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
         const Cont = window.PdvTefContinuidade;
         if (Cont && typeof Cont.ehContinuidade === 'function' && Cont.ehContinuidade(data)) {
             showNotification('TEF solicita informação adicional do operador...', 'info');
+            // DESTAXA-PIX-14 — disponibilizar preferência QR ao contexto (evita default silencioso).
+            let pixQrLocalExibicaoCtx = opcoes.pixQrLocalExibicao != null
+                ? opcoes.pixQrLocalExibicao
+                : null;
+            if (pixQrLocalExibicaoCtx == null) {
+                try {
+                    const cfgResp = await fetch(`${API_URL}/tef/configuracao`, {
+                        method: 'GET',
+                        headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` }
+                    });
+                    if (cfgResp.ok) {
+                        const cfgData = await cfgResp.json().catch(() => null);
+                        if (cfgData && cfgData.pixQrLocalExibicao != null) {
+                            pixQrLocalExibicaoCtx = cfgData.pixQrLocalExibicao;
+                        }
+                    } else {
+                        console.warn(
+                            '[DESTAXA-PIX-14] GET /tef/configuracao HTTP',
+                            cfgResp.status,
+                            '— continuidade usará fallback PINPAD se necessário'
+                        );
+                    }
+                } catch (cfgErr) {
+                    console.warn(
+                        '[DESTAXA-PIX-14] falha ao ler preferência QR para continuidade',
+                        cfgErr && cfgErr.message
+                    );
+                }
+            }
             data = await Cont.conduzirContinuidade(data, {
                 apiUrl: API_URL,
                 token: localStorage.getItem('token') || '',
                 idempotencyKey,
-                vendaId
+                vendaId,
+                valor: valorTef,
+                vendaCodigo: opcoes.vendaCodigo
+                    || opcoes.venda_codigo
+                    || (vendaIdValido ? String(vendaId) : null),
+                pixQrLocalExibicao: pixQrLocalExibicaoCtx
             });
             data.idempotency_key = data.idempotency_key || idempotencyKey;
             console.log('RETORNO TEF APÓS CONTINUIDADE:', data);
@@ -2251,8 +2419,12 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
             });
         }
 
-        if (ehPixTef) {
-            await mostrarModalPixTefPDV(data, valor);
+        // PIX: o QR já foi exibido no modal TEF durante a continuidade.
+        // Não abrir modalPixTefPDV após aprovação — ele nasce em #modal-container
+        // e fica atrás do modal TEF (body), bloqueando "Continuar venda" e a
+        // Persistência/Conclusão da venda.
+        if (ehPixTef && ModalTef && typeof ModalTef.ocultarQrPix === 'function') {
+            ModalTef.ocultarQrPix();
         }
 
         showNotification(ehPixTef ? 'PIX TEF aprovado.' : 'Pagamento TEF aprovado.', 'success');
@@ -6775,6 +6947,12 @@ function limparCarrinho() {
     formaPagamentoSelecionada = null;
     vendaPrazoInfo = null;
     clienteSelecionado = null;
+    if (window.PdvPix07RecuperacaoVenda
+        && typeof window.PdvPix07RecuperacaoVenda.limparRecuperacao === 'function') {
+        window.PdvPix07RecuperacaoVenda.limparRecuperacao();
+    } else {
+        window.__pdvPix07Recuperacao = null;
+    }
     if (window.TefIdempotencia && typeof window.TefIdempotencia.marcarNovaVenda === 'function') {
         window.TefIdempotencia.marcarNovaVenda();
     }
@@ -8052,12 +8230,60 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
 
         if (deveUsarTefAutomatico && (ehPagamentoMisto || (fluxoAB.abrirA && !ehPagamentoMisto))) {
             try {
-                const pendente = await persistirVendaAguardandoTefPdv(dados);
-                vendaAguardandoTefId = Number(pendente.venda_id || pendente.id || 0);
-                if (!Number.isInteger(vendaAguardandoTefId) || vendaAguardandoTefId <= 0) {
-                    throw new Error('Venda aguardando TEF sem ID persistido.');
+                // DESTAXA-PIX-07: se slot TEF27-PIX já está na venda ALVO (ou flag ativa),
+                // reutiliza essa venda — não cria venda nova (evita TEF28_VENDA_DIVERGENTE).
+                let usarVenda14Pix07 = false;
+                const Pix07 = window.PdvPix07RecuperacaoVenda;
+                const pix07Alvo = Pix07 && Pix07.ALVO ? Pix07.ALVO : null;
+                const pix07VendaId = pix07Alvo ? Number(pix07Alvo.vendaId) : NaN;
+                const pix07Codigo = pix07Alvo ? String(pix07Alvo.codigo) : '';
+                if (Pix07 && typeof Pix07.garantirVenda14ParaPagamento === 'function'
+                    && ehPagamentoMisto !== true
+                    && (formaPagamentoNormalizada === 'pix_tef' || formaPagamentoNormalizada === 'pix')) {
+                    const garantia = await Pix07.garantirVenda14ParaPagamento({
+                        formaPagamentoNormalizada,
+                        ehPagamentoMisto,
+                        total: Number(dados.total != null ? dados.total : total),
+                        pedirConfirmacaoSlot: false,
+                        naoAplicarCarrinho: true,
+                        silencioso: true
+                    });
+                    if (garantia && garantia.ok === true
+                        && Number.isInteger(pix07VendaId)
+                        && Number(garantia.vendaId) === pix07VendaId) {
+                        usarVenda14Pix07 = true;
+                        console.log(`PIX-07: reutilizando venda ${pix07VendaId} existente (sem POST /vendas).`, garantia.origem);
+                    } else if (garantia && garantia.codigo === 'PIX07_OPERADOR_CANCELOU') {
+                        throw Object.assign(
+                            new Error('Operador cancelou a reutilização da venda PIX-07. Nenhuma cobrança iniciada.'),
+                            { codigo: 'PIX07_OPERADOR_CANCELOU' }
+                        );
+                    }
+                } else {
+                    const pix07 = window.__pdvPix07Recuperacao;
+                    usarVenda14Pix07 = Boolean(
+                        pix07
+                        && pix07.ativo === true
+                        && Number.isInteger(pix07VendaId)
+                        && Number(pix07.vendaId) === pix07VendaId
+                        && String(pix07.codigo) === pix07Codigo
+                        && (formaPagamentoNormalizada === 'pix_tef' || formaPagamentoNormalizada === 'pix')
+                        && ehPagamentoMisto !== true
+                    );
                 }
-                window.__pdvVendaAguardandoTefId = vendaAguardandoTefId;
+                if (usarVenda14Pix07) {
+                    vendaAguardandoTefId = pix07VendaId;
+                    window.__pdvVendaAguardandoTefId = pix07VendaId;
+                    dados.venda_id = pix07VendaId;
+                    dados.codigo = pix07Codigo;
+                } else {
+                    const pendente = await persistirVendaAguardandoTefPdv(dados);
+                    vendaAguardandoTefId = Number(pendente.venda_id || pendente.id || 0);
+                    if (!Number.isInteger(vendaAguardandoTefId) || vendaAguardandoTefId <= 0) {
+                        throw new Error('Venda aguardando TEF sem ID persistido.');
+                    }
+                    window.__pdvVendaAguardandoTefId = vendaAguardandoTefId;
+                }
             } catch (persistErr) {
                 vendaEmProcessamento = false;
                 const ModalTefPersist = window.PdvTefProcessamentoModal;

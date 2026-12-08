@@ -1,0 +1,96 @@
+{
+  "ok": true,
+  "alvo": {
+    "vendaId": 30,
+    "codigo": "VND-PIXLOOP-20261208195455",
+    "sessaoId": "sessao_5bec4517ba594b4aeda6af76",
+    "permitId": "permit_1f69a0c52f45aece5dcc63a0",
+    "slotId": "TEF27-PIX",
+    "valorCentavos": 100
+  },
+  "evidencia": {
+    "registradoEm": "2026-12-08T19:54:55.932Z",
+    "loopAtivo": true,
+    "motivo": "PIX11_LIBERAR_ATE_SEGUNDA_ORDEM",
+    "dll_chamada": false,
+    "cobrancaExecutada": false,
+    "pre": {
+      "sessao": {
+        "id": "sessao_6b5b97dc6f2becb7d2fdd9b7",
+        "status": "ATIVA"
+      },
+      "pix": {
+        "estado": "PRONTO_PAGAMENTO",
+        "vendaId": 29,
+        "tefTransacaoId": null,
+        "pagamento": {
+          "permitId": "permit_a7eec476c6b6daa14906753c",
+          "status": "ISSUED",
+          "consumidoEm": null,
+          "resultado": null,
+          "valorCentavos": 100
+        }
+      }
+    },
+    "tefsEncerrados": [],
+    "encerramento": {
+      "ok": true,
+      "codigo": null,
+      "permitsRevogados": 6
+    },
+    "ativacao": {
+      "ok": true,
+      "codigo": null,
+      "sessaoId": "sessao_5bec4517ba594b4aeda6af76"
+    },
+    "vendaNova": {
+      "ok": true,
+      "venda": {
+        "id": 30,
+        "codigo": "VND-PIXLOOP-20261208195455",
+        "total": 1,
+        "status": "aguardando_pagamento",
+        "status_pagamento": "aguardando_pagamento",
+        "cancelada": 0,
+        "tef_transacao_id": null
+      }
+    },
+    "vinculo": {
+      "ok": true,
+      "codigo": null
+    },
+    "alvoNovo": {
+      "vendaId": 30,
+      "codigo": "VND-PIXLOOP-20261208195455",
+      "sessaoId": "sessao_5bec4517ba594b4aeda6af76",
+      "permitId": "permit_1f69a0c52f45aece5dcc63a0",
+      "slotId": "TEF27-PIX",
+      "valorCentavos": 100
+    },
+    "atualizacaoPix07": {
+      "backendPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\backend\\services\\tef\\destaxa\\destaxaPix07RecuperacaoVenda.js",
+      "frontPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\frontend\\pdv\\js\\pdvPix07RecuperacaoVenda.js"
+    },
+    "pos": {
+      "sessao": {
+        "id": "sessao_5bec4517ba594b4aeda6af76",
+        "status": "ATIVA",
+        "expiraEm": "2026-12-09T03:54:55.964Z"
+      },
+      "pix": {
+        "estado": "PRONTO_PAGAMENTO",
+        "vendaId": 30,
+        "tefTransacaoId": null,
+        "pagamento": {
+          "permitId": "permit_1f69a0c52f45aece5dcc63a0",
+          "status": "ISSUED",
+          "consumidoEm": null,
+          "resultado": null,
+          "valorCentavos": 100
+        }
+      }
+    },
+    "ok": true,
+    "mensagem": "PIX loop pronto: venda 30 / permit ISSUED. Reinicie o PDV se o botão PIX-07 ainda mostrar venda antiga."
+  }
+}

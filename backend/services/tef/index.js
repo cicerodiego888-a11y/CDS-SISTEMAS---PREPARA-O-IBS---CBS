@@ -49,6 +49,11 @@ async function cancelarPagamento(transacaoId, motivo = 'Cancelamento da venda') 
   return tefManager.cancelar(Number(transacaoId), motivo);
 }
 
+/** DESTAXA-PIX-15 — abort PIX em andamento (FINALIZE(9)), distinto de cancelarPagamento/EST. */
+async function abortarPixEmAndamento(dados) {
+  return tefManager.abortarPixCorrente(dados || {});
+}
+
 async function consultarPagamento(transacaoId) {
   return tefManager.consultar(Number(transacaoId));
 }
@@ -61,6 +66,7 @@ module.exports = {
   iniciarPagamento,
   continuarPagamento,
   cancelarPagamento,
+  abortarPixEmAndamento,
   consultarPagamento,
   reimprimirPagamento
 };

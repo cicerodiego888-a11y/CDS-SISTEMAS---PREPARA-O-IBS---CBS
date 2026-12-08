@@ -1,0 +1,193 @@
+{
+  "registradoEm": "2026-12-08T14:02:34.837Z",
+  "sprint": "DESTAXA-PIX-08",
+  "autorizacaoPo": "2026-12-08 — reconciliar timeout PIX e preparar nova tentativa real",
+  "dll_chamada": false,
+  "tx_start": false,
+  "tx_continue": false,
+  "tx_finalize": false,
+  "cobrancaExecutada": false,
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+  "allowlistGlobal": [
+    "CRT"
+  ],
+  "alvoAnterior": {
+    "vendaId": 14,
+    "codigo": "VND-PIX05-20261208125350",
+    "sessaoId": "sessao_b46236e883e3e212924b6bbe",
+    "permitId": "permit_54becc9ca690ac3c9888d19c",
+    "tefId": 6,
+    "slotId": "TEF27-PIX"
+  },
+  "precheck": {
+    "sessao": {
+      "id": "sessao_b46236e883e3e212924b6bbe",
+      "status": "ATIVA",
+      "expiraEm": "2026-12-08T20:53:50.525Z"
+    },
+    "pix": {
+      "estado": "PAGAMENTO_EM_CURSO",
+      "vendaId": 14,
+      "tefTransacaoId": null,
+      "pagamento": {
+        "permitId": "permit_54becc9ca690ac3c9888d19c",
+        "status": "CONSUMED",
+        "consumidoEm": "2026-12-08T13:49:57.378Z",
+        "resultado": null,
+        "operacao": "PIX",
+        "valorCentavos": 100
+      }
+    },
+    "gate": {
+      "process": {
+        "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+        "raw": "0",
+        "normalizado": "0",
+        "habilitado": false,
+        "ambiguo": false
+      },
+      "user": ""
+    }
+  },
+  "gateAposOff": {
+    "process": {
+      "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "raw": "0",
+      "normalizado": "0",
+      "habilitado": false,
+      "ambiguo": false
+    },
+    "user": ""
+  },
+  "tef6": {
+    "ok": true,
+    "tefAntes": {
+      "id": 6,
+      "venda_id": 14,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "pendente",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "mensagem_resposta": null
+    },
+    "tefDepois": {
+      "id": 6,
+      "venda_id": 14,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": "09",
+      "mensagem_resposta": "PIX-08: TIMEOUT Destaxa 09 / TX_CONTINUE sem NSU-txid; QR rejeitado pelo banco; sem pagamento"
+    }
+  },
+  "encerramentoSessao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Sessão TEF-28 encerrada. Permits restantes revogados; nenhuma nova operação autorizada.",
+    "dll_chamada": false,
+    "permitsRevogados": 5,
+    "sessao": {
+      "id": "sessao_b46236e883e3e212924b6bbe",
+      "status": "ENCERRADA",
+      "encerradoEm": "2026-12-08T14:02:35.854Z",
+      "motivoEncerramento": "PIX08_TIMEOUT_09_SEM_NSU_TXID_QR_REJEITADO"
+    }
+  },
+  "ativacao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Sessão TEF-28 ativada — 3 slots liberados via permits; gates globais OFF.",
+    "dll_chamada": false,
+    "sessao": {
+      "id": "sessao_e2a23ce249f6abbc5cad9fc5",
+      "status": "ATIVA",
+      "ativa": true,
+      "ativadoEm": "2026-12-08T14:02:35.866Z",
+      "expiraEm": "2026-12-08T22:02:35.866Z"
+    }
+  },
+  "vendaNova": {
+    "ok": true,
+    "venda": {
+      "id": 16,
+      "codigo": "VND-PIX08-20261208140235",
+      "total": 1,
+      "status": "aguardando_pagamento",
+      "status_pagamento": "aguardando_pagamento",
+      "status_venda": "ABERTA",
+      "forma_pagamento": "pix_tef",
+      "cancelada": 0,
+      "tef_transacao_id": null
+    },
+    "itens": [
+      {
+        "id": 16,
+        "produto_id": 230,
+        "quantidade": 1,
+        "preco_unitario": 1,
+        "subtotal": 1
+      }
+    ],
+    "produtoId": 230,
+    "caixaSessaoId": 6
+  },
+  "vinculo": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Venda 16 vinculada a TEF27-PIX.",
+    "dll_chamada": false
+  },
+  "pos": {
+    "sessao": {
+      "id": "sessao_e2a23ce249f6abbc5cad9fc5",
+      "status": "ATIVA",
+      "ativadoEm": "2026-12-08T14:02:35.866Z",
+      "expiraEm": "2026-12-08T22:02:35.866Z"
+    },
+    "pix": {
+      "estado": "PRONTO_PAGAMENTO",
+      "vendaId": 16,
+      "tefTransacaoId": null,
+      "pagamento": {
+        "permitId": "permit_5e8999e86c7a6c5108e891e6",
+        "status": "ISSUED",
+        "consumidoEm": null,
+        "resultado": null,
+        "operacao": "PIX",
+        "valorCentavos": 100
+      }
+    }
+  },
+  "alvoNovo": {
+    "vendaId": 16,
+    "codigo": "VND-PIX08-20261208140235",
+    "sessaoId": "sessao_e2a23ce249f6abbc5cad9fc5",
+    "permitId": "permit_5e8999e86c7a6c5108e891e6",
+    "slotId": "TEF27-PIX",
+    "valorCentavos": 100
+  },
+  "atualizacaoPix07": {
+    "backendPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\backend\\services\\tef\\destaxa\\destaxaPix07RecuperacaoVenda.js",
+    "frontPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\frontend\\pdv\\js\\pdvPix07RecuperacaoVenda.js",
+    "pdvPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\frontend\\pdv\\js\\pdv.js",
+    "homologPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\frontend\\pdv\\js\\pdvTef28Homologacao.js",
+    "alvo": {
+      "vendaId": 16,
+      "codigo": "VND-PIX08-20261208140235",
+      "sessaoId": "sessao_e2a23ce249f6abbc5cad9fc5",
+      "permitId": "permit_5e8999e86c7a6c5108e891e6",
+      "slotId": "TEF27-PIX",
+      "valorCentavos": 100
+    }
+  },
+  "ok": true,
+  "mensagem": "Sessão anterior encerrada; TEF#6 marcado nao_realizada; nova sessão/permit/venda prontos para 2ª tentativa manual no PDV.",
+  "instrucoesPdv": [
+    "Reiniciar o PDV/ERP para carregar os novos ALVO PIX-07.",
+    "Clicar PIX-07 · Venda (nova) ou recuperar via botão.",
+    "Escolher PIX R$ 1,00 e confirmar TEF-53.",
+    "Se o banco recusar o QR novamente, escalar Destaxa (chave/ambiente PIX)."
+  ]
+}

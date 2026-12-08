@@ -1738,6 +1738,22 @@ class TefManager {
               };
               console.error('Falha explícita na recuperação de slots TEF-28:', error);
             }
+            // DESTAXA-PIX-17 — bootstrap ciclo PIX: SELECT RO + ledger RO + rebuild cache (sem TX/FINALIZE/permit).
+            try {
+              const { bootstrapRecuperacaoCicloPix } = require('./destaxa/destaxaPixCicloBootstrap');
+              this._ultimaRecuperacaoCicloPix = await bootstrapRecuperacaoCicloPix();
+            } catch (cicloErr) {
+              this._ultimaRecuperacaoCicloPix = {
+                ok: false,
+                codigo: cicloErr && cicloErr.message,
+                seguranca: {
+                  comandosFinanceiros: 0,
+                  txStart: false,
+                  finalize9: false,
+                  escritaBancoOficial: false
+                }
+              };
+            }
           } catch (_) {
             this._ultimaRecuperacaoTerminais = null;
           }
@@ -3737,6 +3753,242 @@ class TefManager {
         dll_chamada_financeira: false
       };
     }
+  }
+
+  /**
+   * DESTAXA-PIX-15 — abort PIX em andamento via FINALIZE(9) na mesma sessão/continuidade.
+   * Não usa FINALIZE(0), EST nem DEVOLUCAO_PIX.
+   * Execução real da DLL exige DESTAXA_PIX_ABORT_REAL_ENABLED=1 (auditoria TL).
+   */
+  async abortarPixCorrente(dados = {}) {
+    const pixAbort = require('./destaxa/destaxaPixAbortService');
+    const {
+      FINALIZACAO_CANCELAR,
+      FINALIZACAO_CONFIRMAR
+    } = require('./destaxa/destaxaConstantes');
+
+    const transacaoId = dados.transacao_id ?? dados.transacaoId;
+    const vendaId = dados.venda_id ?? dados.vendaId;
+    if (transacaoId == null || String(transacaoId).trim() === '') {
+      return pixAbort.abortarPixEmAndamento({ transacaoId, vendaId }, {});
+    }
+
+    const transacao = await new Promise((resolve, reject) => {
+      if (typeof repository.obterTransacaoPorId !== 'function') {
+        return reject(new Error('obterTransacaoPorId indisponível'));
+      }
+      repository.obterTransacaoPorId(Number(transacaoId), (err, row) => {
+        if (err) reject(err);
+        else resolve(row || null);
+      });
+    }).catch(() => null);
+
+    if (!transacao) {
+      return {
+        ok: false,
+        codigo: 'TEF_TRANSACAO_NAO_ENCONTRADA',
+        estado: pixAbort.ESTADOS_ABORT.NAO_ELEGIVEL,
+        cancelConfirmed: false,
+        podeLiberarVenda: false,
+        podeNovaCobranca: false,
+        dll_chamada: false,
+        mensagem: 'Transação TEF não encontrada',
+        transacao_id: Number(transacaoId) || transacaoId
+      };
+    }
+
+    const continuidade = this._continuidadeCrt && {
+      transacaoId: this._continuidadeCrt.transacaoId,
+      sessaoHost: this._continuidadeCrt.sessaoHost || null
+    };
+
+    const realHabilitado = (() => {
+      const v = String(process.env.DESTAXA_PIX_ABORT_REAL_ENABLED || '').trim().toLowerCase();
+      return v === '1' || v === 'true' || v === 'on';
+    })();
+
+    const self = this;
+    const resultado = await pixAbort.abortarPixEmAndamento({
+      transacaoId,
+      vendaId: vendaId != null ? vendaId : transacao.venda_id
+    }, {
+      transacao,
+      continuidade,
+      async executarFinalize9(pedido) {
+        if (Number(pedido.confirmacao) !== FINALIZACAO_CANCELAR) {
+          throw new Error('PIX abort exige confirmacao=9');
+        }
+        if (Number(pedido.confirmacaoProibida) === FINALIZACAO_CONFIRMAR
+          && Number(pedido.confirmacao) === FINALIZACAO_CONFIRMAR) {
+          throw new Error('FINALIZE(0) proibido no abort PIX');
+        }
+        if (!realHabilitado) {
+          return {
+            dll_chamada: false,
+            inconclusivo: true,
+            financialState: 'UNKNOWN',
+            codigo: 'PIX_ABORT_REAL_DESABILITADO',
+            status: 'pendente',
+            mensagem: 'FINALIZE(9) implementado; execução real desabilitada até DESTAXA_PIX_ABORT_REAL_ENABLED=1 (auditoria TL)',
+            confirmacaoEnviada: FINALIZACAO_CANCELAR
+          };
+        }
+        if (self._continuidadeCrt
+          && String(self._continuidadeCrt.transacaoId) !== String(transacaoId)) {
+          return {
+            dll_chamada: false,
+            codigo: 'PIX_ABORT_SESSAO_DIVERGENTE',
+            financialState: 'UNKNOWN',
+            inconclusivo: true,
+            mensagem: 'Sessão/continuidade diverge da transação do QR'
+          };
+        }
+        const validacaoHost = self._validarSessaoNativeHostContinuidade(
+          self._continuidadeCrt?.sessaoHost
+        );
+        if (!validacaoHost.ok) {
+          return {
+            dll_chamada: false,
+            codigo: validacaoHost.codigo || 'TEF_HOST_SESSAO_INVALIDA',
+            financialState: 'UNKNOWN',
+            inconclusivo: true,
+            mensagem: validacaoHost.mensagem || 'Sessão NativeHost inválida para abort'
+          };
+        }
+        if (self._emExecucao.has(String(transacaoId))) {
+          return {
+            dll_chamada: false,
+            codigo: 'TEF_CONTINUIDADE_EM_EXECUCAO',
+            financialState: 'UNKNOWN',
+            inconclusivo: true,
+            mensagem: 'Operação TEF já em execução nesta transação'
+          };
+        }
+
+        const { obterClienteCompartilhado } = require('./destaxa/DestaxaNativeHostClient');
+        const cicloAdapter = await obterAdapterDaTransacao(transacao, {
+          adapterOpcoes: {
+            executionMode: 'native-host',
+            hostClient: obterClienteCompartilhado()
+          }
+        });
+        const adapter = cicloAdapter.adapter;
+        if (typeof adapter.finalizarTransacao !== 'function') {
+          return {
+            dll_chamada: false,
+            codigo: 'PIX_ABORT_ADAPTER_SEM_FINALIZE',
+            financialState: 'UNKNOWN',
+            inconclusivo: true,
+            mensagem: 'Adapter não implementa finalizarTransacao'
+          };
+        }
+
+        self._emExecucao.add(String(transacaoId));
+        try {
+          const retornoBruto = await self._nativeHostIntent.run({
+            transactionId: String(transacaoId),
+            allowedOperations: ['TX_FINALIZE']
+          }, () => adapter.finalizarTransacao({
+            confirmacao: FINALIZACAO_CANCELAR,
+            confirmar: false,
+            transacao_id: Number(transacaoId) || transacaoId,
+            venda_id: vendaId != null ? vendaId : transacao.venda_id
+          }));
+          return {
+            ...retornoBruto,
+            dll_chamada: true,
+            confirmacaoEnviada: FINALIZACAO_CANCELAR
+          };
+        } finally {
+          self._emExecucao.delete(String(transacaoId));
+        }
+      }
+    });
+
+    // DESTAXA-PIX-15 — registrar ciclo (arquivo local; não apaga histórico financeiro).
+    try {
+      const ciclo = require('./destaxa/destaxaPixCicloAutomacao');
+      const para = resultado.cancelConfirmed === true
+        ? ciclo.ESTADOS_CICLO.CANCELADO_CONFIRMADO
+        : (resultado.estado === pixAbort.ESTADOS_ABORT.PAGAMENTO_APROVADO
+          ? ciclo.ESTADOS_CICLO.APROVADO
+          : (resultado.estado === pixAbort.ESTADOS_ABORT.NEGADO
+            ? ciclo.ESTADOS_CICLO.NEGADO
+            : ciclo.ESTADOS_CICLO.RECONCILIACAO_PENDENTE));
+      ciclo.registrarTransicaoCiclo({
+        transacaoId,
+        de: ciclo.ESTADOS_CICLO.CANCELAMENTO_SOLICITADO,
+        para,
+        motivo: resultado.codigo || resultado.estado
+      });
+    } catch (cicloErr) {
+      console.warn('[DESTAXA-PIX-15] ciclo automação:', cicloErr && cicloErr.message);
+    }
+
+    // Reconciliação / persistência somente em desfechos confirmados (nunca UNKNOWN→cancelado).
+    if (resultado.cancelConfirmed === true) {
+      try {
+        await this._gravar(() => repository.atualizarTransacaoComLog(Number(transacaoId), {
+          status: tefContrato.STATUS.CANCELADO,
+          mensagem_resposta: resultado.mensagem || 'PIX abort FINALIZE(9)',
+          codigo_resposta: '9'
+        }, {
+          statusEsperado: tefContrato.STATUS.PENDENTE,
+          exigirUmaLinha: false
+        }, [{
+          tipo: 'PIX_ABORT_FINALIZE9',
+          mensagem: resultado.mensagem || 'Abort PIX confirmado',
+          payload: { confirmacao: FINALIZACAO_CANCELAR }
+        }]));
+      } catch (e) {
+        console.error('[DESTAXA-PIX-15] falha ao persistir cancelamento confirmado:', e.message);
+      }
+      this._limparContinuidadeCrt(transacaoId);
+    } else if (resultado.estado === pixAbort.ESTADOS_ABORT.PAGAMENTO_APROVADO && resultado.nsu) {
+      // Não marca cancelado; preserva evidências — reconciliação de aprovação.
+      try {
+        repository.registrarLog(
+          Number(transacaoId),
+          'PIX_ABORT_CORRIDA_APROVADO',
+          'Abort FINALIZE(9) encontrou aprovação — não cancelar',
+          { nsu: resultado.nsu, autorizacao: resultado.autorizacao || null }
+        );
+      } catch (_) { /* ignore */ }
+    } else if (resultado.estado === pixAbort.ESTADOS_ABORT.NEGADO) {
+      try {
+        await this._gravar(() => repository.atualizarTransacaoComLog(Number(transacaoId), {
+          status: tefContrato.STATUS.NEGADO,
+          mensagem_resposta: resultado.mensagem || 'PIX negado no abort'
+        }, {
+          statusEsperado: tefContrato.STATUS.PENDENTE,
+          exigirUmaLinha: false
+        }, [{
+          tipo: 'PIX_ABORT_NEGADO',
+          mensagem: resultado.mensagem || 'Negado',
+          payload: {}
+        }]));
+      } catch (_) { /* ignore */ }
+      this._limparContinuidadeCrt(transacaoId);
+    } else {
+      try {
+        repository.registrarLog(
+          Number(transacaoId),
+          'PIX_ABORT_INCONCLUSIVO',
+          resultado.mensagem || 'Abort inconclusivo',
+          {
+            estado: resultado.estado,
+            podeNovaCobranca: false,
+            dll_chamada: resultado.dll_chamada === true
+          }
+        );
+      } catch (_) { /* ignore */ }
+    }
+
+    return {
+      ...resultado,
+      transacao_id: Number(transacaoId) || transacaoId,
+      venda_id: vendaId != null ? Number(vendaId) || vendaId : transacao.venda_id
+    };
   }
 }
 

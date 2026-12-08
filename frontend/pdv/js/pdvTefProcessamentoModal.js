@@ -53,6 +53,7 @@
             <div class="mb-3"><strong>Terminal</strong><div class="tef-proc-terminal text-muted"></div></div>
             <div class="tef-proc-mensagem fw-semibold mb-3" role="status" aria-live="polite"></div>
             <div class="tef-proc-qr d-none mb-3 text-center">
+              <div class="tef-proc-qr-meta small text-muted mb-2"></div>
               <div class="tef-proc-qr-canvas border rounded p-2 d-inline-flex align-items-center justify-content-center bg-light" style="min-width:200px;min-height:200px;"></div>
               <div class="small text-muted mt-2">Escaneie o QR PIX no aplicativo do banco</div>
               <textarea class="form-control form-control-sm mt-2 tef-proc-qr-copia" rows="2" readonly style="font-size:0.65rem;"></textarea>
@@ -166,6 +167,15 @@
       } else {
         btnCancelar.classList.add('d-none');
       }
+    }
+
+    // Após aprovação/desfecho, QR deixa de ser necessário no mesmo modal.
+    if (snap.resultadoFinanceiro === 'CONFIRMED_SUCCESS'
+      || snap.resultadoFinanceiro === 'CONFIRMED_DENIED'
+      || snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED'
+      || snap.concluido === true) {
+      const blocoQr = el.querySelector('.tef-proc-qr');
+      if (blocoQr) blocoQr.classList.add('d-none');
     }
   }
 
@@ -313,15 +323,34 @@
    * PIX-TEF-01 — QR oficial Destaxa (mensagem/tipo TXT|PNG) no modal enquanto a DLL aguarda.
    * Não chama /pix/* (Mercado Pago/Stone).
    */
+  function ocultarQrPix() {
+    const el = document.getElementById(modalId);
+    if (!el) return;
+    const bloco = el.querySelector('.tef-proc-qr');
+    if (bloco) bloco.classList.add('d-none');
+  }
+
   async function exibirQrPix(dados = {}) {
     const el = garantirModal();
     const bloco = el.querySelector('.tef-proc-qr');
     const canvas = el.querySelector('.tef-proc-qr-canvas');
     const copia = el.querySelector('.tef-proc-qr-copia');
+    const meta = el.querySelector('.tef-proc-qr-meta');
     if (!bloco || !canvas) return;
     bloco.classList.remove('d-none');
     const copiaCola = dados.pix_copia_cola || '';
     const pngBase64 = dados.pix_qr_png_base64 || '';
+    if (meta) {
+      const partes = [];
+      if (dados.valor != null && dados.valor !== '') {
+        const n = Number(dados.valor);
+        partes.push(`Valor: R$ ${Number.isFinite(n) ? n.toFixed(2) : String(dados.valor)}`);
+      }
+      if (dados.vendaCodigo) partes.push(`Venda: ${dados.vendaCodigo}`);
+      else if (dados.vendaId != null) partes.push(`Venda #${dados.vendaId}`);
+      meta.textContent = partes.join(' · ');
+      meta.classList.toggle('d-none', partes.length === 0);
+    }
     if (copia) copia.value = copiaCola || '';
     if (typeof root.renderizarQrPixTefNoElemento === 'function') {
       await root.renderizarQrPixTefNoElemento(canvas, { copiaCola, pngBase64 });
@@ -389,6 +418,7 @@
     iniciar,
     notificar,
     exibirQrPix,
+    ocultarQrPix,
     snapshot: snapshotAtual,
     fechar,
     encerrar,

@@ -76,9 +76,15 @@ async function main() {
     assert.strictEqual(pix.operacaoEstorno, null);
   });
 
-  await test('IDs proibidos TEF14 e venda86', () => {
-    assert.deepStrictEqual([...IDS_PROIBIDOS.tefTransacaoIds], [14]);
-    assert.deepStrictEqual([...IDS_PROIBIDOS.vendaIds], [86]);
+  await test('IDs proibidos históricos por PAR (não bloqueia TEF reciclada)', () => {
+    const { ehTefProibida, ehVendaProibida } = require('../../backend/services/tef/destaxa/destaxaHomologacaoTef27Permit');
+    assert.ok(IDS_PROIBIDOS.tefTransacaoIds.includes(14));
+    assert.ok(IDS_PROIBIDOS.vendaIds.includes(86));
+    assert.equal(ehVendaProibida(86), true);
+    assert.equal(ehTefProibida(14, 86), true);
+    // Autoincrement reciclou TEF #14 na venda 30 — NÃO proibir
+    assert.equal(ehTefProibida(14, 30), false);
+    assert.equal(ehTefProibida(14, null), false);
   });
 
   await test('gates globais não ligados por TEF27', () => {
@@ -119,11 +125,12 @@ async function main() {
     assert.ok(r.erros.some((e) => e.codigo === 'TEF27_CONTORNO_CLIENTE_RECUSADO'));
   });
 
-  await test('rejeita TEF14 / venda86 / valor ≠ 1,00 / PIX+EST', () => {
+  await test('rejeita TEF14+venda86 / venda86 / valor ≠ 1,00 / PIX+EST', () => {
     const r1 = avaliarPedidoHomologacaoTef27({
       slot_id: 'TEF27-DEBITO',
       valor_centavos: 100,
       tef_transacao_id: 14,
+      venda_id: 86,
       confirmacao_manual_operador: true,
       fase: 'EST'
     });

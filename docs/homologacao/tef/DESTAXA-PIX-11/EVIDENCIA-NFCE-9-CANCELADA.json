@@ -1,0 +1,51 @@
+{
+  "registradoEm": "2026-12-08T20:14:21.605Z",
+  "escopo": "cancelar NFC-e #9 apos devolucao PIX venda 30",
+  "ok": true,
+  "tefMarcada": {
+    "id": 14,
+    "status": "aprovado",
+    "nsu": "27111",
+    "reversao_executada": 1,
+    "reversao_motivo": "Devolução PIX TEF-28 confirmada (homologação venda 30)"
+  },
+  "notaAntes": {
+    "id": 9,
+    "venda_id": 30,
+    "numero": 1000004,
+    "status": "autorizada",
+    "chave": "23261247627408000151650010010000041773351196"
+  },
+  "cancelamento": {
+    "dados": {
+      "cStatLote": "128",
+      "cStatEvento": "135",
+      "xMotivoEvento": "Evento registrado e vinculado a NF-e",
+      "protocoloCancelamento": "223261110581338",
+      "dataCancelamento": "2026-12-08T17:14:25-03:00"
+    },
+    "novoStatus": "cancelada",
+    "confirmado": true
+  },
+  "vendaDepois": {
+    "id": 30,
+    "codigo": "VND-PIXLOOP-20261208195455",
+    "status": "cancelada",
+    "status_pagamento": "quitada",
+    "cancelada": 1,
+    "tef_transacao_id": 14
+  },
+  "tefDepois": {
+    "id": 14,
+    "status": "aprovado",
+    "nsu": "27111",
+    "tipo": "pix_tef",
+    "reversao_executada": 1
+  },
+  "nfceDepois": {
+    "id": 9,
+    "status": "cancelada",
+    "chave_acesso": "23261247627408000151650010010000041773351196",
+    "protocolo": "223261110508338"
+  }
+}

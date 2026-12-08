@@ -1,0 +1,57 @@
+{
+  "registradoEm": "2026-12-08T20:07:57.913Z",
+  "dll_chamada": false,
+  "cobranca": false,
+  "loopAntes": false,
+  "loopDepois": false,
+  "pre": {
+    "v30": {
+      "id": 30,
+      "codigo": "VND-PIXLOOP-20261208195455",
+      "status": "concluida",
+      "status_pagamento": "quitada",
+      "tef_transacao_id": 14,
+      "cancelada": 0
+    },
+    "tef": {
+      "id": 14,
+      "venda_id": 30,
+      "tipo": "pix_tef",
+      "status": "aprovado",
+      "nsu": "27111"
+    },
+    "v31": {
+      "id": 31,
+      "codigo": "VND-PIXLOOP-20261208195842",
+      "status": "cancelada",
+      "status_pagamento": "cancelado",
+      "tef_transacao_id": null,
+      "cancelada": 1
+    }
+  },
+  "venda31Cancelada": false,
+  "venda31Motivo": "nao elegivel (ja cancelada, paga ou com TEF)",
+  "sync": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "PIX confirmado sincronizado em TEF27-PIX (venda 30 / TEF 14). DEVOLUCAO_PIX permit ISSUED.",
+    "jaSincronizado": false,
+    "devolucaoPermitIssuido": true
+  },
+  "menu": {
+    "autorizadoTef28": true,
+    "caminho": "tef28_devolucao_pix",
+    "codigo": null,
+    "mensagem": "Caminho DEVOLUCAO_PIX TEF-28 autorizado no menu (execução sob confirmação manual + driver server-side).",
+    "slotId": "TEF27-PIX"
+  },
+  "slot": {
+    "estado": "PRONTO_REVERSAO",
+    "vendaId": 30,
+    "tefTransacaoId": 14,
+    "devolucao": "ISSUED"
+  },
+  "ok": true,
+  "codigo": null,
+  "mensagem": "Venda 30 pronta para Devolução PIX (TEF-28). Loop desligado."
+}

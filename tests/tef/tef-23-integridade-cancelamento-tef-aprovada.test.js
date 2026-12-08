@@ -107,6 +107,20 @@ async function main() {
     assert.strictEqual(r.estado, ESTADOS_FINANCEIROS_CDS.ESTORNO_CONFIRMADO);
   });
 
+  await test('3b) reversao_executada=1 libera cancelamento mesmo com status aprovado (payload cifrado)', () => {
+    const classif = classificarEstadoFinanceiroTef({
+      id: 14,
+      status: 'aprovado',
+      nsu: '27111',
+      autorizacao: 'fa166',
+      reversao_executada: 1,
+      reversao_motivo: 'Devolução PIX TEF-28 confirmada'
+    });
+    assert.strictEqual(classif.permiteCancelamentoComercialSimples, true);
+    assert.strictEqual(classif.estado, ESTADOS_FINANCEIROS_CDS.ESTORNO_CONFIRMADO);
+    assert.strictEqual(classif.estornoConfirmado, true);
+  });
+
   await test('4) estorno recusado: preserva TEF aprovada e impede falsa baixa', () => {
     const classif = classificarEstadoFinanceiroTef({
       id: 21,

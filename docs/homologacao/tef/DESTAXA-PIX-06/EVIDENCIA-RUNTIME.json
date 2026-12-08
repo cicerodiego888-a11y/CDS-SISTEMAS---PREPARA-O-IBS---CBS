@@ -1,0 +1,49 @@
+{
+  "registradoEm": "2026-12-08T13:00:30.000-03:00",
+  "sprint": "DESTAXA-PIX-06",
+  "cobrancaIniciadaPeloCursor": false,
+  "txStart": false,
+  "permitConsumido": false,
+  "gate": {
+    "DESTAXA_REAL_TRANSACTION_ENABLED_process": "0",
+    "DESTAXA_REAL_TRANSACTION_ENABLED_user": null,
+    "allowlist": ["CRT"]
+  },
+  "ledgerPosPrep": {
+    "sessaoId": "sessao_b46236e883e3e212924b6bbe",
+    "status": "ATIVA",
+    "permitId": "permit_54becc9ca690ac3c9888d19c",
+    "permitStatus": "ISSUED",
+    "consumidoEm": null,
+    "vendaId": 14,
+    "atualizadoEm": "2026-12-08T12:53:50.546Z"
+  },
+  "componentes": {
+    "VSPagueClient": { "pid": 18848, "ports": ["60603", "60906"], "conf": "C:\\VBI\\V$Pague\\Client\\V$PagueClient_Destaxa_LojaACB_TACB0139.conf" },
+    "DLL": {
+      "path": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\resources\\tef\\destaxa\\win-x64\\libdll-integracao-tef.dll",
+      "size": 136782,
+      "carregadaNestaSprint": false
+    },
+    "PinPad": {
+      "db": { "id": 1, "porta_com": "COM5", "modelo": "PPC930", "ativo": 1 },
+      "pnp": { "friendlyName": "PPC-920/930 CDC USB-to-Serial Port (COM5)", "status": "OK" }
+    },
+    "NativeHost": {
+      "estado": "NAO_INICIADO",
+      "nota": "Esperado: sobe no 1º prepararAutorizacao sob o Electron PDV; não iniciado pelo Cursor para evitar TX."
+    },
+    "PDV_Electron": {
+      "pid": 19172,
+      "path": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\node_modules\\electron\\dist\\electron.exe",
+      "filhos": [29288, 32748],
+      "comando": "npm start",
+      "gateEnv": "0"
+    }
+  },
+  "fluxoPdv": {
+    "mapeamento": "pix_tef → TEF27-PIX (pdvTef28Homologacao.js)",
+    "flags": ["confirmacao_manual_operador", "slot_id=TEF27-PIX"],
+    "bloqueioOperacional": "Slot já PRONTO_PAGAMENTO com venda 14; fluxo PDV padrão persiste venda nova antes do TEF → risco TEF28_VENDA_DIVERGENTE se venda_id ≠ 14. Sem UI de retomar venda #14 localizada nesta preparação."
+  }
+}

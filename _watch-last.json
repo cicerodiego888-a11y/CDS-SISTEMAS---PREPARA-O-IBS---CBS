@@ -1,0 +1,120 @@
+﻿{
+  "em": "2026-12-08T19:58:45.764Z",
+  "event": "APROVADO",
+  "ledger": {
+    "sessao": "sessao_bf125bd9462d996a4808641b",
+    "status": "ATIVA",
+    "slot": "AGUARDANDO_VINCULO",
+    "vendaId": null,
+    "permit": "ISSUED",
+    "permitId": "permit_bb8132d379b6c56ed8c35bac"
+  },
+  "tefsNovos": [
+    {
+      "id": 14,
+      "venda_id": 30,
+      "tipo": "pix_tef",
+      "status": "aprovado",
+      "nsu": "27111",
+      "atualizado_em": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 13,
+      "venda_id": 29,
+      "tipo": "pix_tef",
+      "status": "erro",
+      "nsu": null,
+      "atualizado_em": "2026-12-08 19:53:35"
+    }
+  ],
+  "logsNovos": [
+    {
+      "id": 216,
+      "transacao_id": 14,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "m": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-08 19:58:42"
+    },
+    {
+      "id": 215,
+      "transacao_id": 14,
+      "tipo": "MRT06_LEASE",
+      "m": "Resultado financeiro confirmado (sucesso)",
+      "criado_em": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 214,
+      "transacao_id": 14,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "m": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 213,
+      "transacao_id": 14,
+      "tipo": "DECISAO_RETRY",
+      "m": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+      "criado_em": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 212,
+      "transacao_id": 14,
+      "tipo": "RETORNO",
+      "m": "Transacao aprovada.",
+      "criado_em": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 211,
+      "transacao_id": 14,
+      "tipo": "CICLO_CRT",
+      "m": "Orquestração CRT Destaxa",
+      "criado_em": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 210,
+      "transacao_id": 14,
+      "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+      "m": "Evidências do retorno 00 persistidas antes do finalize",
+      "criado_em": "2026-12-08 19:58:40"
+    },
+    {
+      "id": 209,
+      "transacao_id": 14,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "m": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-08 19:58:40"
+    },
+    {
+      "id": 208,
+      "transacao_id": 14,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "m": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-08 19:58:39"
+    },
+    {
+      "id": 207,
+      "transacao_id": 14,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "m": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-08 19:58:39"
+    }
+  ],
+  "terminalHot": [
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:32.968Z\",\"tipo\":\"nativa.envio\",\"em\":\"2026-12-08T19:57:32.968Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"f0993af9c5d9c196\",\"operation\":\"TX_START\"}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:32.970Z\",\"tipo\":\"ipc.message.sent\",\"em\":\"2026-12-08T19:57:32.970Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"f0993af9c5d9c196\",\"operation\":\"TX_START\",\"sendInvoked\":true}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:36.573Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-08T19:57:36.573Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"f0993af9c5d9c196\",\"operation\":\"TX_START\",\"resultCode\":\"99\",\"errorCode\":null}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:36.787Z\",\"tipo\":\"nativa.envio\",\"em\":\"2026-12-08T19:57:36.786Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"3206f94c8e86fd23\",\"operation\":\"TX_CONTINUE\"}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:36.789Z\",\"tipo\":\"ipc.message.sent\",\"em\":\"2026-12-08T19:57:36.789Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"3206f94c8e86fd23\",\"operation\":\"TX_CONTINUE\",\"sendInvoked\":true}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:41.651Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-08T19:57:41.651Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"3206f94c8e86fd23\",\"operation\":\"TX_CONTINUE\",\"resultCode\":\"99\",\"errorCode\":null}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:41.863Z\",\"tipo\":\"nativa.envio\",\"em\":\"2026-12-08T19:57:41.863Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"43a58085ac86cbb9\",\"operation\":\"TX_CONTINUE\"}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:57:41.865Z\",\"tipo\":\"ipc.message.sent\",\"em\":\"2026-12-08T19:57:41.865Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"43a58085ac86cbb9\",\"operation\":\"TX_CONTINUE\",\"sendInvoked\":true}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:39.918Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-08T19:58:39.918Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"43a58085ac86cbb9\",\"operation\":\"TX_CONTINUE\",\"resultCode\":\"99\",\"errorCode\":null}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:40.165Z\",\"tipo\":\"nativa.envio\",\"em\":\"2026-12-08T19:58:40.165Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"4749e90ceeba0f15\",\"operation\":\"TX_CONTINUE\"}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:40.167Z\",\"tipo\":\"ipc.message.sent\",\"em\":\"2026-12-08T19:58:40.167Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"4749e90ceeba0f15\",\"operation\":\"TX_CONTINUE\",\"sendInvoked\":true}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:40.598Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-08T19:58:40.597Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"4749e90ceeba0f15\",\"operation\":\"TX_CONTINUE\",\"resultCode\":\"00\",\"errorCode\":null}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:40.744Z\",\"tipo\":\"nativa.envio\",\"em\":\"2026-12-08T19:58:40.744Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"3ffa4b611fe181a8\",\"operation\":\"TX_FINALIZE\"}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:40.746Z\",\"tipo\":\"ipc.message.sent\",\"em\":\"2026-12-08T19:58:40.746Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"3ffa4b611fe181a8\",\"operation\":\"TX_FINALIZE\",\"sendInvoked\":true}",
+    "[TEF-DESTAXA] nativehost.client.lifecycle {\"provider\":\"DESTAXA\",\"evento\":\"nativehost.client.lifecycle\",\"registradoEm\":\"2026-12-08T19:58:41.168Z\",\"tipo\":\"ipc.response.received\",\"em\":\"2026-12-08T19:58:41.168Z\",\"pidPai\":7940,\"pidHost\":47412,\"estado\":\"BUSY\",\"requestId\":\"3ffa4b611fe181a8\",\"operation\":\"TX_FINALIZE\",\"resultCode\":\"00\",\"errorCode\":null}"
+  ]
+}
+

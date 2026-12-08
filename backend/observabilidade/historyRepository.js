@@ -6,7 +6,32 @@
  */
 
 function createHistoryRepository(db) {
-  function run(sql, params = []) {
+  const BUSY_RE = /SQLITE_BUSY|SQLITE_LOCKED/i;
+  const MAX_BUSY_RETRIES = 5;
+
+  function isBusy(err) {
+    return !!(err && BUSY_RE.test(String(err.message || err.code || '')));
+  }
+
+  function delay(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function withBusyRetry(fn) {
+    let lastErr = null;
+    for (let tentativa = 0; tentativa <= MAX_BUSY_RETRIES; tentativa += 1) {
+      try {
+        return await fn();
+      } catch (err) {
+        lastErr = err;
+        if (!isBusy(err) || tentativa >= MAX_BUSY_RETRIES) throw err;
+        await delay(40 * (tentativa + 1));
+      }
+    }
+    throw lastErr;
+  }
+
+  function runOnce(sql, params = []) {
     return new Promise((resolve, reject) => {
       db.run(sql, params, function onRun(err) {
         if (err) return reject(err);
@@ -15,16 +40,28 @@ function createHistoryRepository(db) {
     });
   }
 
-  function all(sql, params = []) {
+  function allOnce(sql, params = []) {
     return new Promise((resolve, reject) => {
       db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
     });
   }
 
-  function get(sql, params = []) {
+  function getOnce(sql, params = []) {
     return new Promise((resolve, reject) => {
       db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
     });
+  }
+
+  function run(sql, params = []) {
+    return withBusyRetry(() => runOnce(sql, params));
+  }
+
+  function all(sql, params = []) {
+    return withBusyRetry(() => allOnce(sql, params));
+  }
+
+  function get(sql, params = []) {
+    return withBusyRetry(() => getOnce(sql, params));
   }
 
   async function insertSnapshot(row) {

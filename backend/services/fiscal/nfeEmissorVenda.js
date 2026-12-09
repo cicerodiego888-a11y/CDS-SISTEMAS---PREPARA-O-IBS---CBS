@@ -15,7 +15,11 @@ const { assinarNFe } = require('./signer');
 const { montarLote, enviarLote } = require('./soapClient');
 const { extrairChaveEProtocoloAutorizados } = require('./utils');
 const { getFiscalSubDir } = require('./paths');
-const { buildNfeXml, itemEntraNaNfe } = require('./xmlBuilderNfeVenda');
+const { buildNfeXml } = require('./xmlBuilderNfeVenda');
+const {
+  segregarItensParaDocumentoFiscal,
+  assertConjuntoFiscalIsolado
+} = require('./segregarItensFiscaisDocumento');
 const { validarXmlFiscal } = require('./validarXmlFiscal');
 const { gerarDanfeNfeHtml } = require('./danfeNfe');
 const { parseRetornoAutorizacaoNfe } = require('./nfeRetornoAutorizacao');
@@ -191,7 +195,8 @@ function carregarVendaParaNfe(vendaId) {
           p.csosn,
           p.origem,
           p.codigo AS produto_codigo,
-          p.unidade
+          p.unidade,
+          COALESCE(p.item_fiscal, 1) AS produto_item_fiscal
         FROM vendas_itens vi
         INNER JOIN produtos p ON p.id = vi.produto_id
         WHERE vi.venda_id = ?
@@ -332,14 +337,35 @@ async function emitirNfePorVendaId(vendaId, opcoes = {}) {
     return { success: false, status: 'sem_itens', message: 'Venda sem itens para NF-e.' };
   }
 
-  // Hotfix: SEFAZ recebe exclusivamente itens/qtds/valores fiscais do Motor.
-  const itensFiscais = itens.filter(itemEntraNaNfe);
+  // Hotfix + TEF-MIXED-02: SEFAZ recebe exclusivamente itens/qtds/valores fiscais do Motor.
+  const segregacao = segregarItensParaDocumentoFiscal(itens);
+  const itensFiscais = segregacao.itensFiscais;
   if (!itensFiscais.length) {
     return {
       success: false,
       status: 'sem_itens_fiscais',
       message: 'Venda sem parcela fiscal do Motor para emissão de NF-e.'
     };
+  }
+
+  try {
+    assertConjuntoFiscalIsolado({
+      itensFiscais,
+      itensOriginais: itens,
+      venda
+    });
+  } catch (isoErr) {
+    if (isoErr && (isoErr.codigo || isoErr.code)) {
+      console.error('[TEF-MIXED-02] Emissão NF-e bloqueada (isolamento):', isoErr.message);
+      return {
+        success: false,
+        status: 'bloqueado_isolamento_fiscal',
+        codigo: isoErr.codigo || isoErr.code,
+        message: isoErr.message,
+        code: isoErr.codigo || isoErr.code
+      };
+    }
+    throw isoErr;
   }
 
   const config = await getFiscalConfig();

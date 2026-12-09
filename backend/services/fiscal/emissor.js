@@ -28,11 +28,11 @@ const DanfeTermicoRenderer = require('./DanfeTermicoRenderer');
 const { getFiscalSubDir } = require('./paths');
 const { hidratarMetadadosPagamentoTef } = require('./tefPagamentoHydrator');
 const { montarXmlAutorizado } = require('./nfceXmlAutorizado');
-
-function itemEntraNaNfce(item) {
-  return Number(item.quantidade_fiscal || 0) > 0
-    && Number(item.valor_fiscal || 0) > 0;
-}
+const {
+  itemEntraNaNfce,
+  segregarItensParaDocumentoFiscal,
+  assertConjuntoFiscalIsolado
+} = require('./segregarItensFiscaisDocumento');
 
 console.log('EMISSOR REAL:', __filename);
 
@@ -64,7 +64,8 @@ function carregarVenda(vendaId) {
           p.codigo_barras as produto_codigo_barras,
           p.unidade,
           p.produto_fracionado,
-          p.vendido_por_peso
+          p.vendido_por_peso,
+          COALESCE(p.item_fiscal, 1) AS produto_item_fiscal
         FROM vendas_itens vi
         INNER JOIN produtos p ON p.id = vi.produto_id
         WHERE vi.venda_id = ?
@@ -460,7 +461,8 @@ async function emitirPorVendaId(vendaId) {
       };
     }
 
-    const itensFiscal = itens.filter(itemEntraNaNfce);
+    const segregacao = segregarItensParaDocumentoFiscal(itens);
+    const itensFiscal = segregacao.itensFiscais;
     const itensDanfe = itens;
 
     if (itensFiscal.length === 0) {
@@ -469,6 +471,25 @@ async function emitirPorVendaId(vendaId) {
         status: 'sem_itens_fiscais',
         message: 'Venda sem itens fiscais. NFC-e não necessária.'
       };
+    }
+
+    try {
+      assertConjuntoFiscalIsolado({
+        itensFiscais: itensFiscal,
+        itensOriginais: itens,
+        venda
+      });
+    } catch (isoErr) {
+      if (isoErr && (isoErr.codigo || isoErr.code)) {
+        console.error('[TEF-MIXED-02] Emissão NFC-e bloqueada (isolamento):', isoErr.message);
+        return {
+          success: false,
+          status: 'bloqueado_isolamento_fiscal',
+          codigo: isoErr.codigo || isoErr.code,
+          message: isoErr.message
+        };
+      }
+      throw isoErr;
     }
 
     const notaAutorizada = await new Promise((resolve, reject) => {
@@ -1019,7 +1040,7 @@ async function obterDanfeHtmlAtualizado(vendaId) {
       tpAmb: ambiente
     },
     itens,
-    itensFiscal: (itens || []).filter(itemEntraNaNfce),
+    itensFiscal: segregarItensParaDocumentoFiscal(itens || []).itensFiscais,
     empresa: {
       nome: config.nomeEmpresa,
       nomeFantasia: config.nomeFantasia || config.nomeEmpresa,

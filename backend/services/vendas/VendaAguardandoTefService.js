@@ -13,6 +13,10 @@ const tefVinculoVendaService = require('../tef/tefVinculoVendaService');
 const { gravarAuditoria } = require('../auditoria');
 const { agoraLocalBrasil } = require('./VendaFinanceiroService');
 const { normalizarTipoVendaItem } = require('../vendaUnidadeHelpers');
+const {
+  resolverParcelasMotorItemPersistencia,
+  assertPersistenciaItensAlinhadaAoCabecalho
+} = require('../fiscal/segregarItensFiscaisDocumento');
 
 const STATUS_AGUARDANDO = 'aguardando_pagamento';
 
@@ -191,6 +195,17 @@ async function persistirAguardandoTef(req, res) {
       });
     }
 
+    // TEF-MIXED-02: nunca promover comercial→fiscal; parcelas do Motor obrigatórias.
+    try {
+      assertPersistenciaItensAlinhadaAoCabecalho(itens, valorFiscal);
+    } catch (isoErr) {
+      return res.status(400).json({
+        sucesso: false,
+        codigo: isoErr.codigo || isoErr.code || 'FISCAL_ITENS_DIVERGEM_CABECALHO',
+        error: isoErr.message
+      });
+    }
+
     const idem = req.__vendaIdempotencia || null;
     if (idem?.chave) {
       const existente = await buscarPendentePorIdempotencia(idem.chave);
@@ -282,10 +297,11 @@ async function persistirAguardandoTef(req, res) {
         const qtd = Number(item.quantidade || 0);
         const preco = Number(item.preco_unitario || 0);
         const subtotal = Number(item.subtotal != null ? item.subtotal : (qtd * preco));
-        const qFiscal = Number(item.quantidade_fiscal != null ? item.quantidade_fiscal : qtd);
-        const qNaoFiscal = Number(item.quantidade_nao_fiscal || 0);
-        const vFiscal = Number(item.valor_fiscal != null ? item.valor_fiscal : subtotal);
-        const vNaoFiscal = Number(item.valor_nao_fiscal || 0);
+        const parcelas = resolverParcelasMotorItemPersistencia(item);
+        const qFiscal = Number(parcelas.quantidade_fiscal || 0);
+        const qNaoFiscal = Number(parcelas.quantidade_nao_fiscal || 0);
+        const vFiscal = Number(parcelas.valor_fiscal || 0);
+        const vNaoFiscal = Number(parcelas.valor_nao_fiscal || 0);
         const tipoVenda = normalizarTipoVendaItem(item);
         await runAsync(
           `INSERT INTO vendas_itens (
@@ -308,7 +324,7 @@ async function persistirAguardandoTef(req, res) {
             Number(item.desconto_atacado || 0),
             item.tipo_preco || 'varejo',
             subtotal,
-            qFiscal > 0 ? 1 : 0,
+            qFiscal > 0 && vFiscal > 0 ? 1 : 0,
             qFiscal,
             qNaoFiscal,
             vFiscal,
@@ -422,6 +438,31 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
     const pendenteCached = parseRespostaIdempotente(venda.idempotency_response_json);
     const emitirFiscal = resolverIntencaoEmitirFiscal({ body, pendente: pendenteCached });
 
+    // TEF-MIXED-03: Recebimento A já confirmado, B pendente — idempotente, sem nova cobrança.
+    if (String(venda.status) === 'concluida'
+      && String(venda.status_pagamento) === 'aguardando_nao_fiscal'
+      && Number(venda.tef_transacao_id) === tefTransacaoId) {
+      const respostaPendB = pendenteCached && pendenteCached.sucesso === true
+        ? { ...pendenteCached, ja_confirmada: true, status_pagamento: 'aguardando_nao_fiscal' }
+        : {
+          sucesso: true,
+          id: venda.id,
+          venda_id: venda.id,
+          codigo: venda.codigo,
+          status: 'concluida',
+          status_pagamento: 'aguardando_nao_fiscal',
+          tef_transacao_id: tefTransacaoId,
+          valor_fiscal: Number(venda.valor_fiscal || 0),
+          valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+          total: Number(venda.total || 0),
+          emitir_fiscal: emitirFiscal,
+          fiscal: null,
+          message: 'Recebimento A confirmado; aguardando recebimento B.',
+          ja_confirmada: true
+        };
+      return res.status(200).json(respostaPendB);
+    }
+
     if (String(venda.status) === 'concluida' && String(venda.status_pagamento) === 'quitada'
       && Number(venda.tef_transacao_id) === tefTransacaoId) {
       let respostaJa = pendenteCached && pendenteCached.sucesso === true
@@ -526,17 +567,48 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
       ? tefFluxoPagamento.formaPagamentoGravacaoFiscal(tef.tipo || venda.forma_pagamento)
       : (tef.tipo || venda.forma_pagamento || 'cartao_debito');
 
+    // TEF-MIXED-03/05: após A, nunca quitar se ainda houver parcela não fiscal.
+    // Usa o maior entre header, soma dos itens e (total - fiscal) — evita quitada
+    // precoce quando o header veio 0 mas o carrinho misto tinha NF.
+    const somaItensNf = await getAsync(
+      `SELECT COALESCE(SUM(COALESCE(valor_nao_fiscal, 0)), 0) AS total_nf
+       FROM vendas_itens WHERE venda_id = ?`,
+      [vendaId]
+    );
+    const nfHeader = Math.round(Number(venda.valor_nao_fiscal || 0) * 100) / 100;
+    const nfItens = Math.round(Number(somaItensNf && somaItensNf.total_nf || 0) * 100) / 100;
+    const nfPorTotal = Math.round(
+      (Number(venda.total || 0) - Number(venda.valor_fiscal || 0)) * 100
+    ) / 100;
+    const valorNaoFiscalVenda = Math.max(nfHeader, nfItens, nfPorTotal > 0 ? nfPorTotal : 0);
+    const statusPagamentoPosA = valorNaoFiscalVenda > 0
+      ? 'aguardando_nao_fiscal'
+      : 'quitada';
+
     await execAsync('BEGIN IMMEDIATE');
     try {
       const upd = await runAsync(
         `UPDATE vendas
          SET status = 'concluida',
-             status_pagamento = 'quitada',
+             status_pagamento = ?,
+             valor_nao_fiscal = CASE
+               WHEN ? > COALESCE(valor_nao_fiscal, 0) THEN ?
+               ELSE valor_nao_fiscal
+             END,
              tef_transacao_id = ?,
              forma_pagamento = COALESCE(?, forma_pagamento)
          WHERE id = ?
            AND (status = ? OR status_pagamento = ?)`,
-        [tefTransacaoId, forma, vendaId, STATUS_AGUARDANDO, STATUS_AGUARDANDO]
+        [
+          statusPagamentoPosA,
+          valorNaoFiscalVenda,
+          valorNaoFiscalVenda,
+          tefTransacaoId,
+          forma,
+          vendaId,
+          STATUS_AGUARDANDO,
+          STATUS_AGUARDANDO
+        ]
       );
       if (Number(upd.changes) !== 1) {
         throw Object.assign(new Error('Não foi possível concluir a venda aguardando TEF.'), {
@@ -610,17 +682,19 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
         venda_id: vendaId,
         codigo: venda.codigo,
         status: 'concluida',
-        status_pagamento: 'quitada',
+        status_pagamento: statusPagamentoPosA,
         tef_transacao_id: tefTransacaoId,
         nsu: tef.nsu || null,
         autorizacao: tef.autorizacao || null,
         valor_fiscal: Number(venda.valor_fiscal || 0),
-        valor_nao_fiscal: Number(venda.valor_nao_fiscal || 0),
+        valor_nao_fiscal: valorNaoFiscalVenda,
         total: Number(venda.total || 0),
         emitir_fiscal: emitirFiscal,
         fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal',
         fiscal: null,
-        message: 'Venda confirmada com TEF aprovado.'
+        message: statusPagamentoPosA === 'aguardando_nao_fiscal'
+          ? 'Recebimento A (TEF) confirmado; aguardando Recebimento B (não fiscal).'
+          : 'Venda confirmada com TEF aprovado.'
       };
 
       await runAsync(
@@ -631,56 +705,60 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
       await execAsync('COMMIT');
 
       // Emissão oficial somente após COMMIT comercial (mesmo núcleo do dinheiro).
-      // Vincular NFC-e→TEF ocorre dentro de emitirFiscalSeSolicitado se autorizada.
-      const respostaComFiscal = await aplicarEmissaoFiscalAposConfirmacaoTef({
-        vendaId,
-        emitirFiscal,
-        venda: {
-          ...venda,
-          status: 'concluida',
-          status_pagamento: 'quitada',
-          tef_transacao_id: tefTransacaoId
-        },
-        resposta,
-        emitirFiscalSeSolicitado
-      });
-      if (respostaComFiscal.fiscal != null || emitirFiscal) {
-        await runAsync(
-          `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
-          [JSON.stringify(respostaComFiscal), vendaId]
-        );
+      // NFC-e só com venda quitada (emissor exige quitada). Com B pendente, emite após B.
+      let respostaComFiscal = resposta;
+      if (statusPagamentoPosA === 'quitada') {
+        respostaComFiscal = await aplicarEmissaoFiscalAposConfirmacaoTef({
+          vendaId,
+          emitirFiscal,
+          venda: {
+            ...venda,
+            status: 'concluida',
+            status_pagamento: 'quitada',
+            tef_transacao_id: tefTransacaoId
+          },
+          resposta,
+          emitirFiscalSeSolicitado
+        });
+        if (respostaComFiscal.fiscal != null || emitirFiscal) {
+          await runAsync(
+            `UPDATE vendas SET idempotency_response_json = ? WHERE id = ?`,
+            [JSON.stringify(respostaComFiscal), vendaId]
+          );
+        }
       }
 
       await reconciliarSlotDestaxaDaVenda(vendaId, tefTransacaoId, 'confirmacao_comercial');
 
-      // Loop homologação PIX: após quitação NÃO destrói janela de estorno TEF-27.
-      // aposPixQuitadoPrepararProxima só rearma se DESTAXA_PIX_LOOP_SKIP_REFUND=1.
-      try {
-        const tipoTef = String(tef.tipo || forma || '').toLowerCase();
-        if (tipoTef.includes('pix')) {
-          const pixLoop = require('../tef/destaxa/destaxaPixLoopHomologacao');
-          if (typeof pixLoop.aposPixQuitadoPrepararProxima === 'function'
-            && pixLoop.loopAtivo() === true) {
-            setImmediate(() => {
-              pixLoop.aposPixQuitadoPrepararProxima({
-                vendaId,
-                tefTransacaoId
-              }).then((prep) => {
-                if (prep && prep.skipped === true) {
-                  console.log('[DESTAXA-PIX-LOOP] pós-quitação: estorno preservado', prep.codigo || null);
-                } else if (prep && prep.ok === true) {
-                  console.log('[DESTAXA-PIX-LOOP] próxima tentativa pronta', prep.alvo || null);
-                } else {
-                  console.warn('[DESTAXA-PIX-LOOP] prep pós-quitação', prep && prep.codigo);
-                }
-              }).catch((errPrep) => {
-                console.error('[DESTAXA-PIX-LOOP] falha pós-quitação', errPrep);
+      // Loop homologação PIX: somente após quitação integral (não com B pendente).
+      if (statusPagamentoPosA === 'quitada') {
+        try {
+          const tipoTef = String(tef.tipo || forma || '').toLowerCase();
+          if (tipoTef.includes('pix')) {
+            const pixLoop = require('../tef/destaxa/destaxaPixLoopHomologacao');
+            if (typeof pixLoop.aposPixQuitadoPrepararProxima === 'function'
+              && pixLoop.loopAtivo() === true) {
+              setImmediate(() => {
+                pixLoop.aposPixQuitadoPrepararProxima({
+                  vendaId,
+                  tefTransacaoId
+                }).then((prep) => {
+                  if (prep && prep.skipped === true) {
+                    console.log('[DESTAXA-PIX-LOOP] pós-quitação: estorno preservado', prep.codigo || null);
+                  } else if (prep && prep.ok === true) {
+                    console.log('[DESTAXA-PIX-LOOP] próxima tentativa pronta', prep.alvo || null);
+                  } else {
+                    console.warn('[DESTAXA-PIX-LOOP] prep pós-quitação', prep && prep.codigo);
+                  }
+                }).catch((errPrep) => {
+                  console.error('[DESTAXA-PIX-LOOP] falha pós-quitação', errPrep);
+                });
               });
-            });
+            }
           }
+        } catch (errLoop) {
+          console.error('[DESTAXA-PIX-LOOP] hook indisponível', errLoop);
         }
-      } catch (errLoop) {
-        console.error('[DESTAXA-PIX-LOOP] hook indisponível', errLoop);
       }
 
       return res.status(200).json(respostaComFiscal);

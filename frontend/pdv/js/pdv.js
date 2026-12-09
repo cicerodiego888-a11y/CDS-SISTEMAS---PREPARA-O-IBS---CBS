@@ -2480,6 +2480,29 @@ function isFormaDinheiroNaoFiscal(forma) {
     return f === 'dinheiro' || f === 'cash' || f === 'especie' || f === 'espécie';
 }
 
+/** Mapeia forma TEF/checkout para as 3 opções do modal B (pix | dinheiro | cartao). */
+function normalizarFormaNaoFiscalUi(forma) {
+    const f = String(forma || '')
+        .toLowerCase()
+        .trim()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    if (!f) return 'cartao';
+    if (f === 'pix' || f === 'pix_tef' || f.includes('pix')) return 'pix';
+    if (f === 'dinheiro' || f === 'cash' || f === 'especie') return 'dinheiro';
+    if (
+        f === 'cartao'
+        || f.includes('cartao')
+        || f.includes('credito')
+        || f.includes('debito')
+        || f === 'credito'
+        || f === 'debito'
+    ) {
+        return 'cartao';
+    }
+    return 'cartao';
+}
+
 /**
  * Resolve a única forma já escolhida para a parcela não fiscal.
  * Retorna null apenas se não for possível inferir (mantém seletor legado).
@@ -2508,55 +2531,44 @@ function resolverFormaPagamentoNaoFiscalConhecida(opcoes = {}) {
 }
 
 /**
- * Sprint 3.11UX — confirmação inteligente do pagamento não fiscal.
- * Se a forma já foi escolhida, apenas confirma (não pergunta de novo).
+ * Recebimento B: sempre permite trocar a forma (PIX / Dinheiro / Cartão).
+ * Padrão = mesma modalidade do TEF (A), ou a pré-definida do checkout.
  */
 function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefinida) {
     const valorNum = Number(valor || 0);
-    const formaConhecida = formaPredefinida
+    const formaBruta = formaPredefinida
         ? String(formaPredefinida).toLowerCase().trim()
         : resolverFormaPagamentoNaoFiscalConhecida({
             pagamentosMistos,
             formaPagamento: formaPagamentoSelecionadaPDV
         });
-    const modoConfirmacao = Boolean(formaConhecida);
+    const formaInicial = normalizarFormaNaoFiscalUi(
+        formaBruta
+        || (typeof obterFormaPagamentoFiscal === 'function' ? obterFormaPagamentoFiscal() : '')
+        || 'cartao'
+    );
 
     if (valorNum <= 0) {
         if (typeof onConfirm === 'function') {
             onConfirm({
-                forma_pagamento: formaConhecida || 'dinheiro',
+                forma_pagamento: formaInicial,
                 valor: 0
             });
         }
         return;
     }
 
-    const rotuloForma = rotuloFormaRecebimentoNaoFiscal(formaConhecida || 'pix');
-    const corpoConfirmacao = modoConfirmacao
-        ? `
-            <p class="text-muted mb-2">Confirme o Recebimento B.</p>
-            <h4 class="text-center mb-3">Valor: ${formatCurrency(valorNum)}</h4>
-            <div class="p-3 bg-light rounded text-center mb-2">
-                <small class="text-muted d-block mb-1">Forma de recebimento</small>
-                <strong class="fs-5">${rotuloForma}</strong>
-            </div>
-            ${isFormaDinheiroNaoFiscal(formaConhecida) ? `
-            <div id="nao-fiscal-dinheiro-area" class="mt-3 p-3 bg-light rounded">
-                <label for="nao-fiscal-valor-recebido" class="form-label fw-bold">Valor Recebido:</label>
-                <input type="number" step="0.01" class="form-control form-control-lg text-end" id="nao-fiscal-valor-recebido" placeholder="0,00">
-                <div class="mt-2">
-                    <span class="fw-bold text-success">Troco: </span>
-                    <span id="nao-fiscal-troco">${formatCurrency(0)}</span>
+    const corpoConfirmacao = `
+            <p class="mb-2 fw-semibold text-dark">Cobrança da parte <u>não fiscal</u> da venda.</p>
+            <p class="text-muted mb-2">Recebimento A (TEF) já encerrado. Confirme ou altere a forma do Recebimento B.</p>
+            <h4 class="text-center mb-3">Valor a cobrar: ${formatCurrency(valorNum)}</h4>
+            <div class="mb-2">
+                <small class="text-muted d-block mb-2">Forma de recebimento (padrão = TEF)</small>
+                <div class="payment-methods d-flex flex-wrap gap-2 justify-content-center">
+                    <button type="button" class="nao-fiscal-method-btn btn btn-outline-primary" data-pagamento="pix">PIX</button>
+                    <button type="button" class="nao-fiscal-method-btn btn btn-outline-primary" data-pagamento="dinheiro">Dinheiro</button>
+                    <button type="button" class="nao-fiscal-method-btn btn btn-outline-primary" data-pagamento="cartao">Cartão</button>
                 </div>
-            </div>` : ''}
-        `
-        : `
-            <p class="text-muted mb-2">Confirme o Recebimento B.</p>
-            <h4 class="text-center mb-3">Valor: ${formatCurrency(valorNum)}</h4>
-            <div class="payment-methods mb-3 d-flex flex-wrap gap-2">
-                <button type="button" class="nao-fiscal-method-btn btn btn-outline-primary active" data-pagamento="pix">PIX</button>
-                <button type="button" class="nao-fiscal-method-btn btn btn-outline-primary" data-pagamento="dinheiro">Dinheiro</button>
-                <button type="button" class="nao-fiscal-method-btn btn btn-outline-primary" data-pagamento="cartao">Cartão</button>
             </div>
             <div id="nao-fiscal-dinheiro-area" style="display:none;" class="mt-3 p-3 bg-light rounded">
                 <label for="nao-fiscal-valor-recebido" class="form-label fw-bold">Valor Recebido:</label>
@@ -2569,11 +2581,11 @@ function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefini
         `;
 
     const modalHtml = `
-        <div class="modal fade" id="pagamentoNaoFiscalModal" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title">${modoConfirmacao ? 'Recebimento B' : 'Recebimento B'}</h5>
+        <div class="modal fade" id="pagamentoNaoFiscalModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-warning">
+                    <div class="modal-header bg-warning-subtle">
+                        <h5 class="modal-title">Cobrança não fiscal — Recebimento B</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
@@ -2581,7 +2593,7 @@ function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefini
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="button" class="btn btn-primary" id="confirmar-pagamento-nao-fiscal">Confirmar</button>
+                        <button type="button" class="btn btn-warning" id="confirmar-pagamento-nao-fiscal">Confirmar cobrança B</button>
                     </div>
                 </div>
             </div>
@@ -2592,7 +2604,7 @@ function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefini
 
     const modalEl = document.getElementById('pagamentoNaoFiscalModal');
     const modal = new bootstrap.Modal(modalEl);
-    let formaSelecionada = formaConhecida || 'pix';
+    let formaSelecionada = formaInicial;
     let confirmado = false;
 
     function atualizarTrocoNaoFiscal() {
@@ -2602,11 +2614,14 @@ function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefini
     }
 
     function selecionarFormaNaoFiscal(tipo) {
-        formaSelecionada = tipo;
+        const normalizada = normalizarFormaNaoFiscalUi(tipo);
+        formaSelecionada = normalizada;
         $('.nao-fiscal-method-btn').removeClass('active btn-primary').addClass('btn-outline-primary');
-        $(`.nao-fiscal-method-btn[data-pagamento="${tipo}"]`).removeClass('btn-outline-primary').addClass('active btn-primary');
+        $(`.nao-fiscal-method-btn[data-pagamento="${normalizada}"]`)
+            .removeClass('btn-outline-primary')
+            .addClass('active btn-primary');
 
-        if (isFormaDinheiroNaoFiscal(tipo)) {
+        if (isFormaDinheiroNaoFiscal(normalizada)) {
             $('#nao-fiscal-dinheiro-area').show();
             $('#nao-fiscal-valor-recebido').val(valorNum.toFixed(2));
             atualizarTrocoNaoFiscal();
@@ -2624,11 +2639,9 @@ function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefini
         }
     }, { once: true });
 
-    if (!modoConfirmacao) {
-        $('.nao-fiscal-method-btn').off('click').on('click', function () {
-            selecionarFormaNaoFiscal($(this).data('pagamento'));
-        });
-    }
+    $('.nao-fiscal-method-btn').off('click').on('click', function () {
+        selecionarFormaNaoFiscal($(this).data('pagamento'));
+    });
 
     $('#nao-fiscal-valor-recebido').off('input').on('input', atualizarTrocoNaoFiscal);
 
@@ -2677,16 +2690,11 @@ function abrirModalPagamentoNaoFiscal(valor, onConfirm, onCancel, formaPredefini
     });
 
     modal.show();
-    if (modoConfirmacao) {
-        if (isFormaDinheiroNaoFiscal(formaSelecionada) && $('#nao-fiscal-valor-recebido').length) {
-            $('#nao-fiscal-valor-recebido').val(valorNum.toFixed(2));
-            atualizarTrocoNaoFiscal();
-            setTimeout(() => $('#nao-fiscal-valor-recebido').trigger('focus'), 50);
-        } else {
-            setTimeout(() => $('#confirmar-pagamento-nao-fiscal').trigger('focus'), 50);
-        }
+    selecionarFormaNaoFiscal(formaInicial);
+    if (isFormaDinheiroNaoFiscal(formaInicial)) {
+        setTimeout(() => $('#nao-fiscal-valor-recebido').trigger('focus'), 50);
     } else {
-        selecionarFormaNaoFiscal('pix');
+        setTimeout(() => $('#confirmar-pagamento-nao-fiscal').trigger('focus'), 50);
     }
 }
 
@@ -3025,6 +3033,39 @@ function calcularDistribuicaoFiscalLocal(itens, vendaFiscal = false) {
 }
 
 /**
+ * TEF-MIXED-PAYMENT-02: grava parcelas do Motor nos itens comerciais
+ * antes de persistir (TEF aguardando / venda). Sem isso, o backend
+ * promovia quantidade/subtotal comercial a fiscal e o XML misturava NF.
+ */
+function aplicarDistribuicaoFiscalNosItensPdv(itensComerciais, distribuicaoItens) {
+    const fila = new Map();
+    for (const d of (distribuicaoItens || [])) {
+        const id = Number(d && d.produto_id);
+        if (!Number.isFinite(id)) continue;
+        if (!fila.has(id)) fila.set(id, []);
+        fila.get(id).push(d);
+    }
+    return (itensComerciais || []).map((item) => {
+        const id = Number(item.produto_id != null ? item.produto_id : item.id);
+        const lista = fila.get(id) || [];
+        const d = lista.shift();
+        if (!d) return item;
+        const qf = Number(d.quantidade_fiscal || 0);
+        const qnf = Number(d.quantidade_nao_fiscal || 0);
+        const vf = Math.round((Number(d.valor_fiscal || 0) + Number.EPSILON) * 100) / 100;
+        const vnf = Math.round((Number(d.valor_nao_fiscal || 0) + Number.EPSILON) * 100) / 100;
+        return {
+            ...item,
+            quantidade_fiscal: qf,
+            quantidade_nao_fiscal: qnf,
+            valor_fiscal: vf,
+            valor_nao_fiscal: vnf,
+            item_fiscal: qf > 0 && vf > 0 ? 1 : 0
+        };
+    });
+}
+
+/**
  * Pré-cálculo fiscal (Hotfix 3.11A + RC7.10.1): envia pagamentos e
  * desconto/acréscimo para o backend aplicar Valor Fiscal Líquido oficial.
  * Não converte / não resume o vetor — payload original do operador.
@@ -3209,10 +3250,14 @@ function normalizarPagamentosSemTef(pagamentos) {
         });
 }
 
-async function concluirPagamentoNaoFiscalVenda(vendaId, pagamento, emitirFiscal = false) {
+async function concluirPagamentoNaoFiscalVenda(vendaId, pagamentoOuLista, emitirFiscal = false) {
     if (!obterTerminalIdPdv()) {
         throw new Error('Terminal não registrado. Aguarde o registro do PDV ou reinicie a aplicação.');
     }
+
+    const pagamentos = Array.isArray(pagamentoOuLista)
+        ? pagamentoOuLista
+        : (pagamentoOuLista ? [pagamentoOuLista] : []);
 
     const response = await fetch(`${API_URL}/vendas/${vendaId}/pagamento-nao-fiscal`, {
         method: 'POST',
@@ -3221,7 +3266,7 @@ async function concluirPagamentoNaoFiscalVenda(vendaId, pagamento, emitirFiscal 
             'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
         body: JSON.stringify(getTerminalRequestData({
-            pagamentos: [pagamento],
+            pagamentos,
             emitir_fiscal: emitirFiscal
         }))
     });
@@ -3305,20 +3350,125 @@ function pdvVendaRespostaQuitada(response) {
         .trim() === 'quitada';
 }
 
+/**
+ * TEF-MIXED-03 — após Recebimento A (TEF), continua para B se houver saldo NF.
+ * Não marca a UI como quitada enquanto B pendente.
+ */
+function continuarAposRecebimentoATefPdv({
+    conf,
+    vendaId,
+    dados,
+    fluxoAB,
+    ModalTef,
+    total,
+    desconto,
+    itensParaCupom
+}) {
+    const id = Number((conf && (conf.venda_id || conf.id)) || vendaId || 0);
+    const statusPag = String(conf && conf.status_pagamento ? conf.status_pagamento : '')
+        .toLowerCase()
+        .trim();
+    const valorNf = Number(
+        (conf && conf.valor_nao_fiscal != null)
+            ? conf.valor_nao_fiscal
+            : (dados && dados.valor_nao_fiscal != null ? dados.valor_nao_fiscal : 0)
+    );
+    const abrirB = Boolean(fluxoAB && fluxoAB.abrirB) || valorNf > 0;
+    // Após TEF (A): se há NF, SEMPRE segue para B — mesmo se o conf vier "quitada" por bug antigo.
+    const precisaRecebimentoB = id > 0
+        && (statusPag === 'aguardando_nao_fiscal' || abrirB || valorNf > 0)
+        && statusPag !== 'cancelada'
+        && statusPag !== 'cancelado';
+
+    if (ModalTef && typeof ModalTef.notificar === 'function') {
+        ModalTef.notificar({
+            tipo: 'TEF_VINCULADO',
+            vendaId: id,
+            tefVinculada: true,
+            fonte: 'local'
+        });
+    }
+
+    refletirPrecosAtualizadosNoCatalogoPdv(dados && dados.itens);
+    limparChaveIdempotenciaVenda();
+    pagamentoFiscalAtual = null;
+
+    if (precisaRecebimentoB) {
+        // Encerra o TEF (A) antes de cobrar o Recebimento B.
+        try {
+            if (ModalTef && typeof ModalTef.encerrar === 'function') {
+                ModalTef.encerrar();
+            } else if (ModalTef && typeof ModalTef.fechar === 'function') {
+                ModalTef.fechar(true);
+            }
+        } catch (_) { /* ignore */ }
+
+        const valorBFmt = Number(valorNf || (fluxoAB && fluxoAB.valorB) || 0)
+            .toFixed(2)
+            .replace('.', ',');
+        showNotification(
+            `Recebimento A (TEF) encerrado. Iniciando Recebimento B: R$ ${valorBFmt}`,
+            'info',
+            12000
+        );
+
+        const opcoesB = {
+            emitirFiscal: Boolean(dados && dados.emitir_fiscal),
+            // TEF-MIXED-04: intenções não TEF do checkout para reconciliar no B.
+            pagamentosCheckout: Array.isArray(dados && dados.pagamentos) && dados.pagamentos.length
+                ? dados.pagamentos
+                : (Array.isArray(pagamentosMistos) ? pagamentosMistos : [])
+        };
+        // Aguarda o hide do Bootstrap para o modal B não ficar atrás do TEF.
+        setTimeout(() => {
+            iniciarFluxoPosVendaComNaoFiscal(id, opcoesB);
+        }, 400);
+        return { continuouParaB: true, vendaId: id };
+    }
+
+    if (ModalTef && typeof ModalTef.notificar === 'function') {
+        ModalTef.notificar({
+            tipo: 'VENDA_CONCLUIDA',
+            vendaId: id,
+            tefVinculada: true,
+            fonte: 'local'
+        });
+    }
+
+    vendaEmProcessamento = false;
+    if (dados && dados.emitir_fiscal) {
+        processarFiscalPosPagamentoPosVenda(id, conf);
+    } else if (itensParaCupom) {
+        imprimirCupomNaoFiscal(id, {
+            ...dados,
+            itens: itensParaCupom
+        }, total, desconto, { automatico: true });
+    } else {
+        imprimirCupomNaoFiscal(id, {
+            ...dados,
+            itens: dados && dados.itens
+        }, total, desconto, { automatico: true });
+    }
+    if (typeof finalizarPosVenda === 'function') {
+        finalizarPosVenda();
+    }
+    showNotification('Venda finalizada com sucesso.', 'success');
+    return { continuouParaB: false, vendaId: id };
+}
+
 function iniciarFluxoPosVendaComNaoFiscal(vendaId, opcoes = {}) {
     const processarFiscalPosPagamento =
         opcoes.processarFiscalPosPagamento || processarFiscalPosPagamentoPosVenda;
+    const RecB = window.PdvReconciliacaoRecebimentoB || null;
 
     obterSaldoPagamentoNaoFiscalVenda(vendaId)
-        .then(function(info) {
+        .then(async function(info) {
             if (pdvVendaRespostaQuitada(info) || Number(info.saldo_pendente) <= 0) {
                 finalizarPosVenda();
                 vendaEmProcessamento = false;
                 showNotification('Venda finalizada com sucesso.', 'success');
                 return;
             }
-
-            showNotification('Recebimento A confirmado. Confirme o Recebimento B.', 'info');
 
             const valorPendente = Number(
                 info.saldo_pendente ??
@@ -3328,44 +3478,149 @@ function iniciarFluxoPosVendaComNaoFiscal(vendaId, opcoes = {}) {
             const emitirFiscal = opcoes.emitirFiscal === true
                 || (opcoes.emitirFiscal !== false && pdvEmitirFiscalNaVenda === true);
 
+            const checkout = Array.isArray(opcoes.pagamentosCheckout) && opcoes.pagamentosCheckout.length
+                ? opcoes.pagamentosCheckout
+                : (Array.isArray(pagamentosMistos) ? pagamentosMistos : []);
+
+            let recon = {
+                pagamentosParaPersistir: [],
+                saldoRestante: valorPendente,
+                cobreIntegralmente: false
+            };
+            if (RecB && typeof RecB.extrairParcelasNaoTefCheckout === 'function') {
+                const intencoes = RecB.extrairParcelasNaoTefCheckout(checkout);
+                recon = RecB.reconciliarParcelasNaoTefParaSaldo(intencoes, valorPendente);
+            }
+
+            const finalizarBOk = async function(resultado) {
+                processarFiscalPosPagamento(vendaId, resultado);
+                finalizarPosVenda();
+                vendaEmProcessamento = false;
+                showNotification('Venda finalizada com sucesso.', 'success');
+            };
+
+            // Sempre EXIBE a cobrança do Recebimento B após o TEF (A).
+            // Intenções do checkout só pré-preenchem o modal — nunca POST silencioso
+            // (venda #43 gravou B em 1s sem o operador ver a tela).
+            const loteBase = Array.isArray(recon.pagamentosParaPersistir)
+                ? recon.pagamentosParaPersistir.slice()
+                : [];
+            const saldoModal = Number(valorPendente);
+            const cobreIntegral = Boolean(recon.cobreIntegralmente && loteBase.length);
+            // Padrão B = mesma forma do TEF (A); operador pode trocar no modal.
+            const formaTefA = (typeof obterFormaPagamentoFiscal === 'function'
+                ? obterFormaPagamentoFiscal()
+                : '')
+                || (pagamentoFiscalAtual && (pagamentoFiscalAtual.tipo || pagamentoFiscalAtual.forma_pagamento))
+                || formaPagamentoSelecionadaPDV
+                || '';
+            const formaCheckout = loteBase.length === 1
+                ? loteBase[0].forma_pagamento
+                : resolverFormaPagamentoNaoFiscalConhecida({
+                    pagamentosMistos: checkout.length ? checkout : pagamentosMistos,
+                    formaPagamento: formaPagamentoSelecionadaPDV
+                });
+            const formaPre = normalizarFormaNaoFiscalUi(formaTefA || formaCheckout || 'cartao');
+
+            const valorBFmt = saldoModal.toFixed(2).replace('.', ',');
+            showNotification(
+                `Cobrança não fiscal (Recebimento B): R$ ${valorBFmt}. Confirme para concluir a venda.`,
+                'warning',
+                15000
+            );
+
             abrirModalPagamentoNaoFiscal(
-                valorPendente,
+                saldoModal,
                 async function(pagamento) {
                     try {
+                        let lote = [pagamento];
+                        if (cobreIntegral) {
+                            // Forma escolhida no modal (padrão TEF; operador pode ter trocado).
+                            lote = [{
+                                forma_pagamento: normalizarFormaNaoFiscalUi(
+                                    (pagamento && pagamento.forma_pagamento)
+                                    || formaPre
+                                    || 'cartao'
+                                ),
+                                valor: saldoModal
+                            }];
+                        } else if (RecB && typeof RecB.montarLoteRecebimentoB === 'function') {
+                            const montado = RecB.montarLoteRecebimentoB(
+                                loteBase,
+                                pagamento,
+                                valorPendente
+                            );
+                            if (!montado.ok) {
+                                throw new Error(montado.mensagem || 'Recebimento B divergente.');
+                            }
+                            lote = montado.lote;
+                        } else if (loteBase.length) {
+                            lote = loteBase.concat([pagamento]);
+                        }
                         const resultado = await concluirPagamentoNaoFiscalVenda(
                             vendaId,
-                            pagamento,
+                            lote,
                             emitirFiscal
                         );
-
-                        processarFiscalPosPagamento(vendaId, resultado);
-
-                        finalizarPosVenda();
-                        vendaEmProcessamento = false;
-                        showNotification('Venda finalizada com sucesso.', 'success');
+                        await finalizarBOk(resultado);
                     } catch (error) {
                         vendaEmProcessamento = false;
-                        showNotification(error.message || 'Erro ao registrar pagamento não fiscal.', 'danger');
+                        showNotification(
+                            error.message || 'Erro ao registrar pagamento não fiscal.',
+                            'danger',
+                            12000
+                        );
                     }
                 },
                 function() {
                     vendaEmProcessamento = false;
                     finalizarPosVenda();
                     showNotification(
-                        `Venda #${vendaId} aguardando pagamento não fiscal.`,
-                        'warning'
+                        `Venda #${vendaId} aguardando cobrança não fiscal (Recebimento B).`,
+                        'warning',
+                        12000
                     );
                 },
-                resolverFormaPagamentoNaoFiscalConhecida({
-                    pagamentosMistos,
-                    formaPagamento: formaPagamentoSelecionadaPDV
-                })
+                formaPre
             );
         })
         .catch(function(error) {
             vendaEmProcessamento = false;
-            showNotification(error.message || 'Erro ao consultar pagamento não fiscal.', 'danger');
+            const msg = error && error.message
+                ? error.message
+                : 'Erro ao consultar pagamento não fiscal.';
+            console.error('[PDV] Recebimento B — falha ao consultar saldo NF:', error);
+            showNotification(
+                `Recebimento B (venda #${vendaId}): ${msg}`,
+                'danger',
+                12000
+            );
         });
+}
+
+/** Retoma Recebimento B de venda já em aguardando_nao_fiscal (ex.: modal TEF travou). */
+function retomarRecebimentoBPdv(vendaId, opcoes = {}) {
+    const id = Number(vendaId || 0);
+    if (!(id > 0)) {
+        showNotification('Informe a venda para retomar o Recebimento B.', 'warning');
+        return;
+    }
+    vendaEmProcessamento = true;
+    try {
+        const ModalTef = window.PdvTefProcessamentoModal;
+        if (ModalTef && typeof ModalTef.encerrar === 'function') ModalTef.encerrar();
+        else if (ModalTef && typeof ModalTef.fechar === 'function') ModalTef.fechar(true);
+    } catch (_) { /* ignore */ }
+    setTimeout(() => {
+        iniciarFluxoPosVendaComNaoFiscal(id, {
+            emitirFiscal: opcoes.emitirFiscal !== false,
+            pagamentosCheckout: Array.isArray(opcoes.pagamentosCheckout) ? opcoes.pagamentosCheckout : []
+        });
+    }, 150);
+}
+
+if (typeof window !== 'undefined') {
+    window.retomarRecebimentoBPdv = retomarRecebimentoBPdv;
 }
 
 
@@ -8162,6 +8417,9 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
     dados.valor_nao_fiscal = totalNaoFiscal;
     dados.fluxo_venda = emitirFiscal === true ? 'fiscal' : 'nao_fiscal';
 
+    // TEF-MIXED-02: isola parcelas F/NF nos itens antes de qualquer persistência.
+    dados.itens = aplicarDistribuicaoFiscalNosItensPdv(dados.itens, distribuicao.itens);
+
     const deveEmitirFiscal = emitirFiscal && totalFiscal > 0;
     dados.emitir_fiscal = deveEmitirFiscal;
     dados.cpf_cnpj_nota = deveEmitirFiscal ? cpfCnpjNota : null;
@@ -8330,33 +8588,17 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                 fluxo_venda: dados.fluxo_venda
             });
             vendaConfirmadaViaTef = true;
-            if (ModalTefMisto && typeof ModalTefMisto.notificar === 'function') {
-                ModalTefMisto.notificar({
-                    tipo: 'TEF_VINCULADO',
-                    vendaId: confMisto.venda_id || vendaAguardandoTefId,
-                    tefVinculada: true,
-                    fonte: 'local'
-                });
-                ModalTefMisto.notificar({
-                    tipo: 'VENDA_CONCLUIDA',
-                    vendaId: confMisto.venda_id || vendaAguardandoTefId,
-                    tefVinculada: true,
-                    fonte: 'local'
-                });
-            }
-            vendaEmProcessamento = false;
-            pagamentoFiscalAtual = null;
-            limparChaveIdempotenciaVenda();
-            if (dados.emitir_fiscal) {
-                processarFiscalPosPagamentoPosVenda(
-                    confMisto.venda_id || vendaAguardandoTefId,
-                    confMisto
-                );
-            }
-            if (typeof finalizarPosVenda === 'function') {
-                finalizarPosVenda();
-            }
-            showNotification('Venda finalizada com sucesso.', 'success');
+            // TEF-MIXED-03: se houver NF, abre B; não finaliza como quitada.
+            continuarAposRecebimentoATefPdv({
+                conf: confMisto,
+                vendaId: vendaAguardandoTefId,
+                dados,
+                fluxoAB,
+                ModalTef: ModalTefMisto,
+                total,
+                desconto,
+                itensParaCupom: dados.itens
+            });
             return;
         }
 
@@ -8424,39 +8666,17 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                         fluxo_venda: dados.fluxo_venda
                     });
                     vendaConfirmadaViaTef = true;
-                    if (ModalTef && typeof ModalTef.notificar === 'function') {
-                        ModalTef.notificar({
-                            tipo: 'TEF_VINCULADO',
-                            vendaId: conf.venda_id || vendaAguardandoTefId,
-                            tefVinculada: true,
-                            fonte: 'local'
-                        });
-                        ModalTef.notificar({
-                            tipo: 'VENDA_CONCLUIDA',
-                            vendaId: conf.venda_id || vendaAguardandoTefId,
-                            tefVinculada: true,
-                            fonte: 'local'
-                        });
-                    }
-                    refletirPrecosAtualizadosNoCatalogoPdv(dados.itens);
-                    vendaEmProcessamento = false;
-                    pagamentoFiscalAtual = null;
-                    limparChaveIdempotenciaVenda();
-                    if (dados.emitir_fiscal) {
-                        processarFiscalPosPagamentoPosVenda(
-                            conf.venda_id || vendaAguardandoTefId,
-                            conf
-                        );
-                    } else {
-                        imprimirCupomNaoFiscal(conf.venda_id || vendaAguardandoTefId, {
-                            ...dados,
-                            itens: dados.itens
-                        }, total, desconto, { automatico: true });
-                    }
-                    if (typeof finalizarPosVenda === 'function') {
-                        finalizarPosVenda();
-                    }
-                    showNotification('Venda finalizada com sucesso.', 'success');
+                    // TEF-MIXED-03: continuidade A→B (sem return antecipado que pula o NF).
+                    continuarAposRecebimentoATefPdv({
+                        conf,
+                        vendaId: vendaAguardandoTefId,
+                        dados,
+                        fluxoAB,
+                        ModalTef,
+                        total,
+                        desconto,
+                        itensParaCupom: dados.itens
+                    });
                     return;
                 } catch (confErr) {
                     vendaEmProcessamento = false;
@@ -8609,7 +8829,10 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                         if (Number(dados.valor_fiscal || 0) > 0) {
                             handoffNaoFiscal = true;
                             iniciarFluxoPosVendaComNaoFiscal(vendaId, {
-                                emitirFiscal: Boolean(dados.emitir_fiscal)
+                                emitirFiscal: Boolean(dados.emitir_fiscal),
+                                pagamentosCheckout: Array.isArray(payload.pagamentos) && payload.pagamentos.length
+                                    ? payload.pagamentos
+                                    : (Array.isArray(dados.pagamentos) ? dados.pagamentos : pagamentosMistos)
                             });
                             return;
                         }
@@ -10540,6 +10763,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (typeof aplicarModoFiscalPdv === 'function') {
         aplicarModoFiscalPdv();
+    }
+
+    // Pré-aquece detecção Destaxa (V$Pague/COM/PPC930) enquanto o caixa opera —
+    // evita ~5–6s de PowerShell no primeiro /tef/pagar.
+    if (typeof obterTefHabilitadoConfig === 'function') {
+        obterTefHabilitadoConfig().then((habilitado) => {
+            if (!habilitado) return;
+            const token = localStorage.getItem('token');
+            if (!token) return;
+            fetch(`${API_URL}/tef/aquecer-deteccao`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` }
+            }).catch(() => {});
+        }).catch(() => {});
     }
 });
 document.addEventListener("keydown", (e) => {

@@ -3171,6 +3171,181 @@ function reconciliarEstRecusadoSemTxFinanceiraTef34(pedido = {}) {
 }
 
 /**
+ * Slot com CRT/PIX já confirmado (não inconclusivo) pode rearmar nova cobrança R$1.
+ * Cartão: PRONTO_REVERSAO + PAGAMENTO CONSUMED/CONFIRMADO.
+ * PIX: devolução já confirmada (ou recuperação encerrada) — nunca no meio do estorno.
+ */
+function slotElegivelRearmeCobrancaAposQuitacao(slot) {
+  if (!slot || typeof slot !== 'object') return false;
+  const fasePag = obterFasePermit(slot, FASES.PAGAMENTO);
+  if (!fasePag || fasePag.status !== ESTADOS_PERMIT.CONSUMED) return false;
+  if (String(fasePag.resultado || '').toUpperCase() !== 'CONFIRMADO') return false;
+
+  if (slot.modalidade === 'pix') {
+    const faseDev = obterFasePermit(slot, FASES.DEVOLUCAO_PIX);
+    const devolucaoOk = faseDev
+      && faseDev.status === ESTADOS_PERMIT.CONSUMED
+      && String(faseDev.resultado || '').toUpperCase() === 'CONFIRMADO';
+    const recuperacaoOk = Boolean(slot.vinculoEncerradoRecuperacao);
+    return Boolean(devolucaoOk || recuperacaoOk);
+  }
+
+  return slot.estado === ESTADOS_SLOT.PRONTO_REVERSAO;
+}
+
+/**
+ * Rearma PAGAMENTO (e fase de reversão) após quitação confirmada.
+ * Arquiva a cobrança/EST anterior em historicoCobrancas — não reutiliza permit CONSUMED.
+ * Não chama DLL / TX_START / EST.
+ */
+function rearmarCobrancaSlotAposQuitacaoTef28(pedido = {}) {
+  if (detectarContornoCliente(pedido)) {
+    return {
+      ok: false,
+      codigo: 'TEF28_CONTORNO_CLIENTE_RECUSADO',
+      mensagem: 'Contorno do cliente recusado no rearme de cobrança.'
+    };
+  }
+  if (pedido.confirmacao_manual_operador !== true) {
+    return {
+      ok: false,
+      codigo: 'TEF28_CONFIRMACAO_OPERADOR_OBRIGATORIA',
+      mensagem: 'confirmacao_manual_operador=true é obrigatória para rearmar cobrança TEF-28.'
+    };
+  }
+  if (transacaoRealHabilitada()) {
+    return {
+      ok: false,
+      codigo: 'TEF28_GATE_GLOBAL_ON_RECUSADO',
+      mensagem: `${REAL_TRANSACTION_ENV}=1 — rearme TEF-28 exige gate global OFF.`
+    };
+  }
+
+  const slotId = String(pedido.slot_id || pedido.tef28_slot_id || '').trim().toUpperCase();
+  const def = SLOTS_TEF27.find((item) => item.id === slotId);
+  if (!def) {
+    return {
+      ok: false,
+      codigo: 'TEF28_SLOT_INVALIDO',
+      mensagem: `Slot ${slotId || '(vazio)'} inválido para rearme.`
+    };
+  }
+
+  return comLockLedger((ledger, ledgerPath) => {
+    marcarExpiracaoSeNecessario(ledger);
+    const sessao = ledger.sessao;
+    if (!sessao || sessao.status !== ESTADOS_SESSAO.ATIVA) {
+      return { ok: false, codigo: 'TEF28_SESSAO_INATIVA', mensagem: 'Sessão TEF-28 inativa.' };
+    }
+    const slot = sessao.slots[slotId];
+    if (!slot) {
+      return { ok: false, codigo: 'TEF28_SLOT_INVALIDO', mensagem: `Slot ${slotId} ausente.` };
+    }
+    if (!slotElegivelRearmeCobrancaAposQuitacao(slot)) {
+      const fasePag = obterFasePermit(slot, FASES.PAGAMENTO);
+      return {
+        ok: false,
+        codigo: 'TEF28_REARME_NAO_ELEGIVEL',
+        mensagem: `Slot ${slotId} não está elegível para rearme `
+          + `(estado=${slot.estado}, permit=${fasePag ? fasePag.status : null}, `
+          + `resultado=${fasePag ? fasePag.resultado : null}). `
+          + 'Se estiver inconclusivo, reconcilie antes; se PIX aguarda devolução, estorne antes.',
+        slot: {
+          slotId,
+          estado: slot.estado,
+          vendaId: slot.vendaId,
+          permitStatus: fasePag ? fasePag.status : null,
+          resultado: fasePag ? fasePag.resultado : null
+        }
+      };
+    }
+
+    const faseRev = faseReversaoDoSlot(def);
+    const arquivado = {
+      vendaId: slot.vendaId != null ? Number(slot.vendaId) : null,
+      tefTransacaoId: slot.tefTransacaoId != null ? Number(slot.tefTransacaoId) : null,
+      estado: slot.estado,
+      fases: JSON.parse(JSON.stringify(slot.fases || {})),
+      vinculoEncerradoRecuperacao: slot.vinculoEncerradoRecuperacao || null,
+      arquivadoEm: new Date().toISOString(),
+      motivo: String(pedido.motivo || 'REARME_COBRANCA_POS_QUITACAO').slice(0, 120)
+    };
+    const historico = Array.isArray(slot.historicoCobrancas)
+      ? slot.historicoCobrancas.slice()
+      : [];
+    historico.push(arquivado);
+
+    const novoPag = criarPermitFase({
+      slotId,
+      fase: FASES.PAGAMENTO,
+      modalidade: def.modalidade,
+      operacao: def.operacaoPagamento
+    });
+    const operacaoReversao = faseRev === FASES.EST ? OPERACOES.EST : 'DEVOLUCAO_PIX';
+    const novoRev = criarPermitFase({
+      slotId,
+      fase: faseRev,
+      modalidade: def.modalidade,
+      operacao: operacaoReversao
+    });
+
+    sessao.slots[slotId] = {
+      slotId,
+      modalidade: def.modalidade,
+      valorCentavos: VALOR_HOMOLOGACAO_CENTAVOS,
+      produtoReferencia: def.produtoReferencia,
+      estado: ESTADOS_SLOT.AGUARDANDO_VINCULO,
+      vendaId: null,
+      tefTransacaoId: null,
+      proibeChamarEstDestaxa: def.proibeChamarEstDestaxa === true,
+      fases: {
+        [FASES.PAGAMENTO]: novoPag,
+        [faseRev]: novoRev
+      },
+      historicoCobrancas: historico,
+      ultimaCobrancaArquivada: {
+        vendaId: arquivado.vendaId,
+        tefTransacaoId: arquivado.tefTransacaoId,
+        arquivadoEm: arquivado.arquivadoEm
+      }
+    };
+
+    auditar(ledger, 'slot.cobranca_rearmada_pos_quitacao', {
+      slotId,
+      vendaArquivada: arquivado.vendaId,
+      tefArquivada: arquivado.tefTransacaoId,
+      permitPagAnterior: arquivado.fases
+        && arquivado.fases[FASES.PAGAMENTO]
+        ? arquivado.fases[FASES.PAGAMENTO].permitId
+        : null,
+      permitPagNovo: novoPag.permitId,
+      estadoNovo: ESTADOS_SLOT.AGUARDANDO_VINCULO,
+      reutilizouPermitAntigo: false
+    });
+    gravarLedgerUnlocked(ledgerPath, ledger);
+
+    return {
+      ok: true,
+      codigo: null,
+      mensagem: `Slot ${slotId} rearmado para nova cobrança R$1,00 (permit novo; cobrança anterior arquivada).`,
+      slotId,
+      slot: sessao.slots[slotId],
+      cobrancaArquivada: {
+        vendaId: arquivado.vendaId,
+        tefTransacaoId: arquivado.tefTransacaoId
+      },
+      permitNovo: {
+        permitId: novoPag.permitId,
+        status: novoPag.status,
+        fase: FASES.PAGAMENTO
+      },
+      dll_chamada: false,
+      transactionAttempted: false
+    };
+  });
+}
+
+/**
  * TEF-54 — encerra slot TEF27-CREDITO em PAGAMENTO_EM_CURSO (permit CONSUMED)
  * como RECUSADO/nao_realizada sem autorização financeira, e opcionalmente
  * reemite permits de crédito novos (sem reutilizar o permit CONSUMED).
@@ -3375,6 +3550,134 @@ function encerrarCreditoInconclusivoTef54(pedido = {}) {
       est_executado: false,
       sefaz_acionada: false,
       transactionAttempted: false
+    };
+  });
+}
+
+/**
+ * Slot em PRONTO_PAGAMENTO com permit ISSUED e sem tefTransacaoId no ledger:
+ * cobrança abandonada antes de confirmação — elegível a liberar vínculo e religar outra venda.
+ */
+function slotElegivelLiberacaoVinculoPreTx(slot) {
+  if (!slot) return false;
+  if (slot.estado !== ESTADOS_SLOT.PRONTO_PAGAMENTO) return false;
+  if (slot.tefTransacaoId != null && Number(slot.tefTransacaoId) > 0) return false;
+  const fasePag = obterFasePermit(slot, FASES.PAGAMENTO);
+  if (!fasePag || fasePag.status !== ESTADOS_PERMIT.ISSUED) return false;
+  if (String(fasePag.resultado || '').toUpperCase() === 'CONFIRMADO') return false;
+  return true;
+}
+
+/**
+ * Libera vínculo venda↔slot quando a cobrança não chegou a ser confirmada (pré-TX / erro sem CRT ok).
+ * Mantém permits ISSUED (reutilizáveis). Não chama DLL/TX_START. Não inventa desfecho financeiro.
+ */
+function liberarVinculoPreTxAbandonadoTef28(pedido = {}) {
+  if (detectarContornoCliente(pedido)) {
+    return {
+      ok: false,
+      codigo: 'TEF28_CONTORNO_CLIENTE_RECUSADO',
+      mensagem: 'Contorno do cliente recusado na liberação de vínculo pré-TX.'
+    };
+  }
+  if (pedido.confirmacao_manual_operador !== true) {
+    return {
+      ok: false,
+      codigo: 'TEF28_CONFIRMACAO_OPERADOR_OBRIGATORIA',
+      mensagem: 'confirmacao_manual_operador=true é obrigatória para liberar vínculo pré-TX.'
+    };
+  }
+  if (transacaoRealHabilitada()) {
+    return {
+      ok: false,
+      codigo: 'TEF28_GATE_GLOBAL_ON_RECUSADO',
+      mensagem: `${REAL_TRANSACTION_ENV}=1 — liberação pré-TX TEF-28 exige gate global OFF.`
+    };
+  }
+
+  const slotId = String(pedido.slot_id || pedido.tef28_slot_id || '').trim().toUpperCase();
+  const def = SLOTS_TEF27.find((item) => item.id === slotId);
+  if (!def) {
+    return {
+      ok: false,
+      codigo: 'TEF28_SLOT_INVALIDO',
+      mensagem: `Slot ${slotId || '(vazio)'} inválido para liberação pré-TX.`
+    };
+  }
+  const vendaEsperada = pedido.venda_id != null ? Number(pedido.venda_id) : null;
+
+  return comLockLedger((ledger, ledgerPath) => {
+    marcarExpiracaoSeNecessario(ledger);
+    const sessao = ledger.sessao;
+    if (!sessao || sessao.status !== ESTADOS_SESSAO.ATIVA) {
+      return { ok: false, codigo: 'TEF28_SESSAO_INATIVA', mensagem: 'Sessão TEF-28 inativa.' };
+    }
+    const slot = sessao.slots[slotId];
+    if (!slot) {
+      return { ok: false, codigo: 'TEF28_SLOT_INVALIDO', mensagem: `Slot ${slotId} ausente.` };
+    }
+    if (vendaEsperada != null
+      && Number.isSafeInteger(vendaEsperada)
+      && vendaEsperada > 0
+      && Number(slot.vendaId) !== vendaEsperada) {
+      return {
+        ok: false,
+        codigo: 'TEF28_VINCULO_DIVERGENTE',
+        mensagem: `Slot ${slotId} vinculado à venda ${slot.vendaId}, não à ${vendaEsperada}.`
+      };
+    }
+    if (!slotElegivelLiberacaoVinculoPreTx(slot)) {
+      const fasePag = obterFasePermit(slot, FASES.PAGAMENTO);
+      return {
+        ok: false,
+        codigo: 'TEF28_LIBERACAO_PRE_TX_NAO_ELEGIVEL',
+        mensagem: `Slot ${slotId} não está elegível para liberação pré-TX `
+          + `(estado=${slot.estado}, permit=${fasePag ? fasePag.status : null}, `
+          + `tef=${slot.tefTransacaoId}).`,
+        slot: {
+          slotId,
+          estado: slot.estado,
+          vendaId: slot.vendaId,
+          tefTransacaoId: slot.tefTransacaoId,
+          permitStatus: fasePag ? fasePag.status : null
+        }
+      };
+    }
+
+    const vendaArquivada = slot.vendaId != null ? Number(slot.vendaId) : null;
+    const estadoAnterior = slot.estado;
+    const fasePag = obterFasePermit(slot, FASES.PAGAMENTO);
+    slot.vendaId = null;
+    slot.tefTransacaoId = null;
+    slot.estado = ESTADOS_SLOT.AGUARDANDO_VINCULO;
+    slot.vinculoLiberadoPreTx = {
+      vendaId: vendaArquivada,
+      liberadoEm: new Date().toISOString(),
+      motivo: String(pedido.motivo || 'PDV_LIBERACAO_VINCULO_PRE_TX').slice(0, 120),
+      permitId: fasePag ? fasePag.permitId : null,
+      permitMantidoIssuido: true
+    };
+
+    auditar(ledger, 'slot.vinculo_liberado_pre_tx_abandonado', {
+      slotId,
+      vendaArquivada,
+      estadoAnterior,
+      estadoNovo: ESTADOS_SLOT.AGUARDANDO_VINCULO,
+      permitPag: fasePag ? fasePag.permitId : null,
+      permitMantidoIssuido: true,
+      motivo: slot.vinculoLiberadoPreTx.motivo
+    });
+    gravarLedgerUnlocked(ledgerPath, ledger);
+
+    return {
+      ok: true,
+      codigo: null,
+      mensagem: `Vínculo do slot ${slotId} com a venda ${vendaArquivada} liberado (pré-TX; permit ISSUED preservado).`,
+      slotId,
+      vendaArquivada,
+      slot: sessao.slots[slotId],
+      dll_chamada: false,
+      tx_start: false
     };
   });
 }
@@ -3841,6 +4144,10 @@ module.exports = {
   reconciliarCreditoAprovadoTef65,
   reconciliarEstRecusadoSemTxFinanceiraTef34,
   encerrarCreditoInconclusivoTef54,
+  slotElegivelRearmeCobrancaAposQuitacao,
+  rearmarCobrancaSlotAposQuitacaoTef28,
+  slotElegivelLiberacaoVinculoPreTx,
+  liberarVinculoPreTxAbandonadoTef28,
   liberarCreditoSemTxTef57,
   liberarPixPreTxTef60,
   mensagemIndicaBloqueioPreDll,

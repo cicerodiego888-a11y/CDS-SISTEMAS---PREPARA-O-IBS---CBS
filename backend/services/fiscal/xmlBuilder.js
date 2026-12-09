@@ -26,6 +26,9 @@ const {
   montarXmlTotaisRtcNfce,
   resultadoRtcItemValido
 } = require('./rtc/rtcXmlNfce');
+const {
+  assertConjuntoFiscalIsolado
+} = require('./segregarItensFiscaisDocumento');
 
 function normalizarCsosn(valor, padrao = '102') {
   const digits = String(valor ?? '').replace(/\D/g, '');
@@ -660,6 +663,15 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa, rtc = u
   const dhEmi = nowDhEmi();
   const aamm = dhEmi.slice(2, 4) + dhEmi.slice(5, 7);
   const cNF = /^\d{8}$/.test(String(cNFTentativa || '')) ? String(cNFTentativa) : gerarCodigoNumerico();
+
+  // TEF-MIXED-02: fail-closed — payload do XML deve conter somente itens fiscais.
+  const itensEntrada = Array.isArray(itens) ? itens : [];
+  assertConjuntoFiscalIsolado({
+    itensFiscais: itensEntrada,
+    itensOriginais: itensEntrada,
+    venda
+  });
+  itens = itensEntrada;
 
   const totalFiscalBrutoItens = itens.reduce(
     (total, item) => total + obterValorFiscalItem(item),

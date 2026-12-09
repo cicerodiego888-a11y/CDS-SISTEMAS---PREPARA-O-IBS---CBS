@@ -32,6 +32,10 @@ const {
   montarXmlTotaisRtcNfe,
   resultadoRtcItemValido
 } = require('./rtc/rtcXmlNfeVenda');
+const {
+  itemEntraNaDocumentoFiscal,
+  assertConjuntoFiscalIsolado
+} = require('./segregarItensFiscaisDocumento');
 
 /**
  * Propaga IE do cadastro do cliente para <dest>.
@@ -108,10 +112,9 @@ function resolverEnderecoDestinatarioNfe(venda = {}, dadosNfe = {}, config = {})
   };
 }
 
-/** Hotfix: NF-e consome exclusivamente a parcela fiscal do Motor. */
+/** Hotfix + TEF-MIXED-02: NF-e consome exclusivamente a parcela fiscal do Motor. */
 function itemEntraNaNfe(item) {
-  return Number(item.quantidade_fiscal || 0) > 0
-    && Number(item.valor_fiscal || 0) > 0;
+  return itemEntraNaDocumentoFiscal(item);
 }
 
 /**
@@ -383,7 +386,14 @@ function buildNfeXml({ config, venda, itens, numero, dadosNfe = {}, rtc = undefi
       <xPais>BRASIL</xPais>
     </enderDest>`;
 
-  const itensFiscais = (itens || []).filter(itemEntraNaNfe);
+  // TEF-MIXED-02: fail-closed no builder — conjunto recebido deve ser só fiscal.
+  const itensRecebidos = Array.isArray(itens) ? itens : [];
+  assertConjuntoFiscalIsolado({
+    itensFiscais: itensRecebidos,
+    itensOriginais: itensRecebidos,
+    venda
+  });
+  const itensFiscais = itensRecebidos.filter(itemEntraNaNfe);
 
   const vendaTotais = {
     ...venda,

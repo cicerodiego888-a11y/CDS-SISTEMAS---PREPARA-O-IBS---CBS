@@ -47,11 +47,24 @@
   }
 
   function rotuloModalidade(mod) {
-    if (mod === 'cartao_debito') return 'DÉBITO';
-    if (mod === 'cartao_credito') return 'CRÉDITO';
-    if (mod === 'pix') return 'PIX Destaxa';
+    const m = normalizarModalidade(mod);
+    if (m === 'cartao_debito') return 'DÉBITO';
+    if (m === 'cartao_credito') return 'CRÉDITO';
+    if (m === 'pix') return 'PIX Destaxa';
     return String(mod || '').toUpperCase();
   }
+
+  /** Título curto da preparação (TEF-MIXED-03) — nunca forçar PIX. */
+  function tituloPreparacaoModalidade(mod) {
+    const m = normalizarModalidade(mod);
+    if (m === 'cartao_debito') return 'Preparando pagamento DÉBITO...';
+    if (m === 'cartao_credito') return 'Preparando pagamento CRÉDITO...';
+    if (m === 'pix') return 'Preparando pagamento PIX...';
+    return `Preparando pagamento ${rotuloModalidade(m)}...`;
+  }
+
+  /** Última liberação do gate (evita 2º window.confirm na mesma cobrança). */
+  let _liberacaoGateConfirmada = null;
 
   async function fetchJson(path, opts = {}) {
     const response = await fetch(`${apiUrl()}${path}`, {
@@ -190,8 +203,9 @@
   }
 
   /**
-   * TEF-53 — 1ª decisão: liberar gate financeiro restrito (Sim/Não).
-   * Não inicia TX_START. Exibe modalidade, valor e finalidade.
+   * TEF-53 — decisão única do operador: liberar gate + confirmar cobrança.
+   * TEF-MIXED-03: um único window.confirm (sem duplicar diálogo).
+   * Não inicia TX_START. Exibe modalidade real, valor e finalidade.
    */
   function pedirLiberacaoGateHomologacao({ modalidade, valor, vendaId, slotId, slotEstado, permitStatus }) {
     // DESTAXA-PIX-15 — UI operador sem jargão técnico (slot/permit ficam só no console).
@@ -200,7 +214,7 @@
     } catch (_) { /* ignore */ }
     const rotulo = rotuloModalidade(modalidade);
     const texto = [
-      'Preparando pagamento PIX...',
+      tituloPreparacaoModalidade(modalidade),
       '',
       `Forma: ${rotulo}`,
       `Valor: R$ ${Number(valor).toFixed(2)}`,
@@ -210,18 +224,43 @@
       '',
       '[OK = Sim]  [Cancelar = Não]'
     ].join('\n');
-    return window.confirm(texto) === true;
+    const ok = window.confirm(texto) === true;
+    _liberacaoGateConfirmada = ok
+      ? {
+        modalidade: normalizarModalidade(modalidade),
+        valor: Number(valor),
+        vendaId: Number(vendaId),
+        slotId: String(slotId || ''),
+        ts: Date.now()
+      }
+      : null;
+    return ok;
   }
 
   /**
-   * TEF-53 — 2ª confirmação explícita após Sim.
+   * TEF-53 — confirmação explícita do operador (flag confirmacao_manual_operador).
+   * TEF-MIXED-03: reutiliza a decisão única da liberação do gate na mesma cobrança;
+   * só abre novo confirm se a liberação não tiver ocorrido neste fluxo.
    */
   function pedirConfirmacaoOperador({ modalidade, valor, vendaId, slotId }) {
     try {
       console.info('[TEF28] confirmação operador', { modalidade, vendaId, slotId });
     } catch (_) { /* ignore */ }
+    const lib = _liberacaoGateConfirmada;
+    const mesmaCobranca = lib
+      && lib.modalidade === normalizarModalidade(modalidade)
+      && Math.abs(Number(lib.valor) - Number(valor)) < 0.009
+      && Number(lib.vendaId) === Number(vendaId)
+      && String(lib.slotId || '') === String(slotId || '')
+      && (Date.now() - Number(lib.ts || 0)) < 120000;
+    if (mesmaCobranca) {
+      _liberacaoGateConfirmada = null;
+      return true;
+    }
     const rotulo = rotuloModalidade(modalidade);
     const texto = [
+      tituloPreparacaoModalidade(modalidade),
+      '',
       'Confirmar pagamento?',
       '',
       `Forma: ${rotulo}`,
@@ -245,7 +284,62 @@
     try {
       console.warn('[TEF28] pendência interna', { slotId, estado, permitStatus });
     } catch (_) { /* ignore */ }
-    return 'Verificando pagamento anterior... Aguarde antes de tentar novamente.';
+    return `Pagamento homologação anterior em ${slotId} ainda está inconclusivo `
+      + `(${estado || '?'}/${permitStatus || '?'}). Reconcilie antes de nova cobrança R$1,00.`;
+  }
+
+  function slotElegivelRearmeLocal(slot) {
+    if (!slot) return false;
+    const fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
+    if (!fasePag || fasePag.status !== 'CONSUMED') return false;
+    if (String(fasePag.resultado || '').toUpperCase() !== 'CONFIRMADO') return false;
+    if (slot.modalidade === 'pix' || slot.slotId === 'TEF27-PIX') {
+      const faseDev = slot.fases && slot.fases.DEVOLUCAO_PIX ? slot.fases.DEVOLUCAO_PIX : null;
+      const devolucaoOk = faseDev
+        && faseDev.status === 'CONSUMED'
+        && String(faseDev.resultado || '').toUpperCase() === 'CONFIRMADO';
+      return Boolean(devolucaoOk || slot.vinculoEncerradoRecuperacao);
+    }
+    return slot.estado === 'PRONTO_REVERSAO';
+  }
+
+  async function rearmarCobrancaSlotTef28(slotId) {
+    const { response, data } = await fetchJson('/tef/homologacao-tef28/rearmar-cobranca-slot', {
+      method: 'POST',
+      body: JSON.stringify({
+        slot_id: slotId,
+        confirmacao_manual_operador: true,
+        motivo: 'PDV_REARME_AUTO_POS_QUITACAO'
+      })
+    });
+    if (!response.ok || data.ok !== true) {
+      return {
+        ok: false,
+        codigo: data.codigo || 'TEF28_REARME_FALHOU',
+        mensagem: data.mensagem || data.error || 'Falha ao rearmar slot TEF-28 após quitação.'
+      };
+    }
+    return { ok: true, ...data };
+  }
+
+  async function liberarVinculoPreTxAbandonadoTef28(slotId, vendaIdSlot) {
+    const { response, data } = await fetchJson('/tef/homologacao-tef28/liberar-vinculo-pre-tx', {
+      method: 'POST',
+      body: JSON.stringify({
+        slot_id: slotId,
+        venda_id: vendaIdSlot,
+        confirmacao_manual_operador: true,
+        motivo: 'PDV_AUTO_LIBERACAO_VINCULO_PRE_TX'
+      })
+    });
+    if (!response.ok || data.ok !== true) {
+      return {
+        ok: false,
+        codigo: data.codigo || 'TEF28_LIBERACAO_PRE_TX_FALHOU',
+        mensagem: data.mensagem || data.error || 'Falha ao liberar vínculo pré-TX do slot TEF-28.'
+      };
+    }
+    return { ok: true, ...data };
   }
 
   async function decidirLiberacaoNoBackend(payload) {
@@ -325,7 +419,7 @@
     }
 
     const slots = status.sessao.slots || {};
-    const slot = slots[slotIdFixo] || null;
+    let slot = slots[slotIdFixo] || null;
     if (!slot) {
       return {
         ok: false,
@@ -335,8 +429,43 @@
       };
     }
 
-    const fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
-    const permitStatus = fasePag ? fasePag.status : null;
+    let fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
+    let permitStatus = fasePag ? fasePag.status : null;
+
+    // Cobrança homologada já confirmada: rearmar permit novo (não bloquear venda comercial).
+    if (permitStatus === 'CONSUMED' && slotElegivelRearmeLocal(slot)) {
+      const rearme = await rearmarCobrancaSlotTef28(slotIdFixo);
+      if (!rearme.ok) {
+        return {
+          ok: false,
+          codigo: rearme.codigo || 'TEF28_REARME_FALHOU',
+          mensagem: rearme.mensagem,
+          slots: resumo,
+          requerRearmeCobranca: true
+        };
+      }
+      const statusPos = await obterStatusTef28();
+      if (!statusPos.ok || !statusPos.sessao || statusPos.sessao.ativa !== true) {
+        return {
+          ok: false,
+          codigo: 'TEF28_SESSAO_INATIVA',
+          mensagem: 'Sessão TEF-28 ficou inativa após rearme. Ative novamente e reinicie o pagamento.',
+          slots: resumirSlots(statusPos.sessao)
+        };
+      }
+      Object.assign(resumo, resumirSlots(statusPos.sessao));
+      slot = (statusPos.sessao.slots || {})[slotIdFixo] || null;
+      if (!slot) {
+        return {
+          ok: false,
+          codigo: 'TEF28_SLOT_INVALIDO',
+          mensagem: `Slot ${slotIdFixo} ausente após rearme.`,
+          slots: resumo
+        };
+      }
+      fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
+      permitStatus = fasePag ? fasePag.status : null;
+    }
 
     if (ESTADOS_INCONCLUSIVOS.indexOf(slot.estado) >= 0
       || permitStatus === 'CONSUMED'
@@ -408,41 +537,9 @@
       };
     }
 
-    if (slot.estado === 'AGUARDANDO_VINCULO') {
-      let body = {
-        slot_id: slotIdFixo,
-        venda_id: venda,
-        confirmacao_manual_operador: true
-      };
-      let { response, data } = await fetchJson('/tef/homologacao-tef28/vincular-venda', {
-        method: 'POST',
-        body: JSON.stringify(body)
-      });
-      if (response.status === 403 && data.requer_senha_admin === true) {
-        const senha = pedirSenhaAdminSeNecessario(data);
-        if (!senha) {
-          return {
-            ok: false,
-            codigo: 'TEF28_SENHA_ADMIN_OBRIGATORIA',
-            mensagem: 'Senha admin necessária para vincular a venda ao slot TEF-28.',
-            slots: resumo
-          };
-        }
-        body = { ...body, senha_admin: senha };
-        ({ response, data } = await fetchJson('/tef/homologacao-tef28/vincular-venda', {
-          method: 'POST',
-          body: JSON.stringify(body)
-        }));
-      }
-      if (!response.ok || data.ok !== true) {
-        return {
-          ok: false,
-          codigo: data.codigo || 'TEF28_VINCULO_FALHOU',
-          mensagem: data.mensagem || data.error || 'Falha ao vincular venda ao slot TEF-28.',
-          slots: resumo
-        };
-      }
-    } else if (slot.estado === 'PRONTO_PAGAMENTO') {
+    let precisaVincular = slot.estado === 'AGUARDANDO_VINCULO';
+
+    if (slot.estado === 'PRONTO_PAGAMENTO') {
       if (Number(slot.vendaId) !== venda) {
         // DESTAXA-PIX-07: slot PIX já na venda ALVO + R$1,00 → remapeia para a ALVO
         // (evita TEF28_VENDA_DIVERGENTE quando o PDV criou venda nova por engano).
@@ -479,31 +576,94 @@
             };
           }
         } else {
+          // Cobrança anterior abandonada (permit ISSUED, sem TEF no ledger): libera e religa.
+          const liberacao = await liberarVinculoPreTxAbandonadoTef28(slotIdFixo, Number(slot.vendaId));
+          if (!liberacao.ok) {
+            return {
+              ok: false,
+              codigo: liberacao.codigo || 'TEF28_VENDA_DIVERGENTE',
+              mensagem: liberacao.mensagem
+                || `Slot ${slotIdFixo} já vinculado à venda #${slot.vendaId}. Use essa venda ou reative a sessão.`,
+              slots: resumo
+            };
+          }
+          const statusPosLib = await obterStatusTef28();
+          if (!statusPosLib.ok || !statusPosLib.sessao || statusPosLib.sessao.ativa !== true) {
+            return {
+              ok: false,
+              codigo: 'TEF28_SESSAO_INATIVA',
+              mensagem: 'Sessão TEF-28 ficou inativa após liberar vínculo pré-TX.',
+              slots: resumirSlots(statusPosLib.sessao)
+            };
+          }
+          Object.assign(resumo, resumirSlots(statusPosLib.sessao));
+          slot = (statusPosLib.sessao.slots || {})[slotIdFixo] || null;
+          if (!slot || slot.estado !== 'AGUARDANDO_VINCULO') {
+            return {
+              ok: false,
+              codigo: 'TEF28_LIBERACAO_PRE_TX_INCONSISTENTE',
+              mensagem: `Slot ${slotIdFixo} não voltou a AGUARDANDO_VINCULO após liberação pré-TX.`,
+              slots: resumo
+            };
+          }
+          fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
+          permitStatus = fasePag ? fasePag.status : null;
+          precisaVincular = true;
+        }
+      }
+      if (!precisaVincular) {
+        if (!fasePag || fasePag.status !== 'ISSUED') {
           return {
             ok: false,
-            codigo: 'TEF28_VENDA_DIVERGENTE',
-            mensagem: Number.isInteger(pix07VendaId) && Number(slot.vendaId) === pix07VendaId
-              ? `Slot ${slotIdFixo} já vinculado à venda #${pix07VendaId}. Use o botão PIX-07 · Venda ${pix07VendaId} (não crie venda nova).`
-              : `Slot ${slotIdFixo} já vinculado à venda #${slot.vendaId}. Use essa venda ou reative a sessão.`,
+            codigo: 'TEF28_PERMIT_INDISPONIVEL',
+            mensagem: `Permit PAGAMENTO do slot ${slotIdFixo} não está ISSUED (${permitStatus}).`,
             slots: resumo
           };
         }
       }
-      if (!fasePag || fasePag.status !== 'ISSUED') {
-        return {
-          ok: false,
-          codigo: 'TEF28_PERMIT_INDISPONIVEL',
-          mensagem: `Permit PAGAMENTO do slot ${slotIdFixo} não está ISSUED (${permitStatus}).`,
-          slots: resumo
-        };
-      }
-    } else {
+    } else if (!precisaVincular) {
       return {
         ok: false,
         codigo: 'TEF28_SLOT_NAO_PRONTO_PAGAMENTO',
         mensagem: `Slot ${slotIdFixo} em estado ${slot.estado} — reative a sessão TEF-28.`,
         slots: resumo
       };
+    }
+
+    if (precisaVincular) {
+      let body = {
+        slot_id: slotIdFixo,
+        venda_id: venda,
+        confirmacao_manual_operador: true
+      };
+      let { response, data } = await fetchJson('/tef/homologacao-tef28/vincular-venda', {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+      if (response.status === 403 && data.requer_senha_admin === true) {
+        const senha = pedirSenhaAdminSeNecessario(data);
+        if (!senha) {
+          return {
+            ok: false,
+            codigo: 'TEF28_SENHA_ADMIN_OBRIGATORIA',
+            mensagem: 'Senha admin necessária para vincular a venda ao slot TEF-28.',
+            slots: resumo
+          };
+        }
+        body = { ...body, senha_admin: senha };
+        ({ response, data } = await fetchJson('/tef/homologacao-tef28/vincular-venda', {
+          method: 'POST',
+          body: JSON.stringify(body)
+        }));
+      }
+      if (!response.ok || data.ok !== true) {
+        return {
+          ok: false,
+          codigo: data.codigo || 'TEF28_VINCULO_FALHOU',
+          mensagem: data.mensagem || data.error || 'Falha ao vincular venda ao slot TEF-28.',
+          slots: resumo
+        };
+      }
     }
 
     return {
@@ -525,6 +685,7 @@
     normalizarModalidade,
     slotIdParaTipo,
     rotuloModalidade,
+    tituloPreparacaoModalidade,
     obterStatusTef28,
     consultarEstadoRuntimeReadOnly,
     copiarJsonRuntimeReadOnly,

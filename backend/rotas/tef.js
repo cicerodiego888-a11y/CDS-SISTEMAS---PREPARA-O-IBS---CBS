@@ -70,14 +70,53 @@ const autorizarReconciliacaoInexistente = exigirPermissaoOuSenhaAdmin(
 router.get('/fluxo-pdv', verificarToken, async (req, res) => {
   try {
     const tefConfig = await tefConfigService.obterConfiguracao();
+    const tefHabilitado = tefFluxoPagamento.parseTefHabilitado(tefConfig.tefHabilitado);
     res.json({
-      tefHabilitado: tefFluxoPagamento.parseTefHabilitado(tefConfig.tefHabilitado),
+      tefHabilitado,
       pixHabilitado: tefFluxoPagamento.parseTefHabilitado(tefConfig.pix),
       modoConfirmacaoFiscal: configService.getModoConfirmacaoFiscal()
     });
+    // Aquecimento assíncrono: PowerShell de V$Pague/COM/PPC930 (~5–6s frio).
+    // Não atrasa a resposta do PDV; cacheia detecção para o próximo /tef/pagar.
+    if (tefHabilitado) {
+      setImmediate(() => {
+        try {
+          const sdkDetector = require('../services/tef/sdkDetector');
+          sdkDetector.aquecerDeteccaoDestaxa({
+            portaConfigurada: tefConfig.portaCom || null
+          });
+        } catch (erroAquecer) {
+          console.warn('[TEF-DETECCAO] aquecimento via fluxo-pdv falhou:', erroAquecer.message);
+        }
+      });
+    }
   } catch (error) {
     console.error('Erro ao consultar fluxo TEF do PDV:', error);
     res.status(500).json({ error: 'Erro ao consultar configuração TEF do PDV.' });
+  }
+});
+
+/** Pré-aquece só detecção Destaxa (sem TX/NativeHost financeiro). */
+router.post('/aquecer-deteccao', verificarToken, async (req, res) => {
+  try {
+    const tefConfig = await tefConfigService.obterConfiguracao();
+    if (!tefFluxoPagamento.parseTefHabilitado(tefConfig.tefHabilitado)) {
+      return res.json({ ok: true, aquecido: false, motivo: 'tef_desabilitado' });
+    }
+    const sdkDetector = require('../services/tef/sdkDetector');
+    const resultado = sdkDetector.aquecerDeteccaoDestaxa({
+      portaConfigurada: tefConfig.portaCom || null
+    });
+    return res.json({
+      ok: resultado.ok === true,
+      aquecido: resultado.ok === true,
+      ms: resultado.ms,
+      vspague: resultado.vspague?.executando === true,
+      pinpad: resultado.gertec?.detectado === true
+    });
+  } catch (error) {
+    console.error('Erro ao aquecer detecção TEF:', error);
+    return res.status(500).json({ ok: false, error: 'Falha ao aquecer detecção TEF.' });
   }
 });
 
@@ -1042,6 +1081,88 @@ router.post('/homologacao-tef28/pix07/recuperar-venda-14', verificarToken, async
  * TEF-53 — decisão Sim/Não de liberação restrita (gate global permanece OFF).
  * Não executa TX_START/DLL. Não desbloqueia slot inconclusivo.
  */
+/**
+ * TEF-28 — rearme de cobrança após quitação confirmada (permit novo).
+ * Não reutiliza CONSUMED. Não chama DLL/TX_START.
+ */
+/**
+ * TEF-28 — libera vínculo pré-TX abandonado (PRONTO_PAGAMENTO + ISSUED, sem tef no ledger).
+ * Permite religar outra venda sem “já vinculado”. Sem DLL/TX_START.
+ */
+router.post('/homologacao-tef28/liberar-vinculo-pre-tx', verificarToken, (req, res) => {
+  try {
+    const {
+      liberarVinculoPreTxAbandonadoTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    const out = liberarVinculoPreTxAbandonadoTef28({
+      slot_id: body.slot_id || body.tef28_slot_id,
+      venda_id: body.venda_id,
+      confirmacao_manual_operador: body.confirmacao_manual_operador === true,
+      motivo: body.motivo || 'PDV_LIBERACAO_VINCULO_PRE_TX'
+    });
+    if (!out.ok) {
+      return res.status(409).json({
+        sucesso: false,
+        ...out,
+        dll_chamada: false,
+        tx_start: false
+      });
+    }
+    return res.json({
+      sucesso: true,
+      ...out
+    });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.codigo || 'TEF28_LIBERACAO_PRE_TX_ERRO',
+      dll_chamada: false,
+      tx_start: false
+    });
+  }
+});
+
+router.post('/homologacao-tef28/rearmar-cobranca-slot', verificarToken, (req, res) => {
+  try {
+    const {
+      rearmarCobrancaSlotAposQuitacaoTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    const out = rearmarCobrancaSlotAposQuitacaoTef28({
+      slot_id: body.slot_id || body.tef28_slot_id,
+      confirmacao_manual_operador: body.confirmacao_manual_operador === true,
+      motivo: body.motivo || 'PDV_REARME_POS_QUITACAO'
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_rearmar_cobranca_slot',
+      referencia_tipo: 'tef28_slot',
+      referencia_id: null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        slot_id: body.slot_id || body.tef28_slot_id || null,
+        venda_arquivada: out.cobrancaArquivada ? out.cobrancaArquivada.vendaId : null,
+        dll_chamada: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    res.status(out.ok ? 200 : 400).json({ sucesso: out.ok === true, ...out });
+  } catch (error) {
+    res.status(500).json({
+      sucesso: false,
+      ok: false,
+      error: error.message,
+      dll_chamada: false,
+      transactionAttempted: false
+    });
+  }
+});
+
 router.post('/homologacao-tef28/decidir-liberacao-gate', verificarToken, async (req, res) => {
   try {
     const {

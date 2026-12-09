@@ -285,7 +285,24 @@ function avaliarDecisaoLiberacaoGateHomologacaoTef53(pedido = {}) {
     : null;
   const permitStatus = fasePag ? fasePag.status : null;
 
-  // Slot/permit em curso ou consumido: não reutilizar; exigir reconciliação.
+  // Quitado com sucesso: exige rearme (permit novo) — não confundir com inconclusivo.
+  if (
+    permitStatus === tef28.ESTADOS_PERMIT.CONSUMED
+    && typeof tef28.slotElegivelRearmeCobrancaAposQuitacao === 'function'
+    && tef28.slotElegivelRearmeCobrancaAposQuitacao(slot)
+  ) {
+    return baseResposta({
+      ok: false,
+      autorizarFluxoRestrito: false,
+      codigo: 'TEF28_SLOT_QUITADO_REARMAR',
+      mensagem: `Cobrança homologada de ${slotId} já foi confirmada `
+        + `(estado=${slot.estado}). Rearme o slot antes de nova cobrança R$1,00.`,
+      slot: resumo,
+      requerRearmeCobranca: true
+    });
+  }
+
+  // Slot/permit em curso ou consumido inconclusivo: não reutilizar; exigir reconciliação.
   if (
     ESTADOS_INCONCLUSIVOS_SLOT.has(slot.estado)
     || permitStatus === tef28.ESTADOS_PERMIT.CONSUMED

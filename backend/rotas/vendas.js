@@ -95,6 +95,40 @@ function obterModoFiscalGlobal() {
   });
 }
 
+/** Recebimento B de venda mista (após A) — permitido com F12 ON se ainda houver saldo NF. */
+function round2Money(valor) {
+  return Math.round((Number(valor || 0) + Number.EPSILON) * 100) / 100;
+}
+
+function permiteRecebimentoBComF12(venda, recebidoNaoFiscal = 0) {
+  if (!venda) return false;
+  const status = String(venda.status_pagamento || '').trim().toLowerCase();
+  if (status === 'aguardando_nao_fiscal') return true;
+  const valorFiscal = round2Money(venda.valor_fiscal);
+  const valorNf = round2Money(venda.valor_nao_fiscal);
+  const saldoNf = round2Money(valorNf - Number(recebidoNaoFiscal || 0));
+  // Mista com B pendente (inclusive status quitada incorreto de builds antigas).
+  return valorFiscal > 0 && saldoNf > 0.009;
+}
+
+function carregarStatusPagamentoVenda(vendaId) {
+  return new Promise((resolve, reject) => {
+    db.get(
+      `SELECT v.id, v.status_pagamento, v.valor_fiscal, v.valor_nao_fiscal,
+              (
+                SELECT COALESCE(SUM(vr.valor), 0)
+                FROM venda_recebimentos vr
+                WHERE vr.venda_id = v.id
+                  AND vr.tipo_recebimento = 'nao_fiscal'
+              ) AS recebido_nao_fiscal
+       FROM vendas v
+       WHERE v.id = ?`,
+      [vendaId],
+      (err, row) => (err ? reject(err) : resolve(row || null))
+    );
+  });
+}
+
 function resolverIntencaoFiscalPersistida(venda) {
   if (!venda || !venda.idempotency_response_json) return null;
   try {
@@ -575,12 +609,72 @@ router.get('/:id/pagamento-nao-fiscal', async (req, res) => {
     return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
   }
   if (modoFiscalAtivo) {
-    return res.status(403).json({ error: 'Pagamentos não fiscais não estão disponíveis no modo fiscal.' });
+    const vendaId = Number(req.params.id);
+    if (!Number.isFinite(vendaId) || vendaId <= 0) {
+      return res.status(400).json({ error: 'ID de venda inválido.' });
+    }
+    try {
+      const venda = await carregarStatusPagamentoVenda(vendaId);
+      if (!venda) {
+        return res.status(404).json({ error: 'Venda não encontrada.' });
+      }
+      if (!permiteRecebimentoBComF12(venda, venda.recebido_nao_fiscal)) {
+        return res.status(403).json({
+          error: 'Pagamentos não fiscais não estão disponíveis no modo fiscal.'
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao liberar consulta de pagamento não fiscal no F12:', error);
+      return res.status(500).json({ error: 'Erro ao consultar venda para pagamento não fiscal.' });
+    }
   }
   return consultarPagamentoNaoFiscal(req, res);
 });
 
-router.post('/:id/pagamento-nao-fiscal', validarCaixaAberto, registrarPagamentoNaoFiscal);
+router.post('/:id/pagamento-nao-fiscal', validarCaixaAberto, async (req, res) => {
+  let modoFiscalAtivo;
+  try {
+    modoFiscalAtivo = await obterModoFiscalGlobal();
+  } catch (error) {
+    console.error('Erro ao confirmar o F12 no POST pagamento não fiscal:', error);
+    return res.status(503).json({ error: 'Não foi possível confirmar o estado global do F12.' });
+  }
+  if (modoFiscalAtivo) {
+    const vendaId = Number(req.params.id);
+    if (!Number.isFinite(vendaId) || vendaId <= 0) {
+      return res.status(400).json({ error: 'ID de venda inválido.' });
+    }
+    try {
+      const venda = await carregarStatusPagamentoVenda(vendaId);
+      if (!venda) {
+        return res.status(404).json({ error: 'Venda não encontrada.' });
+      }
+      if (!permiteRecebimentoBComF12(venda, venda.recebido_nao_fiscal)) {
+        return res.status(403).json({
+          error: 'Pagamentos não fiscais não estão disponíveis no modo fiscal.'
+        });
+      }
+      // Reabre B se build antiga marcou quitada sem receber o NF.
+      if (
+        String(venda.status_pagamento || '').toLowerCase() === 'quitada'
+        && permiteRecebimentoBComF12(venda, venda.recebido_nao_fiscal)
+      ) {
+        await new Promise((resolve, reject) => {
+          db.run(
+            `UPDATE vendas SET status_pagamento = 'aguardando_nao_fiscal'
+             WHERE id = ? AND status_pagamento = 'quitada'`,
+            [vendaId],
+            (err) => (err ? reject(err) : resolve())
+          );
+        });
+      }
+    } catch (error) {
+      console.error('Erro ao liberar registro de pagamento não fiscal no F12:', error);
+      return res.status(500).json({ error: 'Erro ao consultar venda para pagamento não fiscal.' });
+    }
+  }
+  return registrarPagamentoNaoFiscal(req, res);
+});
 
 router.post('/:id/devolver', validarCaixaAbertoDevolucaoVenda, exigirSenhaAdmin, (req, res) => {
   const vendaId = Number(req.params.id);

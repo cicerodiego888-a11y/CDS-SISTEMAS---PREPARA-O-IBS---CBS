@@ -46,6 +46,11 @@ const GERTEC_DRIVER_PATHS = [
   'C:/Program Files (x86)/Gertec/GerPCD'
 ];
 
+/** Cache curto das detecções Win32/PowerShell — cada spawn frio leva ~0,6–2,3s. */
+const DETECCAO_CACHE_TTL_MS = Number(process.env.TEF_DETECCAO_CACHE_TTL_MS) > 0
+  ? Number(process.env.TEF_DETECCAO_CACHE_TTL_MS)
+  : 60000;
+
 const GERTEC_DRIVER_FILES = [
   'GerPCD.dll',
   'gertec.dll',
@@ -57,6 +62,67 @@ const PAYGO_SERVICO_NOMES = ['PayGo', 'PayGoTEF'];
 const destaxaDllResolver = require('./destaxa/destaxaDllResolver');
 
 class SDKDetector {
+  constructor() {
+    this._cacheDeteccao = Object.create(null);
+  }
+
+  _lerCacheDeteccao(chave) {
+    const entrada = this._cacheDeteccao[chave];
+    if (!entrada) return null;
+    if ((Date.now() - entrada.em) > DETECCAO_CACHE_TTL_MS) {
+      delete this._cacheDeteccao[chave];
+      return null;
+    }
+    return entrada.valor;
+  }
+
+  _gravarCacheDeteccao(chave, valor) {
+    this._cacheDeteccao[chave] = { em: Date.now(), valor };
+    return valor;
+  }
+
+  /**
+   * Invalida cache de detecção (ex.: pinpad trocado / Client reiniciado).
+   */
+  invalidarCacheDeteccao(chave = null) {
+    if (chave == null) {
+      this._cacheDeteccao = Object.create(null);
+      return;
+    }
+    delete this._cacheDeteccao[chave];
+  }
+
+  /**
+   * Pré-aquece V$Pague + COM/PPC930 em background (sem TX financeira).
+   * Reduz ~5–6s no primeiro `/tef/pagar` após abrir o PDV.
+   */
+  aquecerDeteccaoDestaxa(opcoes = {}) {
+    const inicio = Date.now();
+    try {
+      const vspague = this.detectarVsPagueClient();
+      const gertec = this.detectarGertecPPC930({
+        portaConfigurada: opcoes.portaConfigurada || null
+      });
+      const ms = Date.now() - inicio;
+      console.log('[TEF-DETECCAO] aquecimento', {
+        ms,
+        cacheTtlMs: DETECCAO_CACHE_TTL_MS,
+        vspague: vspague?.executando === true,
+        pinpad: gertec?.detectado === true,
+        porta: gertec?.porta || null
+      });
+      return {
+        ok: true,
+        ms,
+        vspague,
+        gertec
+      };
+    } catch (error) {
+      console.warn('[TEF-DETECCAO] aquecimento falhou:', error.message);
+      return { ok: false, ms: Date.now() - inicio, erro: error.message };
+    }
+  }
+
   localizarSDKs() {
     const encontrados = [];
     const vistos = new Set();
@@ -193,6 +259,12 @@ class SDKDetector {
       };
     }
 
+    const cached = this._lerCacheDeteccao('vspague');
+    if (cached) {
+      return { ...cached, _cache: true };
+    }
+
+    const inicio = Date.now();
     try {
       const script = [
         "$proc = Get-CimInstance Win32_Process -Filter \"Name='VSPagueClient.exe'\" -ErrorAction SilentlyContinue | Select-Object -First 1;",
@@ -211,7 +283,7 @@ class SDKDetector {
         timeout: 15000
       }).trim();
       const processo = saida ? JSON.parse(saida) : null;
-      return {
+      const resultado = {
         detectado: Boolean(processo),
         executando: Boolean(processo),
         pid: processo?.pid || null,
@@ -219,6 +291,9 @@ class SDKDetector {
         responding: processo?.responding ?? null,
         commandLine: processo?.commandLine || null
       };
+      this._gravarCacheDeteccao('vspague', resultado);
+      console.log('[TEF-DETECCAO] vspague.miss', { ms: Date.now() - inicio, executando: resultado.executando });
+      return resultado;
     } catch (error) {
       return {
         detectado: false,
@@ -260,6 +335,12 @@ class SDKDetector {
       return [];
     }
 
+    const cached = this._lerCacheDeteccao('portasCom');
+    if (cached) {
+      return cached.map((p) => ({ ...p }));
+    }
+
+    const inicio = Date.now();
     const porPorta = new Map();
 
     const registrar = (item) => {
@@ -325,7 +406,10 @@ class SDKDetector {
       // ignore
     }
 
-    return Array.from(porPorta.values());
+    const listaPortas = Array.from(porPorta.values());
+    this._gravarCacheDeteccao('portasCom', listaPortas);
+    console.log('[TEF-DETECCAO] portasCom.miss', { ms: Date.now() - inicio, portas: listaPortas.length });
+    return listaPortas.map((p) => ({ ...p }));
   }
 
   _listarDispositivosPnpPpc() {
@@ -333,6 +417,15 @@ class SDKDetector {
       return { verificado: false, dispositivos: [] };
     }
 
+    const cached = this._lerCacheDeteccao('pnpPpc');
+    if (cached) {
+      return {
+        verificado: cached.verificado,
+        dispositivos: (cached.dispositivos || []).map((d) => ({ ...d }))
+      };
+    }
+
+    const inicio = Date.now();
     try {
       const script = [
         "Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue |",
@@ -348,7 +441,7 @@ class SDKDetector {
       );
       const dispositivos = JSON.parse(pnp || '[]');
       const lista = Array.isArray(dispositivos) ? dispositivos : (dispositivos ? [dispositivos] : []);
-      return {
+      const resultado = {
         verificado: true,
         dispositivos: lista.filter(Boolean).map((d) => ({
           FriendlyName: d.FriendlyName || '',
@@ -359,6 +452,15 @@ class SDKDetector {
           Class: d.Class || '',
           porta: extrairPortaCom(d.FriendlyName || '')
         }))
+      };
+      this._gravarCacheDeteccao('pnpPpc', resultado);
+      console.log('[TEF-DETECCAO] pnpPpc.miss', {
+        ms: Date.now() - inicio,
+        dispositivos: resultado.dispositivos.length
+      });
+      return {
+        verificado: resultado.verificado,
+        dispositivos: resultado.dispositivos.map((d) => ({ ...d }))
       };
     } catch {
       return { verificado: false, dispositivos: [] };

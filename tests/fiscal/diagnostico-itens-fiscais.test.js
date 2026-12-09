@@ -181,8 +181,11 @@ describe('Diagnóstico fiscal por produto na geração do XML', () => {
           cfop: '5102',
           csosn: '060',
           quantidade: 1,
+          quantidade_fiscal: 1,
+          quantidade_nao_fiscal: 0,
           preco_unitario: 10,
-          valor_fiscal: 10
+          valor_fiscal: 10,
+          valor_nao_fiscal: 0
         }],
         numero: 5
       });

@@ -1584,14 +1584,36 @@ function formatCpfCnpjInput(input) {
     input.value = value;
 }
 
-function showNotification(mensagem, tipo = 'success') {
+/**
+ * Toasts: por padrão só exibe críticos (danger/warning).
+ * info/success (ex.: “Modo completo ativado”) ficam silenciados — código permanece.
+ * Reativar todos: localStorage.setItem('cds_toasts_todos', '1') e recarregar.
+ */
+function cdsToastDeveExibir(tom) {
+    try {
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('cds_toasts_todos') === '1') {
+            return true;
+        }
+    } catch (_) { /* ignore */ }
+    return tom === 'danger' || tom === 'warning';
+}
+
+function showNotification(mensagem, tipo = 'success', duracaoMs) {
+    const tom = ({ error: 'danger', erro: 'danger', ok: 'success', info: 'info', warning: 'warning', warn: 'warning', danger: 'danger', success: 'success' })[tipo] || tipo || 'success';
+
+    if (!cdsToastDeveExibir(tom)) {
+        try {
+            console.info('[CDS] toast silenciado (' + tom + '):', mensagem);
+        } catch (_) { /* ignore */ }
+        return;
+    }
+
     const container = document.getElementById('notification-container');
     if (!container) {
         console.warn('[CDS] notification-container ausente:', mensagem);
         return;
     }
 
-    const tom = ({ error: 'danger', erro: 'danger', ok: 'success', info: 'info', warning: 'warning', warn: 'warning', danger: 'danger', success: 'success' })[tipo] || tipo || 'success';
     const id = `notif-${Date.now()}`;
     const alert = document.createElement('div');
     alert.id = id;
@@ -1603,7 +1625,10 @@ function showNotification(mensagem, tipo = 'success') {
     `;
 
     container.appendChild(alert);
-    setTimeout(() => fecharNotificacao(id), 3000);
+    const msInformado = Number(duracaoMs);
+    const padrao = (tom === 'danger' || tom === 'warning') ? 10000 : 3000;
+    const tempo = Number.isFinite(msInformado) && msInformado > 0 ? msInformado : padrao;
+    setTimeout(() => fecharNotificacao(id), tempo);
 }
 
 /** Alias oficial RC4.3.1 — feedback unificado (substitui alert/toast ad-hoc). */

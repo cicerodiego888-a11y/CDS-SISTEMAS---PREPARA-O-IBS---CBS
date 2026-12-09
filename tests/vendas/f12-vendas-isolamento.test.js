@@ -299,8 +299,20 @@ before(async () => {
   installMockModule('../../backend/services/vendas/VendaApplicationService', { criarVenda() {} });
   installMockModule('../../backend/services/vendas/VendaPagamentoService', {
     preCalcularDistribuicao() {},
-    consultarPagamentoNaoFiscal() {},
-    registrarPagamentoNaoFiscal() {}
+    consultarPagamentoNaoFiscal(req, res) {
+      res.status(200).json({
+        venda_id: Number(req.params.id),
+        status_pagamento: 'aguardando_nao_fiscal',
+        valor_nao_fiscal: 1.99,
+        valor_recebido_nao_fiscal: 0,
+        saldo_pendente: 1.99,
+        recebimentos_nao_fiscal: [],
+        aguardando_pagamento: true
+      });
+    },
+    registrarPagamentoNaoFiscal(req, res) {
+      res.status(200).json({ ok: true, venda_id: Number(req.params.id) });
+    }
   });
   installMockModule('../../backend/services/vendas/PdvPrecoCadastroService', { gravarPrecoCadastroImediato() {} });
   installMockModule('../../backend/services/vendas/VendaDevolucaoService', { devolverParcial() {} });
@@ -684,8 +696,58 @@ describe('APIs de vendas sob F12 global', () => {
   it('não disponibiliza pagamentos não fiscais pelo endpoint de leitura no F12 ON', async () => {
     const resposta = await request(app).get('/api/vendas/3/pagamento-nao-fiscal');
     assert.equal(resposta.status, 403);
-    assert.equal(leiturasDb, 0);
+    assert.match(String(resposta.body.error || ''), /modo fiscal/i);
+    // Lê só o status para decidir o bloqueio; não chama o serviço de saldo.
+    assert.equal(leiturasDb, 1);
     assert.equal(escritasDb, 0);
+  });
+
+  it('libera consulta/registro NF no F12 ON quando status é aguardando_nao_fiscal', async () => {
+    await executarSql(
+      `INSERT INTO vendas (
+        id, codigo, data_venda, created_at, cliente_id, total, valor_fiscal, valor_nao_fiscal,
+        desconto, forma_pagamento, status, status_pagamento, pedido_id
+      ) VALUES (6, 'MISTA-B', '2026-12-08', '2026-12-08 20:00:00', 1, 2.99, 1, 1.99, 0, 'misto', 'concluida', 'aguardando_nao_fiscal', NULL)`
+    );
+    await executarSql(
+      `INSERT INTO venda_recebimentos (venda_id, tipo_recebimento, forma_pagamento, valor, status)
+       VALUES (6, 'fiscal', 'cartao_debito', 1, 'aprovado')`
+    );
+    try {
+      const getRes = await request(app).get('/api/vendas/6/pagamento-nao-fiscal');
+      assert.equal(getRes.status, 200);
+      assert.equal(Number(getRes.body.saldo_pendente), 1.99);
+
+      const postRes = await request(app)
+        .post('/api/vendas/6/pagamento-nao-fiscal')
+        .send({ pagamentos: [{ forma_pagamento: 'dinheiro', valor: 1.99 }] });
+      assert.equal(postRes.status, 200);
+      assert.equal(escritasDb, 0);
+    } finally {
+      await executarSql('DELETE FROM venda_recebimentos WHERE venda_id = 6');
+      await executarSql('DELETE FROM vendas WHERE id = 6');
+    }
+  });
+
+  it('libera NF no F12 ON quando mista ficou quitada sem receber o B', async () => {
+    await executarSql(
+      `INSERT INTO vendas (
+        id, codigo, data_venda, created_at, cliente_id, total, valor_fiscal, valor_nao_fiscal,
+        desconto, forma_pagamento, status, status_pagamento, pedido_id
+      ) VALUES (7, 'MISTA-BUG', '2026-12-08', '2026-12-08 21:00:00', 1, 2.99, 1, 1.99, 0, 'misto', 'concluida', 'quitada', NULL)`
+    );
+    await executarSql(
+      `INSERT INTO venda_recebimentos (venda_id, tipo_recebimento, forma_pagamento, valor, status)
+       VALUES (7, 'fiscal', 'cartao_debito', 1, 'aprovado')`
+    );
+    try {
+      const getRes = await request(app).get('/api/vendas/7/pagamento-nao-fiscal');
+      assert.equal(getRes.status, 200);
+      assert.equal(Number(getRes.body.saldo_pendente), 1.99);
+    } finally {
+      await executarSql('DELETE FROM venda_recebimentos WHERE venda_id = 7');
+      await executarSql('DELETE FROM vendas WHERE id = 7');
+    }
   });
 
   it('não revela avaliação de venda exclusivamente não fiscal no F12 ON', async () => {

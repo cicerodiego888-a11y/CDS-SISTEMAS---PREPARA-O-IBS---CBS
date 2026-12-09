@@ -2305,27 +2305,6 @@ db.get('SELECT * FROM vendas WHERE id = ?', [id], (err, venda) => {
     return;
   }
 
-  if (venda.status_pagamento === 'quitada') {
-    res.json({
-      id: Number(id),
-      codigo: venda.codigo,
-      status_pagamento: 'quitada',
-      message: 'Pagamento não fiscal já registrado.',
-      saldo_pendente: 0,
-      fiscal: null,
-      idempotente: true
-    });
-    return;
-  }
-
-  if (venda.status_pagamento !== 'aguardando_nao_fiscal') {
-    res.status(400).json({
-      error: 'Venda não está aguardando pagamento não fiscal.',
-      status_pagamento: venda.status_pagamento
-    });
-    return;
-  }
-
   db.all(`
     SELECT *
     FROM venda_recebimentos
@@ -2337,6 +2316,36 @@ db.get('SELECT * FROM vendas WHERE id = ?', [id], (err, venda) => {
     }
 
     const saldo = calcularSaldoNaoFiscal(venda, recebimentosAtuais);
+
+    // Build antiga pode ter marcado quitada sem B: reabre se saldo NF pendente.
+    if (
+      String(venda.status_pagamento) === 'quitada'
+      && Number(venda.valor_fiscal || 0) > 0
+      && saldo.saldoPendente > 0.009
+    ) {
+      venda.status_pagamento = 'aguardando_nao_fiscal';
+    }
+
+    if (String(venda.status_pagamento) === 'quitada') {
+      res.json({
+        id: Number(id),
+        codigo: venda.codigo,
+        status_pagamento: 'quitada',
+        message: 'Pagamento não fiscal já registrado.',
+        saldo_pendente: 0,
+        fiscal: null,
+        idempotente: true
+      });
+      return;
+    }
+
+    if (String(venda.status_pagamento) !== 'aguardando_nao_fiscal') {
+      res.status(400).json({
+        error: 'Venda não está aguardando pagamento não fiscal.',
+        status_pagamento: venda.status_pagamento
+      });
+      return;
+    }
 
     if (saldo.saldoPendente <= 0) {
       db.run(

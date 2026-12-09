@@ -214,7 +214,8 @@ async function main() {
     assert.match(src, /emitir_fiscal:\s*dadosVenda && dadosVenda\.emitir_fiscal === true/);
     assert.match(src, /async function confirmarVendaComTefPdv\(vendaId, retornoTef, opcoes = \{\}\)/);
     assert.match(src, /emitir_fiscal:\s*emitirFiscal/);
-    assert.match(src, /processarFiscalPosPagamentoPosVenda\(\s*conf\.venda_id/);
+    assert.match(src, /continuarAposRecebimentoATefPdv/);
+    assert.match(src, /processarFiscalPosPagamentoPosVenda\(/);
     assert.doesNotMatch(
       src.slice(src.indexOf('async function persistirVendaAguardandoTefPdv'), src.indexOf('async function confirmarVendaComTefPdv')),
       /emitir_fiscal:\s*false/

@@ -209,12 +209,17 @@ function avaliarDecisaoLiberacaoGateHomologacaoTef53(pedido = {}) {
       mensagem: `Slot ${slotId || '(vazio)'} não corresponde à modalidade ${modalidade} (esperado ${slotEsperado}).`
     });
   }
-  if (valorCentavos !== 100) {
+  // TEF-HML-VALOR-01 — valores variáveis; só rejeita inválidos/zero/negativos.
+  const {
+    ehValorHomologacaoCentavosValido,
+    mensagemValorHomologacaoInvalido
+  } = require('./destaxaConstantes');
+  if (!ehValorHomologacaoCentavosValido(valorCentavos)) {
     return baseResposta({
       ok: false,
       autorizarFluxoRestrito: false,
       codigo: CODIGOS.VALOR_FORA,
-      mensagem: 'Homologação TEF-53 aceita somente R$ 1,00.'
+      mensagem: mensagemValorHomologacaoInvalido(valorCentavos)
     });
   }
   if (!Number.isSafeInteger(vendaId) || vendaId <= 0) {
@@ -295,8 +300,8 @@ function avaliarDecisaoLiberacaoGateHomologacaoTef53(pedido = {}) {
       ok: false,
       autorizarFluxoRestrito: false,
       codigo: 'TEF28_SLOT_QUITADO_REARMAR',
-      mensagem: `Cobrança homologada de ${slotId} já foi confirmada `
-        + `(estado=${slot.estado}). Rearme o slot antes de nova cobrança R$1,00.`,
+      mensagem: 'Cobrança de homologação anterior já foi confirmada. '
+        + 'Rearme antes de iniciar uma nova cobrança.',
       slot: resumo,
       requerRearmeCobranca: true
     });

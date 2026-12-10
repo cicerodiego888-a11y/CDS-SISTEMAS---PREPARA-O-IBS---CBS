@@ -124,6 +124,20 @@ describe('TEF-28 fluxo ativação/vínculo — evidência estática PDV/rota', (
     // Gate OFF + R$1 sem sessão ativa: não silenciar com usarTef28:false
     assert.match(helper, /Sessão TEF-28 inativa\/expirada/);
   });
+
+  it('PDV confirma TEF-28 antes de abrir modal/SSE e marcarEnviado', () => {
+    const pdv = fs.readFileSync(PDV_JS, 'utf8');
+    const trecho = pdv.slice(
+      pdv.indexOf('async function processarPagamentoTEF'),
+      pdv.indexOf('envioIniciado = true')
+    );
+    const idxPrep = trecho.indexOf('prepararPagamentoHomologacaoTef28');
+    const idxModal = trecho.indexOf('ModalTef.iniciar');
+    const idxMarcar = trecho.indexOf('marcarEnviado');
+    assert.ok(idxPrep >= 0 && idxModal >= 0 && idxMarcar >= 0);
+    assert.ok(idxPrep < idxModal, 'confirmação TEF-28 deve preceder ModalTef.iniciar');
+    assert.ok(idxPrep < idxMarcar, 'confirmação TEF-28 deve preceder marcarEnviado');
+  });
 });
 
 describe('TEF-28 fluxo — três meios com gate OFF e vínculo correto', () => {
@@ -142,12 +156,18 @@ describe('TEF-28 fluxo — três meios com gate OFF e vínculo correto', () => {
 
   beforeEach(() => {
     try { fs.unlinkSync(LEDGER_TESTE); } catch (_) { /* ignore */ }
+    try { fs.unlinkSync(`${LEDGER_TESTE}.lock`); } catch (_) { /* ignore */ }
     process.env[REAL_TRANSACTION_ENV] = '0';
-    const ativ = tef28.ativarSessaoTef28({
+    // Fail-closed: ledger ausente exige inicialização legítima (não só ativar).
+    const auth = tef28.emitirAutorizacaoInternaInicializacaoLedgerTef28();
+    const ini = tef28.inicializarLedgerTef28Legitimo({
+      autorizacaoInterna: auth,
       confirmacao_operador: true,
-      frase_confirmacao: frase
+      frase_confirmacao: frase,
+      usuarioId: 1,
+      usuarioNome: 'tester-fluxo-pdv'
     });
-    assert.strictEqual(ativ.ok, true, ativ.mensagem || ativ.codigo);
+    assert.strictEqual(ini.ok, true, ini.mensagem || ini.codigo);
   });
 
   function vincular(slotId, vendaId) {

@@ -191,17 +191,29 @@ function validarAssinaturaEstrutura(xml) {
   };
 }
 
-function validarSchemaXsd(xml, { exigirAssinatura = false } = {}) {
-  const { spawnSync } = require('child_process');
-  const fs = require('fs');
-  const os = require('os');
-  const xsdPath = path.join(__dirname, '../../schemas/nfe_v4.00/nfe_v4.00.xsd');
-  if (!fs.existsSync(xsdPath)) {
-    return { ok: false, status: 'XSD_AUSENTE', erros: ['nfe_v4.00.xsd não encontrado'] };
-  }
+function _xsdErrosSoAssinaturaOuSupl(erros) {
+  return erros.length > 0 && erros.every((e) =>
+    /Missing child element.*Signature/i.test(e)
+    || /infNFeSupl/i.test(e)
+    || /Signature/i.test(e)
+  );
+}
 
-  const tmp = path.join(os.tmpdir(), `cds-nfce-validar-${Date.now()}.xml`);
-  fs.writeFileSync(tmp, xml, 'utf8');
+function _finalizarResultadoXsd(ok, erros, { exigirAssinatura = false } = {}) {
+  if (!ok && !exigirAssinatura && _xsdErrosSoAssinaturaOuSupl(erros)) {
+    return { ok: true, status: 'XSD_OK_SEM_ASSINATURA', erros };
+  }
+  if (!ok) {
+    const erro = new Error(`Validação XSD falhou (${erros.length} erro(s))`);
+    erro.code = 'XML_XSD_INVALIDO';
+    erro.detalhes = { erros: erros.slice(0, 20) };
+    throw erro;
+  }
+  return { ok: true, status: 'XSD_OK', erros: [] };
+}
+
+function _validarSchemaXsdPython(tmp, xsdPath) {
+  const { spawnSync } = require('child_process');
   const py = `
 from lxml import etree
 xml = etree.parse(r'''${tmp.replace(/\\/g, '/')}''')
@@ -213,37 +225,94 @@ for e in errs:
     print(e)
 `;
   const result = spawnSync('python', ['-c', py], { encoding: 'utf8', timeout: 60000 });
-  try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
-
   if (result.error || (result.status !== 0 && !result.stdout)) {
     return {
-      ok: false,
-      status: 'XSD_FERRAMENTA_INDISPONIVEL',
+      disponivel: false,
       erros: [String(result.error || result.stderr || 'python/lxml falhou')]
     };
   }
-
   const lines = String(result.stdout || '').trim().split(/\r?\n/);
-  const ok = lines[0] === 'OK';
-  const erros = lines.slice(1).filter(Boolean);
+  return {
+    disponivel: true,
+    ok: lines[0] === 'OK',
+    erros: lines.slice(1).filter(Boolean),
+    ferramenta: 'python/lxml'
+  };
+}
 
-  if (!ok && !exigirAssinatura) {
-    const soSignature = erros.every((e) =>
-      /Missing child element.*Signature/i.test(e) || /infNFeSupl/i.test(e)
-    );
-    if (soSignature && erros.length > 0) {
-      return { ok: true, status: 'XSD_OK_SEM_ASSINATURA', erros };
+/** Fallback Windows: System.Xml.Schema (.NET) quando python/lxml indisponível. */
+function _validarSchemaXsdDotNet(tmp, xsdPath) {
+  const { spawnSync } = require('child_process');
+  const ps = `
+$ErrorActionPreference = 'Stop'
+$xsdPath = '${xsdPath.replace(/'/g, "''")}'
+$xmlPath = '${tmp.replace(/'/g, "''")}'
+$settings = New-Object System.Xml.XmlReaderSettings
+$settings.ValidationType = [System.Xml.ValidationType]::Schema
+$null = $settings.Schemas.Add('http://www.portalfiscal.inf.br/nfe', $xsdPath)
+$errs = New-Object System.Collections.Generic.List[string]
+$handler = [System.Xml.Schema.ValidationEventHandler]{
+  param($sender, $e)
+  [void]$errs.Add($e.Message)
+}
+$settings.add_ValidationEventHandler($handler)
+$reader = [System.Xml.XmlReader]::Create($xmlPath, $settings)
+while ($reader.Read()) { }
+$reader.Close()
+if ($errs.Count -eq 0) { Write-Output 'OK' } else { Write-Output 'FAIL'; $errs | ForEach-Object { Write-Output $_ } }
+`;
+  const result = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', ps],
+    { encoding: 'utf8', timeout: 90000 }
+  );
+  if (result.error || (result.status !== 0 && !result.stdout)) {
+    return {
+      disponivel: false,
+      erros: [String(result.error || result.stderr || 'powershell/.NET XSD falhou')]
+    };
+  }
+  const lines = String(result.stdout || '').trim().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  return {
+    disponivel: true,
+    ok: lines[0] === 'OK',
+    erros: lines.slice(1),
+    ferramenta: 'dotnet/System.Xml.Schema'
+  };
+}
+
+function validarSchemaXsd(xml, { exigirAssinatura = false } = {}) {
+  const fs = require('fs');
+  const os = require('os');
+  const xsdPath = path.join(__dirname, '../../schemas/nfe_v4.00/nfe_v4.00.xsd');
+  if (!fs.existsSync(xsdPath)) {
+    return { ok: false, status: 'XSD_AUSENTE', erros: ['nfe_v4.00.xsd não encontrado'] };
+  }
+
+  const tmp = path.join(os.tmpdir(), `cds-nfce-validar-${Date.now()}-${process.pid}.xml`);
+  fs.writeFileSync(tmp, xml, 'utf8');
+
+  let resultado;
+  try {
+    resultado = _validarSchemaXsdPython(tmp, xsdPath);
+    if (!resultado.disponivel) {
+      const fallback = _validarSchemaXsdDotNet(tmp, xsdPath);
+      if (!fallback.disponivel) {
+        return {
+          ok: false,
+          status: 'XSD_FERRAMENTA_INDISPONIVEL',
+          erros: [...resultado.erros, ...fallback.erros]
+        };
+      }
+      resultado = fallback;
     }
+  } finally {
+    try { fs.unlinkSync(tmp); } catch (_) { /* ignore */ }
   }
 
-  if (!ok) {
-    const erro = new Error(`Validação XSD falhou (${erros.length} erro(s))`);
-    erro.code = 'XML_XSD_INVALIDO';
-    erro.detalhes = { erros: erros.slice(0, 20) };
-    throw erro;
-  }
-
-  return { ok: true, status: 'XSD_OK', erros: [] };
+  const final = _finalizarResultadoXsd(resultado.ok, resultado.erros, { exigirAssinatura });
+  if (resultado.ferramenta) final.ferramenta = resultado.ferramenta;
+  return final;
 }
 
 /**

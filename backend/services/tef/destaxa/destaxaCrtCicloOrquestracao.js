@@ -133,10 +133,11 @@ function validarPermitPixTef28(permit, deps) {
       meta: meta.vendaId ?? null,
       ciclo: Number.isSafeInteger(vendaId) ? vendaId : null
     },
+    // TEF-HML-VALOR-01 / 2º PIX: o stamp do slot/meta pode ficar em 100 (rearme);
+    // o valor efetivo está no permit já sincronizado no consumo. Só exige permit≡ciclo.
     valor: {
       ok: Number.isFinite(valorCentavos)
-        && Number(permit?.valorCentavos) === valorCentavos
-        && Number(meta.valorCentavos) === valorCentavos,
+        && Number(permit?.valorCentavos) === valorCentavos,
       permitCentavos: permit?.valorCentavos ?? null,
       metaCentavos: meta.valorCentavos ?? null,
       cicloCentavos: Number.isFinite(valorCentavos) ? valorCentavos : null
@@ -621,13 +622,17 @@ async function executarCicloCrt(deps = {}) {
     reconciliacaoObrigatoria: true
   });
 
+  // Preferir o permit da cobrança atual (deps). O orquestrador pode ainda ter o
+  // permit CONSUMED/CONFIRMADO do PIX anterior — não pode sobrescrever o novo.
   let permitCiclo = deps.exceptionalPermit || null;
   try {
     const orq = typeof bridge?.getOrquestradorTransacao === 'function'
       ? bridge.getOrquestradorTransacao()
       : null;
-    if (typeof orq?.obterPermitExcepcional === 'function') {
-      permitCiclo = orq.obterPermitExcepcional() || permitCiclo;
+    if (permitCiclo && typeof orq?.definirPermitExcepcional === 'function') {
+      orq.definirPermitExcepcional(permitCiclo);
+    } else if (!permitCiclo && typeof orq?.obterPermitExcepcional === 'function') {
+      permitCiclo = orq.obterPermitExcepcional() || null;
     }
   } catch (_) { /* ignore */ }
   const pixPermitCheck = operacao === OPERACOES.PIX
@@ -1362,6 +1367,7 @@ module.exports = {
   resolverRespostaContinuidade,
   respostasContinuidadeEquivalentes,
   validarEvidenciasPixParaFinalize,
+  validarPermitPixTef28,
   CICLO_ERROS,
   MAX_CONTINUES_PADRAO,
   FINALIZACAO_CONFIRMAR,

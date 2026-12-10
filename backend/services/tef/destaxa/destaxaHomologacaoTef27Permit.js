@@ -9,14 +9,19 @@
  * (sprint futura de ativação controlada).
  *
  * Escopo autorizado (quando ativado):
- *  1) Débito CRT R$1,00 + EST real (venda nova)
- *  2) Crédito CRT R$1,00 + EST real (venda nova)
- *  3) PIX R$1,00 + devolução PIX oficial (sem EST Destaxa cartão)
+ *  1) Débito CRT (valor positivo variável) + EST real (venda nova)
+ *  2) Crédito CRT (valor positivo variável) + EST real (venda nova)
+ *  3) PIX (valor positivo variável) + devolução PIX oficial (sem EST Destaxa cartão)
+ *
+ * VALOR_HOMOLOGACAO_CENTAVOS permanece referência histórica do plano (stamp inicial);
+ * TEF-HML-VALOR-01/02: não é teto máximo de cobrança.
  */
 
 const {
   REAL_TRANSACTION_ENV,
   VALOR_HOMOLOGACAO_CENTAVOS,
+  ehValorHomologacaoCentavosValido,
+  mensagemValorHomologacaoInvalido,
   OPERACOES,
   transacaoRealHabilitada,
   inspecionarGateFinanceiro
@@ -135,7 +140,7 @@ const PLANO = Object.freeze({
     baseExistente: 'destaxaAutorizacaoExcepcional.js (one-shot CRT débito R$1)',
     extensao: [
       'Emitir até 3 permits one-shot tipados (DEBITO/CREDITO/PIX) em ledger local',
-      'Cada permit: valor=100 centavos, modalidade fixa, venda_id nova, anti-reuso',
+      'Cada permit: valor positivo em centavos (variável), modalidade fixa, venda_id nova, anti-reuso',
       'CRT/PIX: consumir permit antes da TX; EST: segundo consumo vinculado à TEF aprovada do mesmo slot',
       'PIX devolução: canal provedor PIX (não OPERACOES.EST Destaxa)',
       'Recusar se DESTAXA_REAL_TRANSACTION_ENABLED=1 global (preferir one-shot com gate OFF) OU exigir gate OFF + permit'
@@ -196,10 +201,11 @@ function avaliarPedidoHomologacaoTef27(pedido = {}) {
   const valorCentavos = pedido.valor_centavos != null
     ? Number(pedido.valor_centavos)
     : (pedido.valor != null ? Math.round(Number(pedido.valor) * 100) : null);
-  if (valorCentavos !== VALOR_HOMOLOGACAO_CENTAVOS) {
+  // TEF-HML-VALOR-01 — sem teto fixo R$1,00; exige centavos inteiros positivos.
+  if (!ehValorHomologacaoCentavosValido(valorCentavos)) {
     erros.push({
       codigo: 'TEF27_VALOR_FORA_DO_ESCOPO',
-      mensagem: `Somente R$1,00 (${VALOR_HOMOLOGACAO_CENTAVOS} centavos) por teste.`
+      mensagem: mensagemValorHomologacaoInvalido(valorCentavos)
     });
   }
 

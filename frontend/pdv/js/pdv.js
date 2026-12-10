@@ -12,6 +12,8 @@ let caixaAberto = false;
 let pagamentoFiscalAtual = null;
 let pagamentosMistos = [];
 let formaPagamentoSelecionadaPDV = null;
+/** TEF-CREDITO-UI-01 — parcelas escolhidas no modal do crédito simples (1–12). */
+let parcelasCreditoSelecionadasPDV = 1;
 /** Valor recebido em dinheiro (modal de troco) — fonte oficial para persistência/cupom */
 let valorRecebidoDinheiroPDV = null;
 let supervisorAuthToken = null;
@@ -1658,9 +1660,29 @@ function liberarIdentidadeTentativaTefPdv() {
     }
 }
 
+function obterParcelasCreditoSelecionadasPDV() {
+    const CreditoUi = window.PdvCreditoParcelas;
+    if (CreditoUi && typeof CreditoUi.validarQuantidadeParcelas === 'function') {
+        const validas = CreditoUi.validarQuantidadeParcelas(parcelasCreditoSelecionadasPDV);
+        if (validas != null) return validas;
+    }
+    const n = Math.trunc(Number(parcelasCreditoSelecionadasPDV));
+    if (Number.isInteger(n) && n >= 1 && n <= 12) return n;
+    return 1;
+}
+
+function obterParcelasParaTefPdv(tipoOuForma) {
+    const tipo = String(tipoOuForma || '').toLowerCase();
+    if (tipo.includes('credito')) {
+        return obterParcelasCreditoSelecionadasPDV();
+    }
+    return 1;
+}
+
 function liberarFormaPagamentoLocalPdv() {
     formaPagamentoSelecionada = null;
     formaPagamentoSelecionadaPDV = null;
+    parcelasCreditoSelecionadasPDV = 1;
     pagamentosMistos = [];
     pagamentoFiscalAtual = null;
     vendaEmProcessamento = false;
@@ -2039,6 +2061,39 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
         }
 
         window.__pdvTefModalidadePix = ehPixTef === true;
+
+        // TEF-28: confirmação do operador ANTES do modal de processamento/SSE e
+        // antes de marcar idempotência como enviada. Evita travar o PDV (Electron
+        // compartilha processo com o backend) com modal+SSE abertos sob window.confirm.
+        let flagsTef28 = {};
+        const Hom28 = window.PdvTef28Homologacao;
+        if (Hom28 && typeof Hom28.prepararPagamentoHomologacaoTef28 === 'function'
+            && Hom28.slotIdParaTipo(tipoTef)) {
+            const prep28 = await Hom28.prepararPagamentoHomologacaoTef28({
+                tipo: tipoTef,
+                valor: valorTef,
+                vendaId
+            });
+            if (!prep28.ok) {
+                notificarAutorizacaoTefNaoIniciada(ModalTef, {
+                    codigo: prep28.codigo,
+                    mensagem: prep28.mensagem
+                });
+                showNotification(prep28.mensagem || 'Homologação TEF-28 não liberada.', 'warning');
+                return respostaTefBloqueioPreAuth({
+                    codigo: prep28.codigo || 'TEF28_BLOQUEADO',
+                    error: prep28.mensagem
+                }, null);
+            }
+            if (prep28.usarTef28) {
+                flagsTef28 = {
+                    confirmacao_manual_operador: true,
+                    slot_id: prep28.slot_id,
+                    tef28_slot_id: prep28.slot_id
+                };
+            }
+        }
+
         if (ModalTef && typeof ModalTef.iniciar === 'function') {
             ModalTef.iniciar({
                 valor: valorTef,
@@ -2090,37 +2145,6 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
 
         if (Idem && typeof Idem.marcarEnviado === 'function') {
             Idem.marcarEnviado(idempotencyKey);
-        }
-
-        // Liberação restrita TEF-28 (PIX/débito/crédito): confirmação + vínculo de venda.
-        // Gate global permanece OFF; sem /pix/* automático.
-        let flagsTef28 = {};
-        const Hom28 = window.PdvTef28Homologacao;
-        if (Hom28 && typeof Hom28.prepararPagamentoHomologacaoTef28 === 'function'
-            && Hom28.slotIdParaTipo(tipoTef)) {
-            const prep28 = await Hom28.prepararPagamentoHomologacaoTef28({
-                tipo: tipoTef,
-                valor: valorTef,
-                vendaId
-            });
-            if (!prep28.ok) {
-                notificarAutorizacaoTefNaoIniciada(ModalTef, {
-                    codigo: prep28.codigo,
-                    mensagem: prep28.mensagem
-                });
-                showNotification(prep28.mensagem || 'Homologação TEF-28 não liberada.', 'warning');
-                return respostaTefBloqueioPreAuth({
-                    codigo: prep28.codigo || 'TEF28_BLOQUEADO',
-                    error: prep28.mensagem
-                }, idempotencyKey);
-            }
-            if (prep28.usarTef28) {
-                flagsTef28 = {
-                    confirmacao_manual_operador: true,
-                    slot_id: prep28.slot_id,
-                    tef28_slot_id: prep28.slot_id
-                };
-            }
         }
 
         envioIniciado = true;
@@ -3165,7 +3189,11 @@ async function processarVendaFiscalManual(dadosVenda, valorFiscal) {
 async function processarVendaFiscalNaoFiscal(dadosVenda, totalFiscal) {
     try {
         const formaFiscal = obterFormaPagamentoFiscal();
-        const retorno = await processarPagamentoTEF(formaFiscal, totalFiscal, 1);
+        const retorno = await processarPagamentoTEF(
+            formaFiscal,
+            totalFiscal,
+            obterParcelasParaTefPdv(formaFiscal)
+        );
 
         if (!retorno || !(retorno.aprovado || retorno.sucesso || retorno.status === 'aprovado')) {
             throw new Error('Recebimento A não aprovado.');
@@ -8606,9 +8634,12 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
             if (deveUsarTefAutomatico && !ehPagamentoMisto) {
                 const formaFiscal = obterFormaPagamentoFiscal();
                 const tipoTef = TefFluxoPagamento.normalizarTipoTef(formaFiscal);
-                const retornoTef = await processarPagamentoTEF(tipoTef, fluxoAB.valorA, 1, {
-                    venda_id: vendaAguardandoTefId
-                });
+                const retornoTef = await processarPagamentoTEF(
+                    tipoTef,
+                    fluxoAB.valorA,
+                    obterParcelasParaTefPdv(tipoTef),
+                    { venda_id: vendaAguardandoTefId }
+                );
                 if (retornoTef && retornoTef.autorizacaoIniciada === false) {
                     // Toast já exibido em processarPagamentoTEF (pré-CRT / TEF-14).
                     vendaEmProcessamento = false;
@@ -9703,6 +9734,9 @@ function selecionarPagamentoPDV(forma) {
 
     pagamentosMistos = [];
     formaPagamentoSelecionadaPDV = forma;
+    if (forma !== 'cartao_credito') {
+        parcelasCreditoSelecionadasPDV = 1;
+    }
 
     const modalEl = document.getElementById('modalPagamentoPDV');
     const modal = bootstrap.Modal.getInstance(modalEl);
@@ -9735,6 +9769,30 @@ function selecionarPagamentoPDV(forma) {
         }, 300);
     } else if (forma === 'prazo') {
         mostrarModalClientePrazo();
+    } else if (forma === 'cartao_credito') {
+        // TEF-CREDITO-UI-01 — modal de parcelas antes da decisão fiscal / TEF.
+        setTimeout(() => {
+            const CreditoUi = window.PdvCreditoParcelas;
+            if (!CreditoUi || typeof CreditoUi.abrirModalParcelasCredito !== 'function') {
+                parcelasCreditoSelecionadasPDV = 1;
+                mostrarModalDecisaoFiscal();
+                return;
+            }
+            CreditoUi.abrirModalParcelasCredito({
+                total: obterTotalVendaPDV(),
+                padrao: 1,
+                onConfirm(parcelas) {
+                    parcelasCreditoSelecionadasPDV = parcelas;
+                    formaPagamentoSelecionadaPDV = 'cartao_credito';
+                    mostrarModalDecisaoFiscal();
+                },
+                onCancel() {
+                    parcelasCreditoSelecionadasPDV = 1;
+                    formaPagamentoSelecionadaPDV = null;
+                    abrirTelaPagamentoBalcao();
+                }
+            });
+        }, 300);
     } else {
         setTimeout(() => {
             mostrarModalDecisaoFiscal();

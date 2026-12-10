@@ -1355,10 +1355,12 @@ async function resolverDriverEstTef28ServerSide(ctx = {}) {
   }
 }
 
-function valorTefEhUmReal(tef) {
+function valorTefEhHomologacaoValido(tef) {
   if (!tef) return false;
   const centavos = tef.valor != null ? Math.round(Number(tef.valor) * 100) : null;
-  return centavos === 100;
+  // TEF-HML-VALOR-01 — EST acompanha o valor original (positivo); sem teto R$1,00.
+  const { ehValorHomologacaoCentavosValido } = require('./destaxaConstantes');
+  return ehValorHomologacaoCentavosValido(centavos);
 }
 
 function tefAprovadaParaEstTef28(tef, vendaIdEsperada) {
@@ -1380,11 +1382,11 @@ function tefAprovadaParaEstTef28(tef, vendaIdEsperada) {
       mensagem: 'TEF não vinculada à venda do slot TEF-28.'
     };
   }
-  if (!valorTefEhUmReal(tef)) {
+  if (!valorTefEhHomologacaoValido(tef)) {
     return {
       ok: false,
       codigo: 'TEF28_VALOR_FORA_DO_ESCOPO',
-      mensagem: 'EST TEF-28 exige TEF original de R$ 1,00.'
+      mensagem: 'EST TEF-28 exige TEF original com valor positivo válido (centavos inteiros).'
     };
   }
   return { ok: true };
@@ -1687,11 +1689,15 @@ async function iniciarEstornoHomologacaoTef28(body = {}, ctx = {}) {
       }
     }
 
+    // TEF-HML-VALOR-02 — EST consome com o valor da TEF original (não força 100).
+    const valorEstCentavos = tef && tef.valor != null
+      ? Math.round(Number(tef.valor) * 100)
+      : (elegivel.valorCentavos != null ? Number(elegivel.valorCentavos) : VALOR_HOMOLOGACAO_CENTAVOS);
     const consumo = consumirPermitFaseTef28Atomico({
       slot_id: elegivel.slotId,
       fase: FASES.EST,
       modalidade: elegivel.modalidade || body.modalidade,
-      valor_centavos: VALOR_HOMOLOGACAO_CENTAVOS,
+      valor_centavos: valorEstCentavos,
       venda_id: elegivel.vendaId,
       tef_transacao_id: tefId,
       confirmacao_manual_operador: body.confirmacao_manual_operador === true
@@ -1919,6 +1925,7 @@ async function sincronizarCrtConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
     ehVendaProibida,
     ehTefProibida
   } = require('./destaxaHomologacaoTef28Ativacao');
+  const { VALOR_HOMOLOGACAO_CENTAVOS } = require('./destaxaConstantes');
 
   if (rejeitarContornoReal(body) || detectarContornoCliente(body)) {
     return {
@@ -1969,12 +1976,16 @@ async function sincronizarCrtConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
   }
 
   const tipo = String(tef.tipo || '').toLowerCase();
+  // TEF-HML-VALOR-02 — sincroniza o valor efetivo da TEF (âncoras históricas seguem 100 se for o caso).
+  const valorSyncCentavos = tef && tef.valor != null
+    ? Math.round(Number(tef.valor) * 100)
+    : VALOR_HOMOLOGACAO_CENTAVOS;
   const out = sincronizarCrtConfirmadoNoSlotTef28({
     slot_id: slotId,
     venda_id: vendaId,
     tef_transacao_id: tefId,
     modalidade: tipo,
-    valor_centavos: 100,
+    valor_centavos: valorSyncCentavos,
     confirmacao_manual_operador: body.confirmacao_manual_operador === true
   });
 
@@ -2074,12 +2085,16 @@ async function sincronizarPixConfirmadoHomologacaoTef28(body = {}, ctx = {}) {
     };
   }
 
+  const { VALOR_HOMOLOGACAO_CENTAVOS: valorRefPixSync } = require('./destaxaConstantes');
+  const valorPixSyncCentavos = tef && tef.valor != null
+    ? Math.round(Number(tef.valor) * 100)
+    : valorRefPixSync;
   const out = sincronizarPixConfirmadoNoSlotTef28({
     slot_id: slotId,
     venda_id: vendaId,
     tef_transacao_id: tefId,
     modalidade: tipo,
-    valor_centavos: 100,
+    valor_centavos: valorPixSyncCentavos,
     confirmacao_manual_operador: body.confirmacao_manual_operador === true
   });
 
@@ -2344,11 +2359,15 @@ async function iniciarDevolucaoPixHomologacaoTef28(body = {}, ctx = {}) {
       }
     }
 
+    // TEF-HML-VALOR-02 — devolução PIX consome com o valor da TEF original.
+    const valorDevCentavos = tef && tef.valor != null
+      ? Math.round(Number(tef.valor) * 100)
+      : (elegivel.valorCentavos != null ? Number(elegivel.valorCentavos) : VALOR_HOMOLOGACAO_CENTAVOS);
     const consumo = consumirPermitFaseTef28Atomico({
       slot_id: elegivel.slotId,
       fase: FASES.DEVOLUCAO_PIX,
       modalidade: 'pix',
-      valor_centavos: VALOR_HOMOLOGACAO_CENTAVOS,
+      valor_centavos: valorDevCentavos,
       venda_id: elegivel.vendaId,
       tef_transacao_id: tefId,
       confirmacao_manual_operador: body.confirmacao_manual_operador === true

@@ -205,7 +205,7 @@ function reativarSessaoHomologacaoTef58(pedido = {}, deps = {}) {
     codigo: null,
     mensagem:
       'TEF-58: sessão TEF-28 reativada; slot crédito livre com permit ISSUED novo. '
-      + 'Crie venda NOVA de R$1,00 crédito (≠ 86/87/97/99) e vincule no PDV via TEF-53.',
+      + 'Crie venda NOVA de crédito com valor positivo válido (≠ 86/87/97/99) e vincule no PDV via TEF-53.',
     encerramento: encerramento && {
       ok: encerramento.ok,
       sessaoAnteriorId: snapAntes.sessao.id,
@@ -231,7 +231,7 @@ function reativarSessaoHomologacaoTef58(pedido = {}, deps = {}) {
       valorCentavos: 100,
       slotId: 'TEF27-CREDITO',
       passos: [
-        'Criar venda NOVA no PDV (R$ 1,00, cartão crédito) — não usar 86, 87, 97 ou 99.',
+        'Criar venda NOVA no PDV (cartão crédito, valor positivo válido) — não usar 86, 87, 97 ou 99.',
         'Na cobrança TEF, autorizar TEF-53 (Sim + confirmação).',
         'O fluxo vinculará automaticamente a venda nova ao slot TEF27-CREDITO (AGUARDANDO_VINCULO → PRONTO_PAGAMENTO).',
         'Somente então o operador inicia o pagamento no pinpad (fora do escopo TEF-58).'

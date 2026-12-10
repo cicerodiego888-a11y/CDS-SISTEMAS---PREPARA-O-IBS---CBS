@@ -202,16 +202,29 @@
     });
   }
 
+  /** Libera o event loop do renderer antes de window.confirm (Electron + Bootstrap). */
+  function cederUiAntesDoConfirm() {
+    return new Promise((resolve) => {
+      const concluir = () => setTimeout(resolve, 40);
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.requestAnimationFrame(concluir);
+      } else {
+        concluir();
+      }
+    });
+  }
+
   /**
    * TEF-53 — decisão única do operador: liberar gate + confirmar cobrança.
    * TEF-MIXED-03: um único window.confirm (sem duplicar diálogo).
    * Não inicia TX_START. Exibe modalidade real, valor e finalidade.
    */
-  function pedirLiberacaoGateHomologacao({ modalidade, valor, vendaId, slotId, slotEstado, permitStatus }) {
+  async function pedirLiberacaoGateHomologacao({ modalidade, valor, vendaId, slotId, slotEstado, permitStatus }) {
     // DESTAXA-PIX-15 — UI operador sem jargão técnico (slot/permit ficam só no console).
     try {
       console.info('[TEF28] liberação', { modalidade, vendaId, slotId, slotEstado, permitStatus });
     } catch (_) { /* ignore */ }
+    await cederUiAntesDoConfirm();
     const rotulo = rotuloModalidade(modalidade);
     const texto = [
       tituloPreparacaoModalidade(modalidade),
@@ -281,11 +294,12 @@
   }
 
   function mensagemSlotInconclusivo(slotId, estado, permitStatus) {
+    // TEF-HML-VALOR-02 — detalhes de slot/permit só no console; UX sem teto R$1,00.
     try {
       console.warn('[TEF28] pendência interna', { slotId, estado, permitStatus });
     } catch (_) { /* ignore */ }
-    return `Pagamento homologação anterior em ${slotId} ainda está inconclusivo `
-      + `(${estado || '?'}/${permitStatus || '?'}). Reconcilie antes de nova cobrança R$1,00.`;
+    return 'Há um pagamento de homologação anterior ainda pendente de reconciliação. '
+      + 'Conclua a reconciliação antes de iniciar uma nova cobrança.';
   }
 
   function slotElegivelRearmeLocal(slot) {
@@ -294,10 +308,17 @@
     if (!fasePag || fasePag.status !== 'CONSUMED') return false;
     if (String(fasePag.resultado || '').toUpperCase() !== 'CONFIRMADO') return false;
     if (slot.modalidade === 'pix' || slot.slotId === 'TEF27-PIX') {
+      if (slot.estado === 'REVERSAO_EM_CURSO') return false;
       const faseDev = slot.fases && slot.fases.DEVOLUCAO_PIX ? slot.fases.DEVOLUCAO_PIX : null;
+      const devolucaoEmCurso = faseDev
+        && faseDev.status === 'CONSUMED'
+        && String(faseDev.resultado || '').toUpperCase() !== 'CONFIRMADO';
+      if (devolucaoEmCurso) return false;
       const devolucaoOk = faseDev
         && faseDev.status === 'CONSUMED'
         && String(faseDev.resultado || '').toUpperCase() === 'CONFIRMADO';
+      // PIX quitado: rearmar para nova cobrança (não exigir devolução antes).
+      if (slot.estado === 'PRONTO_REVERSAO') return true;
       return Boolean(devolucaoOk || slot.vinculoEncerradoRecuperacao);
     }
     return slot.estado === 'PRONTO_REVERSAO';
@@ -372,8 +393,13 @@
     if (!slotIdFixo || !['cartao_debito', 'cartao_credito', 'pix'].includes(modalidade)) {
       return { ok: true, usarTef28: false };
     }
-    if (valorCentavos !== 100) {
-      return { ok: true, usarTef28: false };
+    // TEF-HML-VALOR-01 — valores variáveis positivos (centavos inteiros); sem teto R$1,00.
+    if (!Number.isSafeInteger(valorCentavos) || valorCentavos <= 0) {
+      return {
+        ok: false,
+        codigo: 'TEF28_VALOR_INVALIDO',
+        mensagem: 'Valor de homologação deve ser positivo com até 2 casas decimais.'
+      };
     }
     if (!Number.isInteger(venda) || venda <= 0) {
       return {
@@ -390,13 +416,25 @@
       };
     }
 
+    // Feedback imediato: status/ledger TEF-28 roda no mesmo processo Electron e
+    // pode demorar; sem toast o PDV parece “travado” antes do confirm.
+    try {
+      if (typeof root.showNotification === 'function') {
+        root.showNotification(
+          `Verificando liberação ${rotuloModalidade(modalidade)}...`,
+          'info'
+        );
+      }
+    } catch (_) { /* ignore */ }
+    await cederUiAntesDoConfirm();
+
     const status = await obterStatusTef28();
     if (!status.ok) {
       return {
         ok: false,
         codigo: status.codigo || 'TEF28_STATUS_FALHOU',
         mensagem: (status.mensagem || 'Não foi possível consultar TEF-28.')
-          + ' Com o gate OFF, ative a sessão TEF-28 antes do pagamento R$1,00.'
+          + ' Com o gate OFF, ative a sessão TEF-28 antes do pagamento de homologação.'
       };
     }
 
@@ -412,7 +450,7 @@
         ok: false,
         codigo: 'TEF28_SESSAO_INATIVA',
         mensagem: 'Sessão TEF-28 inativa/expirada. Ative com POST /api/tef/homologacao-tef28/ativar'
-          + ` (frase: ${FRASE_ATIVACAO}) e reinicie o pagamento com venda nova R$1,00.`,
+          + ` (frase: ${FRASE_ATIVACAO}) e reinicie o pagamento com venda nova.`,
         slots: resumo,
         sessaoStatus: status.sessao ? status.sessao.status : 'INATIVA'
       };
@@ -431,6 +469,35 @@
 
     let fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
     let permitStatus = fasePag ? fasePag.status : null;
+
+    // PIX travado pós-recusa pré-TX (CONSUMED sem resultado/TEF): restaura ISSUED.
+    if (
+      slot.estado === 'PAGAMENTO_EM_CURSO'
+      && permitStatus === 'CONSUMED'
+      && !fasePag.resultado
+      && slot.tefTransacaoId == null
+      && slot.tef_transacao_id == null
+    ) {
+      const resto = await fetchJson('/tef/homologacao-tef28/restaurar-pagamento-pre-tx', {
+        method: 'POST',
+        body: JSON.stringify({
+          slot_id: slotIdFixo,
+          confirmacao_manual_operador: true,
+          motivo: 'PDV_AUTO_RESTAURA_PAGAMENTO_PRE_TX'
+        })
+      });
+      if (resto.response.ok && resto.data && resto.data.ok === true) {
+        const statusPosRest = await obterStatusTef28();
+        if (statusPosRest.ok && statusPosRest.sessao && statusPosRest.sessao.ativa === true) {
+          Object.assign(resumo, resumirSlots(statusPosRest.sessao));
+          slot = (statusPosRest.sessao.slots || {})[slotIdFixo] || null;
+          if (slot) {
+            fasePag = slot.fases && slot.fases.PAGAMENTO ? slot.fases.PAGAMENTO : null;
+            permitStatus = fasePag ? fasePag.status : null;
+          }
+        }
+      }
+    }
 
     // Cobrança homologada já confirmada: rearmar permit novo (não bloquear venda comercial).
     if (permitStatus === 'CONSUMED' && slotElegivelRearmeLocal(slot)) {
@@ -480,7 +547,7 @@
     }
 
     // TEF-53 — decisão visual Sim/Não (antes de qualquer chamada financeira)
-    const liberar = pedirLiberacaoGateHomologacao({
+    const liberar = await pedirLiberacaoGateHomologacao({
       modalidade,
       valor: valorNum,
       vendaId: venda,
@@ -634,6 +701,7 @@
       let body = {
         slot_id: slotIdFixo,
         venda_id: venda,
+        valor_centavos: valorCentavos,
         confirmacao_manual_operador: true
       };
       let { response, data } = await fetchJson('/tef/homologacao-tef28/vincular-venda', {

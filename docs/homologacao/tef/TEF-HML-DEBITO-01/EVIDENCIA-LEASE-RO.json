@@ -1,0 +1,935 @@
+{
+  "registradoEm": "2026-12-09T15:57:11.686Z",
+  "db": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "dbExists": true,
+  "leaseAlvo": "lease_631c62b3e8c39967",
+  "tabelasTef": [
+    "tef_alertas_fraude",
+    "tef_alertas_monitoramento",
+    "tef_auditoria_acesso",
+    "tef_backups",
+    "tef_conciliacao",
+    "tef_conciliacoes",
+    "tef_configuracao",
+    "tef_configuracoes",
+    "tef_fechamentos",
+    "tef_locks",
+    "tef_logs",
+    "tef_metricas",
+    "tef_notificacoes_falha",
+    "tef_operacoes",
+    "tef_pinpad_catalogo",
+    "tef_pinpads",
+    "tef_servidores",
+    "tef_tokens",
+    "tef_tokens_cartao",
+    "tef_transacoes"
+  ],
+  "tef_logs_cols": [
+    "id",
+    "transacao_id",
+    "tipo",
+    "mensagem",
+    "payload",
+    "criado_em",
+    "hash_integridade"
+  ],
+  "logsLease": [
+    {
+      "id": 703,
+      "transacao_id": 37,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_631c62b3e8c39967\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_631c62b3e8c39967\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:49:29.019Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 694,
+      "transacao_id": 37,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "payload": "{\"venda_id\":67,\"tipo\":\"cartao_credito\",\"valor\":5.99,\"parcelas\":1,\"idempotency_key\":\"pdv-op-28645e9f-471e-4358-bd4a-9ce73af0178d\",\"contextoFiscal\":{\"valorCentavos\":599,\"tipo\":\"cartao_credito\"},\"pdv_id\":null,\"empresa_id\":null,\"loja_id\":null,\"confirmacao_manual_operador\":true,\"slot_id\":\"TEF27-CREDITO\",\"tef28_slot_id\":\"TEF27-CREDITO\",\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton (pdvId omitido) — fluxo TEF atual preservado — lease lease_63",
+      "ts": "2026-12-09 15:49:29"
+    }
+  ],
+  "logsRecentes": [
+    {
+      "id": 718,
+      "transacao_id": 37,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "ts": "2026-12-09 15:49:50"
+    },
+    {
+      "id": 717,
+      "transacao_id": 37,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "ts": "2026-12-09 15:49:49"
+    },
+    {
+      "id": 716,
+      "transacao_id": 37,
+      "tipo": "CICLO_CRT_CONTINUE_RETORNO",
+      "mensagem": "Transacao aprovada",
+      "ts": "2026-12-09 15:49:49"
+    },
+    {
+      "id": 715,
+      "transacao_id": 37,
+      "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+      "mensagem": "Evidências do retorno 00 persistidas antes do finalize",
+      "ts": "2026-12-09 15:49:48"
+    },
+    {
+      "id": 714,
+      "transacao_id": 37,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:49:47"
+    },
+    {
+      "id": 713,
+      "transacao_id": 37,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:49:47"
+    },
+    {
+      "id": 712,
+      "transacao_id": 37,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:49:47"
+    },
+    {
+      "id": 711,
+      "transacao_id": 37,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:49:45"
+    },
+    {
+      "id": 710,
+      "transacao_id": 37,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:49:45"
+    },
+    {
+      "id": 709,
+      "transacao_id": 37,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:49:45"
+    },
+    {
+      "id": 708,
+      "transacao_id": 37,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:49:44"
+    },
+    {
+      "id": 707,
+      "transacao_id": 37,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:49:44"
+    },
+    {
+      "id": 706,
+      "transacao_id": 37,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:49:44"
+    },
+    {
+      "id": 705,
+      "transacao_id": 37,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:49:43"
+    },
+    {
+      "id": 704,
+      "transacao_id": 37,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:49:43"
+    },
+    {
+      "id": 703,
+      "transacao_id": 37,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 702,
+      "transacao_id": 37,
+      "tipo": "CONTINUIDADE_AGUARDANDO_PDV",
+      "mensagem": "Slot _emExecucao liberado para POST /tef/continuar",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 701,
+      "transacao_id": 37,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 700,
+      "transacao_id": 37,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_ACTION_REQUIRED_NO_RETRY",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 699,
+      "transacao_id": 37,
+      "tipo": "RETORNO",
+      "mensagem": "Ação OPCAO exige resposta explícita na fila respostasContinuidade — 99 não é aprovação",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 698,
+      "transacao_id": 37,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 697,
+      "transacao_id": 37,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:49:32"
+    },
+    {
+      "id": 696,
+      "transacao_id": 37,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:49:32"
+    },
+    {
+      "id": 695,
+      "transacao_id": 37,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:49:32"
+    },
+    {
+      "id": 694,
+      "transacao_id": 37,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "ts": "2026-12-09 15:49:29"
+    },
+    {
+      "id": 693,
+      "transacao_id": 36,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "ts": "2026-12-09 15:47:35"
+    },
+    {
+      "id": 692,
+      "transacao_id": 36,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "ts": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 691,
+      "transacao_id": 36,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "ts": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 690,
+      "transacao_id": 36,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+      "ts": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 689,
+      "transacao_id": 36,
+      "tipo": "RETORNO",
+      "mensagem": "Transacao aprovada",
+      "ts": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 688,
+      "transacao_id": 36,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "ts": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 687,
+      "transacao_id": 36,
+      "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+      "mensagem": "Evidências do retorno 00 persistidas antes do finalize",
+      "ts": "2026-12-09 15:47:33"
+    },
+    {
+      "id": 686,
+      "transacao_id": 36,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:47:33"
+    },
+    {
+      "id": 685,
+      "transacao_id": 36,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:47:32"
+    },
+    {
+      "id": 684,
+      "transacao_id": 36,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:47:32"
+    },
+    {
+      "id": 683,
+      "transacao_id": 36,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:47:31"
+    },
+    {
+      "id": 682,
+      "transacao_id": 36,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:47:31"
+    },
+    {
+      "id": 681,
+      "transacao_id": 36,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "ts": "2026-12-09 15:47:31"
+    },
+    {
+      "id": 680,
+      "transacao_id": 36,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "ts": "2026-12-09 15:47:30"
+    },
+    {
+      "id": 679,
+      "transacao_id": 36,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "ts": "2026-12-09 15:47:30"
+    }
+  ],
+  "logsMrtLease": [
+    {
+      "id": 703,
+      "transacao_id": 37,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_631c62b3e8c39967\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_631c62b3e8c39967\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:49:29.019Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-09 15:49:38"
+    },
+    {
+      "id": 692,
+      "transacao_id": 36,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_2f19d15d45f2f252\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_2f19d15d45f2f252\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:47:21.319Z\",\"expiraEm\":\"2026-12-09T15:49:21.319Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T15:4",
+      "ts": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 672,
+      "transacao_id": 35,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_acdae99b15f906ab\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_acdae99b15f906ab\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:45:07.375Z\",\"expiraEm\":\"2026-12-09T15:47:07.375Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T15:4",
+      "ts": "2026-12-09 15:45:24"
+    },
+    {
+      "id": 652,
+      "transacao_id": 34,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_a69923851bbc4414\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_a69923851bbc4414\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:42:26.712Z\",\"expiraEm\":\"2026-12-09T15:44:26.712Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T15:4",
+      "ts": "2026-12-09 15:42:40"
+    },
+    {
+      "id": 632,
+      "transacao_id": 33,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_11f0029d91cfbe4d\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_11f0029d91cfbe4d\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:38:05.796Z\",\"expiraEm\":\"2026-12-09T15:40:05.796Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T15:3",
+      "ts": "2026-12-09 15:38:20"
+    },
+    {
+      "id": 612,
+      "transacao_id": 32,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_98b898069f240dc7\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_98b898069f240dc7\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T15:35:11.471Z\",\"expiraEm\":\"2026-12-09T15:37:11.471Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T15:3",
+      "ts": "2026-12-09 15:35:33"
+    },
+    {
+      "id": 592,
+      "transacao_id": 31,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_055a6326d70c0268\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_055a6326d70c0268\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:16:09.947Z\",\"expiraEm\":\"2026-12-09T12:18:09.947Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:1",
+      "ts": "2026-12-09 12:16:23"
+    },
+    {
+      "id": 572,
+      "transacao_id": 30,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_59f801d60a8abaeb\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_59f801d60a8abaeb\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:13:47.605Z\",\"expiraEm\":\"2026-12-09T12:15:47.605Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:1",
+      "ts": "2026-12-09 12:14:00"
+    },
+    {
+      "id": 552,
+      "transacao_id": 29,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_46b1aff1ea4f5775\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_46b1aff1ea4f5775\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:10:49.504Z\",\"expiraEm\":\"2026-12-09T12:12:49.504Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:1",
+      "ts": "2026-12-09 12:11:16"
+    },
+    {
+      "id": 521,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_68321886af5a7c31\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_68321886af5a7c31\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:09:40.682Z\",\"expiraEm\":\"2026-12-09T12:11:40.682Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:09:",
+      "ts": "2026-12-09 12:09:40"
+    },
+    {
+      "id": 520,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_4b18e928c76cf408\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_4b18e928c76cf408\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:08:40.665Z\",\"expiraEm\":\"2026-12-09T12:10:40.665Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:08:",
+      "ts": "2026-12-09 12:08:40"
+    },
+    {
+      "id": 519,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_ec8d8dd3ea02ea7b\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_ec8d8dd3ea02ea7b\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:07:50.767Z\",\"expiraEm\":\"2026-12-09T12:09:50.767Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:07:",
+      "ts": "2026-12-09 12:07:50"
+    },
+    {
+      "id": 517,
+      "transacao_id": 28,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_48ff791280330b2b\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_48ff791280330b2b\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T12:04:19.051Z\",\"expiraEm\":\"2026-12-09T12:06:19.051Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T12:0",
+      "ts": "2026-12-09 12:05:11"
+    },
+    {
+      "id": 494,
+      "transacao_id": 27,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_961e09debb7acfcb\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_961e09debb7acfcb\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T11:59:15.817Z\",\"expiraEm\":\"2026-12-09T12:01:15.817Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T11:5",
+      "ts": "2026-12-09 11:59:43"
+    },
+    {
+      "id": 475,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_9d6a3e929f59b240\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_9d6a3e929f59b240\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T11:19:20.490Z\",\"expiraEm\":\"2026-12-09T11:21:20.490Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T11:19:",
+      "ts": "2026-12-09 11:19:20"
+    },
+    {
+      "id": 473,
+      "transacao_id": 26,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_168222b042392db7\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_168222b042392db7\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:58:54.863Z\",\"expiraEm\":\"2026-12-09T01:00:54.863Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:5",
+      "ts": "2026-12-09 00:59:16"
+    },
+    {
+      "id": 450,
+      "transacao_id": 25,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_31cb8e344328ad96\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_31cb8e344328ad96\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:57:51.459Z\",\"expiraEm\":\"2026-12-09T00:59:51.459Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:5",
+      "ts": "2026-12-09 00:58:17"
+    },
+    {
+      "id": 424,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_065747abc1b7b733\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_065747abc1b7b733\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:41:49.650Z\",\"expiraEm\":\"2026-12-09T00:43:49.650Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:44:",
+      "ts": "2026-12-09 00:44:06"
+    },
+    {
+      "id": 421,
+      "transacao_id": 23,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_2520cba9b0ddada0\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_2520cba9b0ddada0\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:39:09.766Z\",\"expiraEm\":\"2026-12-09T00:41:09.766Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:3",
+      "ts": "2026-12-09 00:39:32"
+    },
+    {
+      "id": 395,
+      "transacao_id": 22,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_22fb613330bcf71e\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_22fb613330bcf71e\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:27:19.034Z\",\"expiraEm\":\"2026-12-09T00:29:19.034Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:2",
+      "ts": "2026-12-09 00:27:37"
+    },
+    {
+      "id": 375,
+      "transacao_id": 21,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_0ad740de37913966\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_0ad740de37913966\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:19:40.459Z\",\"expiraEm\":\"2026-12-09T00:21:40.459Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:2",
+      "ts": "2026-12-09 00:20:41"
+    },
+    {
+      "id": 349,
+      "transacao_id": 20,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_1f4250f9eed397d1\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_1f4250f9eed397d1\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-09T00:12:08.148Z\",\"expiraEm\":\"2026-12-09T00:14:08.148Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-09T00:1",
+      "ts": "2026-12-09 00:12:31"
+    },
+    {
+      "id": 315,
+      "transacao_id": 19,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_91162efac1ee456f\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_91162efac1ee456f\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T23:57:34.345Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 23:57:58"
+    },
+    {
+      "id": 304,
+      "transacao_id": 18,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_849fd82b6a67d8da\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_849fd82b6a67d8da\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T23:46:42.014Z\",\"expiraEm\":\"2026-12-08T23:48:42.014Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T23:4",
+      "ts": "2026-12-08 23:47:10"
+    },
+    {
+      "id": 284,
+      "transacao_id": 17,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_4a1391f7afcaf342\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_4a1391f7afcaf342\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T22:32:15.750Z\",\"expiraEm\":\"2026-12-08T22:34:15.750Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T22:3",
+      "ts": "2026-12-08 22:32:38"
+    },
+    {
+      "id": 250,
+      "transacao_id": 16,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_42ded52acc0c9ade\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_42ded52acc0c9ade\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T20:54:24.408Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 20:54:46"
+    },
+    {
+      "id": 239,
+      "transacao_id": 15,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_406c254912eaad96\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_406c254912eaad96\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T20:41:37.116Z\",\"expiraEm\":\"2026-12-08T20:43:37.116Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T20:4",
+      "ts": "2026-12-08 20:43:29"
+    },
+    {
+      "id": 215,
+      "transacao_id": 14,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_1301aec64ac24c27\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_1301aec64ac24c27\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T19:57:26.986Z\",\"expiraEm\":\"2026-12-08T19:59:26.986Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T19:5",
+      "ts": "2026-12-08 19:58:41"
+    },
+    {
+      "id": 197,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_561a52f304e0b7b1\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_561a52f304e0b7b1\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T19:50:41.593Z\",\"expiraEm\":\"2026-12-08T19:52:41.593Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T19:53:",
+      "ts": "2026-12-08 19:53:35"
+    },
+    {
+      "id": 194,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_c17a897a225b6456\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_c17a897a225b6456\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T19:24:48.848Z\",\"expiraEm\":\"2026-12-08T19:26:48.848Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T19:27:",
+      "ts": "2026-12-08 19:27:23"
+    },
+    {
+      "id": 187,
+      "transacao_id": 11,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_b37e3a9e56c19a2d\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_b37e3a9e56c19a2d\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T17:49:56.041Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 17:52:03"
+    },
+    {
+      "id": 178,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_d13460c3004eeceb\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_d13460c3004eeceb\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T17:48:23.675Z\",\"expiraEm\":\"2026-12-08T17:50:23.675Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T17:48:",
+      "ts": "2026-12-08 17:48:23"
+    },
+    {
+      "id": 175,
+      "transacao_id": 10,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_c4346df8417f638a\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":false,\"codigo\":\"LEASE_JA_LIBERADO\",\"mensagem\":\"Lease lease_c4346df8417f638a já estava liberado\",\"lease\":{\"leaseId\":\"lease_c4346df8417f638a\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T16:35:52.429Z\",\"expiraEm\":\"2026-12-08T16:37:52.429Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"li",
+      "ts": "2026-12-08 16:37:54"
+    },
+    {
+      "id": 159,
+      "transacao_id": 9,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_82df9dbbece0ecc3\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_82df9dbbece0ecc3\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T16:22:05.321Z\",\"expiraEm\":\"2026-12-08T16:24:05.321Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T16:2",
+      "ts": "2026-12-08 16:22:40"
+    },
+    {
+      "id": 140,
+      "transacao_id": 8,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_380ec5146d78cf26\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_380ec5146d78cf26\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T15:29:38.761Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 15:31:45"
+    },
+    {
+      "id": 131,
+      "transacao_id": null,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (falha/negado/erro)",
+      "payload": "{\"leaseId\":\"lease_cd41f32d10c5ceab\",\"acao\":\"LIBERAR\",\"motivo\":\"FALHA_CONFIRMADA\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_cd41f32d10c5ceab\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T15:27:37.157Z\",\"expiraEm\":\"2026-12-08T15:29:37.157Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T15:27:",
+      "ts": "2026-12-08 15:27:37"
+    },
+    {
+      "id": 127,
+      "transacao_id": 7,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_ddd2d1defd9f3dea\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_ddd2d1defd9f3dea\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T14:05:30.503Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 14:07:36"
+    },
+    {
+      "id": 115,
+      "transacao_id": 6,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_1c75a54fe4f5ed47\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_1c75a54fe4f5ed47\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T13:48:42.662Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 13:50:51"
+    },
+    {
+      "id": 88,
+      "transacao_id": 5,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+      "payload": "{\"leaseId\":\"lease_a3b972042e6ef6fc\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_a3b972042e6ef6fc\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T00:32:19.938Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"liberadoEm\":null,\"motivoLiberacao\":null,\"meta\":{\"politica\":\"GLOBAL_SERIALIZE\",\"permiteTerminaisParalelo",
+      "ts": "2026-12-08 00:32:38"
+    },
+    {
+      "id": 78,
+      "transacao_id": 4,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "payload": "{\"leaseId\":\"lease_230cbf0791cf8d35\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_230cbf0791cf8d35\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-08T00:00:01.091Z\",\"expiraEm\":\"2026-12-08T00:02:01.091Z\",\"ocupacaoTimeoutMs\":120000,\"resultadoFinanceiroInconclusivo\":false,\"liberado\":true,\"liberadoEm\":\"2026-12-08T00:0",
+      "ts": "2026-12-08 00:00:30"
+    }
+  ],
+  "tef_transacoes_cols": [
+    "id",
+    "venda_id",
+    "tipo",
+    "valor",
+    "parcelas",
+    "status",
+    "provedor",
+    "adquirente",
+    "bandeira",
+    "nsu",
+    "autorizacao",
+    "codigo_transacao",
+    "codigo_resposta",
+    "mensagem_resposta",
+    "nfce_numero",
+    "nfce_chave",
+    "idempotency_key",
+    "comprovante_cliente",
+    "comprovante_estabelecimento",
+    "payload_retorno",
+    "data_hora",
+    "criado_em",
+    "atualizado_em",
+    "created_at",
+    "updated_at",
+    "reversao_executada",
+    "reversao_motivo",
+    "reversao_data",
+    "empresa_id",
+    "operador_id"
+  ],
+  "transacoesRecentes": [
+    {
+      "id": 37,
+      "venda_id": 67,
+      "tipo": "cartao_credito",
+      "valor": 5.99,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3186",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_7958f76b7f78_a9e492581eabb4fa",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-28645e9f-471e-4358-bd4a-9ce73af0178d",
+      "criado_em": "2026-12-09 15:49:29",
+      "atualizado_em": "2026-12-09 15:49:49",
+      "created_at": "2026-12-09 15:49:29"
+    },
+    {
+      "id": 36,
+      "venda_id": 66,
+      "tipo": "cartao_debito",
+      "valor": 37.8,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3183",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_5c79c408a543_628aeb622dbe2742",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-5fa77d65-e325-427a-984c-168db366416f",
+      "criado_em": "2026-12-09 15:47:21",
+      "atualizado_em": "2026-12-09 15:47:34",
+      "created_at": "2026-12-09 15:47:21"
+    },
+    {
+      "id": 35,
+      "venda_id": 65,
+      "tipo": "cartao_debito",
+      "valor": 25.9,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3182",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_2028646695fa_b0c1c58b59c8f88a",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-8c7b15cf-e9a4-4267-aab3-d38c53dba842",
+      "criado_em": "2026-12-09 15:45:07",
+      "atualizado_em": "2026-12-09 15:45:24",
+      "created_at": "2026-12-09 15:45:07"
+    },
+    {
+      "id": 34,
+      "venda_id": 64,
+      "tipo": "cartao_debito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3181",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_e60f9f3a1129_7063321494eaa917",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-946a7210-d1c8-4afd-b7b9-748f6991d961",
+      "criado_em": "2026-12-09 15:42:27",
+      "atualizado_em": "2026-12-09 15:42:40",
+      "created_at": "2026-12-09 15:42:27"
+    },
+    {
+      "id": 33,
+      "venda_id": 63,
+      "tipo": "cartao_debito",
+      "valor": 12.37,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3180",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_7eb04da52ddf_e1a6755042e21de9",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-f98fd7ae-f3cc-427b-bdff-6e06fc159897",
+      "criado_em": "2026-12-09 15:38:06",
+      "atualizado_em": "2026-12-09 15:38:20",
+      "created_at": "2026-12-09 15:38:06"
+    },
+    {
+      "id": 32,
+      "venda_id": 62,
+      "tipo": "cartao_debito",
+      "valor": 5.59,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3179",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_4f2ac836bbf8_35975a83bd59d754",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-143538e9-4a22-4933-ab51-831b21a98b72",
+      "criado_em": "2026-12-09 15:35:13",
+      "atualizado_em": "2026-12-09 15:35:33",
+      "created_at": "2026-12-09 15:35:13"
+    },
+    {
+      "id": 31,
+      "venda_id": 61,
+      "tipo": "cartao_debito",
+      "valor": 37.8,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3144",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_9735063105e9_c268c3abc51642d5",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-0f674219-3545-4e94-ad17-701f4aa3301f",
+      "criado_em": "2026-12-09 12:16:10",
+      "atualizado_em": "2026-12-09 12:16:23",
+      "created_at": "2026-12-09 12:16:10"
+    },
+    {
+      "id": 30,
+      "venda_id": 60,
+      "tipo": "cartao_debito",
+      "valor": 25.9,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3143",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_f535a0658721_77f72861a0baab00",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-260f7df6-1a4a-46a5-9d22-9a51049beb61",
+      "criado_em": "2026-12-09 12:13:47",
+      "atualizado_em": "2026-12-09 12:14:00",
+      "created_at": "2026-12-09 12:13:47"
+    },
+    {
+      "id": 29,
+      "venda_id": 59,
+      "tipo": "cartao_debito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3142",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_f6b81ac37dec_472543b29479f85c",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-2d1d1b5f-abb1-41a8-b857-a60bfa5b694a",
+      "criado_em": "2026-12-09 12:10:50",
+      "atualizado_em": "2026-12-09 12:11:16",
+      "created_at": "2026-12-09 12:10:50"
+    },
+    {
+      "id": 28,
+      "venda_id": 54,
+      "tipo": "cartao_debito",
+      "valor": 12.37,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3140",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_c56eeac0e208_d7b37e2c01afccf3",
+      "codigo_resposta": null,
+      "idempotency_key": "pdv-op-e74c21d6-5ad8-4953-9d2b-d4870c850c9f",
+      "criado_em": "2026-12-09 12:04:19",
+      "atualizado_em": "2026-12-09 12:05:11",
+      "created_at": "2026-12-09 12:04:19"
+    }
+  ],
+  "vendasRecentes": [
+    {
+      "id": 68,
+      "status": "aguardando_pagamento",
+      "total": 12.37,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 12:54:36",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 67,
+      "status": "concluida",
+      "total": 5.99,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 12:49:26",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 66,
+      "status": "concluida",
+      "total": 37.8,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 12:47:19",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 65,
+      "status": "concluida",
+      "total": 25.9,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 12:45:05",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 64,
+      "status": "concluida",
+      "total": 18.45,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 12:42:24",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 63,
+      "status": "concluida",
+      "total": 12.37,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 12:38:03",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 62,
+      "status": "concluida",
+      "total": 5.59,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 12:35:08",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 61,
+      "status": "concluida",
+      "total": 37.8,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 09:16:00",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 60,
+      "status": "concluida",
+      "total": 25.9,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 09:13:45",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 59,
+      "status": "concluida",
+      "total": 18.45,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 09:10:48",
+      "data_venda": "2026-12-09"
+    }
+  ]
+}

@@ -215,8 +215,12 @@ function montarLinhasDanfeTermico(dados = {}) {
   push(sep(cols));
 
   (dados.pagamentos || []).forEach((p) => {
-    const label = helpersDanfe().formatarFormaPagamento(p.forma_pagamento).toUpperCase();
-    push(linhaLabelValor(label, helpersDanfe().formatarMoeda(p.valor), cols));
+    const bloco = helpersDanfe().montarLinhasPagamentoCupom(p, { maiusculas: true });
+    if (bloco.parcelado) {
+      bloco.linhas.forEach((linha) => push(padRight(String(linha), cols)));
+    } else {
+      push(linhaLabelValor(bloco.label, helpersDanfe().formatarMoeda(bloco.valor), cols));
+    }
   });
   if ((dados.pagamentos || []).length) {
     push(linhaLabelValor('TOTAL PAGO', helpersDanfe().formatarMoeda(dados.totalPago), cols));
@@ -329,8 +333,14 @@ function montarHtmlTermico(linhas, dados = {}) {
     : '';
 
   const pagamentos = (dados.pagamentos || []).map((p) => {
-    const label = helpersDanfe().formatarFormaPagamento(p.forma_pagamento).toUpperCase();
-    return linhaValor(label, moeda(p.valor));
+    const bloco = helpersDanfe().montarLinhasPagamentoCupom(p, { maiusculas: true });
+    if (bloco.parcelado) {
+      return [
+        `<div class="row"><span>${escapeHtml(bloco.label)}</span><span></span></div>`,
+        `<div class="row parcelamento"><span>${escapeHtml(bloco.linhas[1])}</span><span></span></div>`
+      ].join('');
+    }
+    return linhaValor(bloco.label, moeda(bloco.valor));
   }).join('');
   const totalPago = (dados.pagamentos || []).length
     ? linhaValor('TOTAL PAGO', moeda(dados.totalPago), 'pago')

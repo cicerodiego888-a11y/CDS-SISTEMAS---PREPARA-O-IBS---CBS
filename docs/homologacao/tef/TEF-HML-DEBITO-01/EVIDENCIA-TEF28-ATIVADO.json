@@ -1,0 +1,78 @@
+{
+  "registradoEm": "2026-12-09T11:58:13.308Z",
+  "sprint": "TEF-HML-DEBITO-01",
+  "objetivo": "Preparar 5 CRT débito à vista reais (sem executar TX nesta sprint)",
+  "dll_chamada": false,
+  "vendaExecutada": false,
+  "gateGlobal": {
+    "env": "DESTAXA_REAL_TRANSACTION_ENABLED",
+    "raw": "0",
+    "normalizado": "0",
+    "habilitado": false,
+    "ambiguo": false
+  },
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+  "frase": "CONFIRMO HOMOLOGACAO TEF28 TRES VENDAS REAIS",
+  "antes": {
+    "sessaoId": "sessao_bf125bd9462d996a4808641b",
+    "status": "EXPIRADA",
+    "ativa": false,
+    "debito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 49,
+      "tefTransacaoId": 26,
+      "permitId": "permit_4dae9b9688d8734bbf2ab178",
+      "permitStatus": "CONSUMED"
+    }
+  },
+  "ativacao": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Sessão TEF-28 ativada — 3 slots liberados via permits; gates globais OFF.",
+    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "status": "ATIVA",
+    "expiraEm": "2026-12-09T19:58:13.315Z",
+    "gates": {
+      "destaxaRealTransactionEnabled": false,
+      "destaxaRealRaw": "0",
+      "estornoComercialHabilitadoNoCds": false,
+      "tef28NaoLigaGateGlobal": true,
+      "envKey": "DESTAXA_REAL_TRANSACTION_ENABLED",
+      "confirmadoGatesGlobaisOff": true
+    }
+  },
+  "depois": {
+    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "status": "ATIVA",
+    "ativa": true,
+    "expiraEm": "2026-12-09T19:58:13.315Z",
+    "debito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_857129be7f2c2625ac53bc0c",
+      "permitStatus": "ISSUED"
+    },
+    "credito": {
+      "estado": "AGUARDANDO_VINCULO",
+      "permitStatus": "ISSUED"
+    },
+    "pix": {
+      "estado": "AGUARDANDO_VINCULO",
+      "permitStatus": "ISSUED"
+    }
+  },
+  "ok": true,
+  "instrucaoOperador": {
+    "modalidade": "cartao_debito",
+    "quantidadePlanejada": 5,
+    "passos": [
+      "Feche o modal de erro e inicie VENDA NOVA (não reutilize a venda travada).",
+      "Pagamento: Cartão de débito à vista — valores diferentes e positivos (ex.: 5,59 e outros).",
+      "Confirme TEF-53 (Sim) quando o PDV pedir liberação restrita.",
+      "Aguarde pinpad / CRT Destaxa; após quitação, o PDV rearma o slot automaticamente.",
+      "Repita até completar 5 vendas. Se aparecer SLOT_QUITADO_REARMAR, feche e abra nova venda.",
+      "Não execute crédito/PIX/estorno neste roteiro."
+    ]
+  }
+}

@@ -107,6 +107,22 @@ function execAsync(sql) {
   });
 }
 
+const RE_TX_JA_ATIVA = /cannot start a transaction within a transaction/i;
+
+/**
+ * Abre BEGIN IMMEDIATE; se houver TX órfã na conexão compartilhada, faz ROLLBACK
+ * e tenta de novo (evita toast SQLITE_ERROR em segunda cobrança TEF).
+ */
+async function beginImmediateSafe() {
+  try {
+    await execAsync('BEGIN IMMEDIATE');
+  } catch (err) {
+    if (!RE_TX_JA_ATIVA.test(String(err && err.message || ''))) throw err;
+    try { await execAsync('ROLLBACK'); } catch (_) { /* ignore */ }
+    await execAsync('BEGIN IMMEDIATE');
+  }
+}
+
 function paraCentavos(valor) {
   const numero = Number(valor);
   if (!Number.isFinite(numero)) return null;
@@ -257,7 +273,7 @@ async function persistirAguardandoTef(req, res) {
       ? String(body.cpf_cnpj_nota || '').replace(/\D/g, '') || null
       : null;
 
-    await execAsync('BEGIN IMMEDIATE');
+    await beginImmediateSafe();
     let vendaId;
     try {
       const insert = await runAsync(
@@ -520,7 +536,8 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
 
     const tef = await getAsync(
       `SELECT id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente,
-              comprovante_cliente, comprovante_estabelecimento, venda_id, idempotency_key
+              comprovante_cliente, comprovante_estabelecimento, venda_id, idempotency_key,
+              parcelas
        FROM tef_transacoes WHERE id = ?`,
       [tefTransacaoId]
     );
@@ -585,7 +602,7 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
       ? 'aguardando_nao_fiscal'
       : 'quitada';
 
-    await execAsync('BEGIN IMMEDIATE');
+    await beginImmediateSafe();
     try {
       const upd = await runAsync(
         `UPDATE vendas
@@ -676,6 +693,15 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
         );
       }
 
+      // TEF-CREDITO-CUPOM-01 — espelha parcelas já gravadas no authorize (tef_transacoes)
+      // na resposta idempotente da venda (sem migration / sem alterar a TX TEF).
+      const parcelasTef = (() => {
+        const n = Math.trunc(Number(
+          tef.parcelas != null ? tef.parcelas : (body.parcelas != null ? body.parcelas : 1)
+        ));
+        return Number.isInteger(n) && n >= 1 && n <= 12 ? n : 1;
+      })();
+
       const resposta = {
         sucesso: true,
         id: vendaId,
@@ -686,6 +712,7 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
         tef_transacao_id: tefTransacaoId,
         nsu: tef.nsu || null,
         autorizacao: tef.autorizacao || null,
+        parcelas: parcelasTef,
         valor_fiscal: Number(venda.valor_fiscal || 0),
         valor_nao_fiscal: valorNaoFiscalVenda,
         total: Number(venda.total || 0),
@@ -928,7 +955,7 @@ async function cancelarVendaAguardandoTefInterno(opcoes = {}) {
   const persistirAuditoria = opcoes.persistirAuditoria === true;
   const exigirSemTefNemPagamento = opcoes.exigirSemTefNemPagamento === true;
   const encerramentoAdministrativo = opcoes.contexto === 'encerramento_administrativo';
-  await execAsync('BEGIN IMMEDIATE');
+  await beginImmediateSafe();
   try {
     const venda = await getAsync(
       `SELECT id, status, status_pagamento, status_venda, cancelada, tef_transacao_id, total, forma_pagamento

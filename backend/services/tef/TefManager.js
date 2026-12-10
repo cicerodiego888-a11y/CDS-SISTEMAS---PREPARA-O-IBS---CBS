@@ -580,11 +580,109 @@ class TefManager {
       transacaoId: String(transacaoId),
       idempotencyKey: dados.idempotency_key || null,
       vendaId: dados.venda_id != null ? dados.venda_id : null,
+      leaseId: dados.leaseId || dados.lease_id || this._continuidadeCrt?.leaseId || null,
       acao: retorno.acao || null,
       solicitadaEm: retorno.solicitadaEm || null,
       desde: new Date().toISOString(),
       sessaoHost: this._capturarSessaoNativeHost()
     };
+  }
+
+  /**
+   * Libera lease de terminal após desfecho final da continuidade CRT (99→00/negado).
+   * Corrige o caso em que autorizar() marcou MARCAR_INCONCLUSIVO no retorno 99
+   * e o /continuar aprovava sem liberar — bloqueando a próxima cobrança.
+   */
+  _liberarLeaseAposContinuidadeFinal({
+    leaseId = null,
+    transacaoId = null,
+    vendaId = null,
+    resultado = {}
+  } = {}) {
+    const {
+      obterTerminalAllocatorExistente,
+      RELEASE_REASONS
+    } = require('./terminalAllocator');
+    const id = leaseId
+      || this._continuidadeCrt?.leaseId
+      || null;
+    if (!id) {
+      return { ok: true, ignorado: true, codigo: 'TEF_LEASE_AUSENTE_NA_CONTINUIDADE' };
+    }
+
+    const allocator = obterTerminalAllocatorExistente();
+    if (!allocator) {
+      return { ok: false, codigo: 'TEF_ALLOCATOR_AUSENTE' };
+    }
+    const lease = allocator.obterLease(id);
+    if (!lease) {
+      return { ok: true, idempotente: true, codigo: 'TEF_LEASE_NAO_ENCONTRADO' };
+    }
+    if (lease.liberado) {
+      return { ok: true, idempotente: true, codigo: 'TEF_LEASE_JA_LIBERADO' };
+    }
+
+    const status = String(resultado.status || '').toLowerCase();
+    const aprovado = resultado.sucesso === true || status === tefContrato.STATUS.APROVADO;
+    const falhaConfirmada = status === tefContrato.STATUS.NEGADO
+      || status === tefContrato.STATUS.CANCELADO
+      || status === tefContrato.STATUS.ERRO
+      || (resultado.sucesso === false && resultado.inconclusivo !== true);
+
+    const vendaNum = Number(vendaId);
+    const txNum = Number(transacaoId);
+    const evidenciaOk = Number.isSafeInteger(vendaNum) && vendaNum > 0
+      && Number.isSafeInteger(txNum) && txNum > 0;
+
+    let aplicado;
+    if (lease.resultadoFinanceiroInconclusivo === true && evidenciaOk && (aprovado || falhaConfirmada)) {
+      aplicado = allocator.liberarAposReconciliacao(
+        id,
+        aprovado ? RELEASE_REASONS.SUCESSO_CONFIRMADO : RELEASE_REASONS.FALHA_CONFIRMADA,
+        {
+          verificada: true,
+          runtimeVerificado: true,
+          vendaId: vendaNum,
+          tefTransacaoId: txNum,
+          resultado: aprovado ? 'PAYMENT_CONFIRMED_LINKED' : 'CONFIRMED_DENIED'
+        }
+      );
+    } else if (aprovado || falhaConfirmada) {
+      if (lease.resultadoFinanceiroInconclusivo === true) {
+        lease.resultadoFinanceiroInconclusivo = false;
+      }
+      aplicado = allocator.liberar(
+        id,
+        aprovado ? RELEASE_REASONS.SUCESSO_CONFIRMADO : RELEASE_REASONS.FALHA_CONFIRMADA
+      );
+    } else {
+      return {
+        ok: false,
+        codigo: 'TEF_LEASE_CONTINUIDADE_AINDA_INCONCLUSIVA',
+        mensagem: 'Continuidade sem desfecho financeiro confirmado — lease permanece'
+      };
+    }
+
+    try {
+      repository.registrarLog(
+        transacaoId,
+        'MRT06_LEASE',
+        aprovado
+          ? 'Lease liberado após continuidade CRT com sucesso confirmado'
+          : 'Lease liberado após continuidade CRT com falha confirmada',
+        {
+          leaseId: id,
+          acao: 'LIBERAR',
+          motivo: aprovado
+            ? RELEASE_REASONS.SUCESSO_CONFIRMADO
+            : RELEASE_REASONS.FALHA_CONFIRMADA,
+          origem: 'continuarAutorizacao',
+          aplicado
+        }
+      );
+    } catch (_) { /* log best-effort */ }
+
+    return aplicado;
   }
 
   async _persistirSolicitacao99(transacaoId, retorno, dados = {}) {
@@ -1246,7 +1344,8 @@ class TefManager {
                         try {
                           await this._persistirSolicitacao99(transacaoId, retornoBruto, {
                             idempotency_key: dadosNormalizados.idempotency_key,
-                            venda_id: dadosNormalizados.venda_id
+                            venda_id: dadosNormalizados.venda_id,
+                            leaseId: leaseId || null
                           });
                         } catch (error) {
                           clearTimeout(timeoutId);
@@ -1269,6 +1368,10 @@ class TefManager {
                           tipoAcao: retornoBruto.acao?.tipo || null,
                           codigo: retornoBruto.codigo || '99'
                         });
+                        // Preserva leaseId na continuidade — /continuar libera no desfecho final.
+                        if (this._continuidadeCrt && leaseId) {
+                          this._continuidadeCrt.leaseId = leaseId;
+                        }
                       }
                       // MRT-42 — continuidade 99: não "concluir" o ciclo; PDV deve POST /tef/continuar
                       if (retornoBruto.requerContinuacao !== true) {
@@ -3123,9 +3226,18 @@ class TefManager {
       if (retornoBruto.requerContinuacao === true) {
         await this._persistirSolicitacao99(transacaoId, retornoBruto, {
           idempotency_key: dados.idempotency_key || transacao.idempotency_key,
-          venda_id: dados.venda_id != null ? dados.venda_id : transacao.venda_id
+          venda_id: dados.venda_id != null ? dados.venda_id : transacao.venda_id,
+          leaseId: this._continuidadeCrt?.leaseId
+            || payloadAposAdapter?.roteamento?.leaseId
+            || payloadAnterior?.roteamento?.leaseId
+            || null
         });
       }
+
+      const leaseIdContinuidade = this._continuidadeCrt?.leaseId
+        || payloadAposAdapter?.roteamento?.leaseId
+        || payloadAnterior?.roteamento?.leaseId
+        || null;
 
       if (retornoBruto.requerContinuacao !== true) {
         this._limparContinuidadeCrt(transacaoId);
@@ -3144,6 +3256,16 @@ class TefManager {
           operacao: 'CRT_CONTINUE',
           financialState: retorno.financialState,
           codigo: retorno.codigo
+        });
+        this._liberarLeaseAposContinuidadeFinal({
+          leaseId: leaseIdContinuidade,
+          transacaoId,
+          vendaId: dados.venda_id != null ? dados.venda_id : transacao.venda_id,
+          resultado: {
+            sucesso: retorno.sucesso,
+            status: retorno.status,
+            inconclusivo: retornoBruto.inconclusivo === true
+          }
         });
         if (String(cicloAdapter.provedor || adapter.nome).toLowerCase().includes('destaxa')) {
           await this._reconciliarSlotDestaxa(

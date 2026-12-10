@@ -6,14 +6,82 @@ const QRCodeService = require('../qrcode/QRCodeService');
  * Altera SOMENTE apresentação. Dados fiscais / QR / tributos inalterados.
  */
 
+/**
+ * TEF-CREDITO-CUPOM-01 — quantidade de parcelas do cartão crédito na venda.
+ * Fonte: pagamento.parcelas / tef_parcelas (persistido em tef_transacoes no authorize).
+ * Não consulta DLL/Host; não altera XML SEFAZ.
+ */
+function resolverParcelasPagamentoCupom(pagamento = {}) {
+  const bruto = pagamento.parcelas != null
+    ? pagamento.parcelas
+    : (pagamento.tef_parcelas != null
+      ? pagamento.tef_parcelas
+      : (pagamento.tef && pagamento.tef.parcelas != null ? pagamento.tef.parcelas : null));
+  if (bruto == null || bruto === '') return null;
+  const n = Math.trunc(Number(bruto));
+  return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
+}
+
+function formaEhCartaoCreditoCupom(forma) {
+  const f = String(forma || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return f.includes('credito') && !f.includes('debito');
+}
+
+/**
+ * Valor exibido em "Nx DE R$ …": floor(total/N) em centavos (última parcela
+ * absorve o resto — igual ao modal PDV).
+ */
+function valorParcelaExibicaoCupom(valorTotal, parcelas) {
+  const totalCentavos = Math.round(Number(valorTotal || 0) * 100);
+  const n = Math.trunc(Number(parcelas) || 0);
+  if (!Number.isInteger(n) || n < 2 || totalCentavos <= 0) return null;
+  return Math.floor(totalCentavos / n) / 100;
+}
+
+/**
+ * Linhas de cupom/DANFE para um pagamento.
+ * Crédito parcelado (>1): "CARTÃO CRÉDITO" + "PARCELAMENTO: Nx DE R$ …"
+ * Demais (incl. crédito 1x): "Forma: R$ …" (comportamento anterior).
+ */
+function montarLinhasPagamentoCupom(pagamento = {}, { maiusculas = false } = {}) {
+  const formaRaw = pagamento.forma_pagamento || pagamento.forma || '';
+  let label = formatarFormaPagamento(formaRaw);
+  if (maiusculas) label = String(label).toUpperCase();
+  const valor = Number(pagamento.valor || 0);
+  const parcelas = resolverParcelasPagamentoCupom(pagamento);
+  if (formaEhCartaoCreditoCupom(formaRaw) && parcelas != null && parcelas > 1) {
+    const valorParcela = valorParcelaExibicaoCupom(valor, parcelas);
+    const linhaParcelamento = valorParcela != null
+      ? `PARCELAMENTO: ${parcelas}x DE ${formatarMoeda(valorParcela)}`
+      : `PARCELAMENTO: ${parcelas}x`;
+    return {
+      parcelado: true,
+      parcelas,
+      linhas: [label, linhaParcelamento],
+      label,
+      valor,
+      textoLegado: `${label}\n${linhaParcelamento}`
+    };
+  }
+  return {
+    parcelado: false,
+    parcelas: parcelas || 1,
+    linhas: [`${label}: ${formatarMoeda(valor)}`],
+    label,
+    valor,
+    textoLegado: `${label}: ${formatarMoeda(valor)}`
+  };
+}
+
 function montarPagamentosDanfe(pagamentos) {
   if (!Array.isArray(pagamentos) || pagamentos.length === 0) {
     return '';
   }
 
-  return pagamentos.map(p => {
-    return `${formatarFormaPagamento(p.forma_pagamento)}: ${formatarMoeda(p.valor)}`;
-  }).join('\n');
+  return pagamentos.map((p) => montarLinhasPagamentoCupom(p).textoLegado).join('\n');
 }
 
 function obterPagamentosComerciaisDanfe(pagamentos = []) {
@@ -25,12 +93,22 @@ function obterPagamentosComerciaisDanfe(pagamentos = []) {
     const forma = String(p.forma_pagamento || p.forma || '').toLowerCase().trim() || 'outro';
     const valor = Number(p.valor || 0);
     if (!Number.isFinite(valor) || valor <= 0) continue;
-    mapa.set(forma, Math.round(((mapa.get(forma) || 0) + valor) * 100) / 100);
+    const parcelas = resolverParcelasPagamentoCupom(p);
+    const chave = formaEhCartaoCreditoCupom(forma) && parcelas != null && parcelas > 1
+      ? `${forma}|${parcelas}`
+      : forma;
+    const atual = mapa.get(chave) || { forma_pagamento: forma, valor: 0, parcelas: null };
+    atual.valor = Math.round((atual.valor + valor) * 100) / 100;
+    if (parcelas != null && (atual.parcelas == null || parcelas > atual.parcelas)) {
+      atual.parcelas = parcelas;
+    }
+    mapa.set(chave, atual);
   }
 
-  return Array.from(mapa.entries()).map(([forma_pagamento, valor]) => ({
-    forma_pagamento,
-    valor
+  return Array.from(mapa.values()).map((item) => ({
+    forma_pagamento: item.forma_pagamento,
+    valor: item.valor,
+    parcelas: item.parcelas != null ? item.parcelas : undefined
   }));
 }
 
@@ -233,13 +311,23 @@ function obterCodigoItem(item = {}) {
   ).trim();
 }
 
-function montarPagamentosHtml(pagamentos = []) {
+function montarPagamentosHtml(pagamentos = [], { totalPago = null } = {}) {
   if (!Array.isArray(pagamentos) || pagamentos.length === 0) return '';
-  return pagamentos.map((p) => {
-    const label = formatarFormaPagamento(p.forma_pagamento);
-    const valor = formatarMoeda(p.valor);
-    return `<div class="row"><span>${escapeHtml(label)}</span><span>${escapeHtml(valor)}</span></div>`;
-  }).join('');
+  const linhas = pagamentos.map((p) => {
+    const bloco = montarLinhasPagamentoCupom(p, { maiusculas: true });
+    if (bloco.parcelado) {
+      return [
+        `<div class="row"><span>${escapeHtml(bloco.label)}</span><span></span></div>`,
+        `<div class="row parcelamento"><span>${escapeHtml(bloco.linhas[1])}</span><span></span></div>`
+      ].join('');
+    }
+    return `<div class="row"><span>${escapeHtml(bloco.label)}</span><span>${escapeHtml(formatarMoeda(bloco.valor))}</span></div>`;
+  });
+  const titulo = '<div class="sec-title">PAGAMENTOS</div>';
+  const total = totalPago != null && Number.isFinite(Number(totalPago))
+    ? `<div class="row pago"><span>TOTAL PAGO</span><span>${escapeHtml(formatarMoeda(totalPago))}</span></div>`
+    : '';
+  return `${titulo}${linhas.join('')}${total}`;
 }
 
 function icoEmpresa() {
@@ -300,10 +388,15 @@ async function montarDadosDanfe({
     };
   });
 
-  const pagamentos = resolverPagamentosExibicaoDanfe(venda).map((p) => ({
-    forma_pagamento: p.forma_pagamento,
-    valor: Number(p.valor || 0)
-  }));
+  const pagamentos = resolverPagamentosExibicaoDanfe(venda).map((p) => {
+    const parcelas = resolverParcelasPagamentoCupom(p);
+    const item = {
+      forma_pagamento: p.forma_pagamento,
+      valor: Number(p.valor || 0)
+    };
+    if (parcelas != null) item.parcelas = parcelas;
+    return item;
+  });
 
   const valorTotalVenda = Number(venda.total ?? 0) > 0
     ? Number(venda.total)
@@ -386,7 +479,9 @@ async function gerarDanfeHtml(args = {}) {
   const itensImpressao = dados.itensOrigem || [];
   const pagamentosComerciais = dados.pagamentos;
   const textoPagamentos = montarPagamentosDanfe(pagamentosComerciais);
-  const pagamentosHtml = montarPagamentosHtml(pagamentosComerciais);
+  const pagamentosHtml = montarPagamentosHtml(pagamentosComerciais, {
+    totalPago: dados.totalPago
+  });
   const valorTotalVenda = dados.total;
   const desconto = dados.desconto;
   const nomeFantasia = dados.nomeFantasia;
@@ -505,6 +600,9 @@ async function gerarDanfeHtml(args = {}) {
     .total-box { margin: 6px 0 4px; padding: 5px 4px; border-top: 2px solid #000; border-bottom: 2px solid #000; }
     .total-box .row { font-size: ${papelMm === 58 ? '12px' : '14px'}; font-weight: 800; letter-spacing: 0.3px; }
     .pays { margin: 2px 0 4px; font-size: ${papelMm === 58 ? '9px' : '10.5px'}; }
+    .pays .sec-title { font-weight: 800; margin: 2px 0 1px; font-size: ${papelMm === 58 ? '9px' : '10.5px'}; text-transform: uppercase; }
+    .pays .parcelamento { font-weight: 600; }
+    .pays .pago { font-weight: 800; margin-top: 1px; }
     .block.muted { font-size: ${papelMm === 58 ? '8px' : '9px'}; color: var(--danfe-muted); }
     .qr { text-align: center; margin: 10px 0 8px; }
     .qr img { display: block; margin: 0 auto; width: ${papelMm === 58 ? '38mm' : '42mm'}; height: ${papelMm === 58 ? '38mm' : '42mm'}; image-rendering: pixelated; }
@@ -579,6 +677,12 @@ module.exports = {
   montarDadosDanfe,
   obterPagamentosComerciaisDanfe,
   resolverPagamentosExibicaoDanfe,
+  resolverParcelasPagamentoCupom,
+  formaEhCartaoCreditoCupom,
+  valorParcelaExibicaoCupom,
+  montarLinhasPagamentoCupom,
+  montarPagamentosHtml,
+  montarPagamentosDanfe,
   obterQuantidadeImpressao,
   obterValorImpressao,
   obterQuantidadeFiscalDanfe,

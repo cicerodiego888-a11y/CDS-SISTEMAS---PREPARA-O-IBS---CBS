@@ -125,7 +125,7 @@ async function main() {
     assert.ok(r.erros.some((e) => e.codigo === 'TEF27_CONTORNO_CLIENTE_RECUSADO'));
   });
 
-  await test('rejeita TEF14+venda86 / venda86 / valor ≠ 1,00 / PIX+EST', () => {
+  await test('rejeita TEF14+venda86 / venda86 / valor inválido / PIX+EST', () => {
     const r1 = avaliarPedidoHomologacaoTef27({
       slot_id: 'TEF27-DEBITO',
       valor_centavos: 100,
@@ -145,9 +145,19 @@ async function main() {
     });
     assert.ok(r2.erros.some((e) => e.codigo === 'TEF27_VENDA_PROIBIDA'));
 
-    const r3 = avaliarPedidoHomologacaoTef27({
+    // TEF-HML-VALOR-01: 200 centavos é válido; zero/negativo continuam fora do escopo.
+    const r3ok = avaliarPedidoHomologacaoTef27({
       slot_id: 'TEF27-DEBITO',
       valor_centavos: 200,
+      confirmacao_manual_operador: true,
+      fase: 'PAGAMENTO',
+      venda_id: 10002
+    });
+    assert.ok(!r3ok.erros.some((e) => e.codigo === 'TEF27_VALOR_FORA_DO_ESCOPO'));
+
+    const r3 = avaliarPedidoHomologacaoTef27({
+      slot_id: 'TEF27-DEBITO',
+      valor_centavos: 0,
       confirmacao_manual_operador: true,
       fase: 'PAGAMENTO'
     });

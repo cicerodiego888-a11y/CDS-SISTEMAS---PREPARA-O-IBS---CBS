@@ -10,8 +10,9 @@
 
 const {
   ERROS,
-  VALOR_HOMOLOGACAO_CENTAVOS,
-  AMBIENTE_TRANSACAO_REAL
+  AMBIENTE_TRANSACAO_REAL,
+  ehValorHomologacaoCentavosValido,
+  mensagemValorHomologacaoInvalido
 } = require('./destaxaConstantes');
 const { normalizarTipoTef } = require('../tefFluxoPagamento');
 
@@ -24,7 +25,7 @@ function modalidadeHomologacaoDebitoPermitida(tipoPdv) {
 }
 
 /**
- * Valida o envelope operacional da homologação de débito R$1,00.
+ * Valida o envelope operacional da homologação de débito (valor variável positivo).
  * Não chama DLL / NativeHost / adquirente.
  *
  * @returns {{ ok: true, tipoNormalizado: string, valorCentavos: number }
@@ -54,18 +55,11 @@ function validarContextoHomologacaoDebito({
     };
   }
 
-  if (valorCentavos == null || !Number.isSafeInteger(valorCentavos)) {
+  if (!ehValorHomologacaoCentavosValido(valorCentavos)) {
     return {
       ok: false,
       codigo: ERROS.DESTAXA_VALOR_NAO_PERMITIDO,
-      mensagem: 'Valor de homologação inválido ou ausente'
-    };
-  }
-  if (valorCentavos !== VALOR_HOMOLOGACAO_CENTAVOS) {
-    return {
-      ok: false,
-      codigo: ERROS.DESTAXA_VALOR_NAO_PERMITIDO,
-      mensagem: `Homologação Destaxa real aceita somente ${VALOR_HOMOLOGACAO_CENTAVOS} centavos (R$1,00)`
+      mensagem: mensagemValorHomologacaoInvalido(valorCentavos)
     };
   }
 

@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "checks": {
+    "grupos": "PASSOU",
+    "icmsTot": "PASSOU",
+    "formulasSefaz": "PASSOU",
+    "descontosTotais": "PASSOU",
+    "pagamentos": "PASSOU",
+    "troco": "PASSOU_SEM_TROCO",
+    "assinatura": "ADIADO_PRE_ASSINATURA",
+    "schema": {
+      "ok": true,
+      "status": "XSD_OK_SEM_ASSINATURA",
+      "erros": [
+        "O elemento 'NFe' no espaço para nome 'http://www.portalfiscal.inf.br/nfe' apresenta conteúdo incompleto. Lista de possíveis elementos esperados: 'infNFeSupl' no espaço para nome 'http://www.portalfiscal.inf.br/nfe'  bem como 'Signature' no espaço para nome 'http://www.w3.org/2000/09/xmldsig#'."
+      ],
+      "ferramenta": "dotnet/System.Xml.Schema"
+    }
+  }
+}

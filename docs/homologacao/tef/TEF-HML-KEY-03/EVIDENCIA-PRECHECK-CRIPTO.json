@@ -1,0 +1,41 @@
+{
+  "sprint": "TEF-HML-KEY-03",
+  "geradoEm": "2026-12-09T11:48:00.000Z",
+  "ok": true,
+  "code": "PRECHECK_CRIPTO_OK",
+  "harness": "docs/homologacao/tef/TEF-HML-KEY-02/precheck-cripto-isolado.js",
+  "electron": "22.3.27",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-erp",
+  "storePath": "C:\\ProgramData\\MercantilFiscal\\dados\\.tef-signing-key.v1",
+  "storeSha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060",
+  "storeShaPrefixOk": true,
+  "storeShaExactOk": true,
+  "safeStorageAvailable": true,
+  "fingerprintSha16": "abfd6c4be7598aa8",
+  "fingerprintMatch": true,
+  "fingerprintMethod": "sha256-decrypted-key-bytes-truncated-16",
+  "publicKeyPrefix": "MCowBQYDK2VwAyEAhtcMixA/tzucv4GD",
+  "publicKeyLen": 60,
+  "synthetic": {
+    "signed": true,
+    "validated": true,
+    "persisted": false,
+    "eventType": "TEF_RECONCILIACAO_LIBERADA",
+    "financialState": "INEXISTENT",
+    "resultStatus": "nao_realizada"
+  },
+  "encerradoImediatamente": true,
+  "secretExported": false,
+  "operationalComponents": {
+    "npmStart": false,
+    "electronErpPdv": false,
+    "backendServer": false,
+    "tefManager": false,
+    "nativeHost": false,
+    "vsPagueClient": false,
+    "dllDestaxa": false,
+    "gatesPermitsLeasesSessions": false,
+    "transacoesEstornos": false
+  },
+  "nota": "Segredo e material privado não exportados. Payload sintético apenas em memória."
+}

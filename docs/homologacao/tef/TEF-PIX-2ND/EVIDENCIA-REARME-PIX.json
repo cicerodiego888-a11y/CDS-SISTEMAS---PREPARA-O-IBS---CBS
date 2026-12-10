@@ -1,0 +1,40 @@
+{
+  "registradoEm": "2026-12-09T17:25:48.909Z",
+  "sprint": "TEF-PIX-2ND",
+  "dll_chamada": false,
+  "vendaExecutada": false,
+  "antes": {
+    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "status": "ATIVA",
+    "pix": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 76,
+      "tefTransacaoId": 43,
+      "permitId": "permit_6579133d42005093b8f16a70",
+      "permitStatus": "CONSUMED",
+      "resultado": "CONFIRMADO",
+      "devolucaoStatus": "ISSUED",
+      "elegivelRearme": true
+    }
+  },
+  "rearme": {
+    "ok": true,
+    "codigo": null,
+    "mensagem": "Slot TEF27-PIX rearmado para nova cobrança (permit novo; cobrança anterior arquivada)."
+  },
+  "depois": {
+    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "status": "ATIVA",
+    "pix": {
+      "estado": "AGUARDANDO_VINCULO",
+      "vendaId": null,
+      "tefTransacaoId": null,
+      "permitId": "permit_e71ddbd8d6bd384f7955fb67",
+      "permitStatus": "ISSUED",
+      "resultado": null,
+      "devolucaoStatus": "ISSUED",
+      "elegivelRearme": false
+    }
+  },
+  "ok": true
+}

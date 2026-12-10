@@ -504,6 +504,149 @@ router.get('/homologacao-tef28/driver-est/diagnostico', verificarToken, async (r
   }
 });
 
+/**
+ * Libera lease de terminal após pagamento já confirmado no banco
+ * (ex.: CRT com continuidade 99 que ficou MARCAR_INCONCLUSIVO).
+ * Não executa CRT/EST/DLL. Exige venda+transação aprovadas correlacionadas.
+ */
+router.post('/terminal/liberar-lease-pos-pagamento', autorizarCancelamentoTef, async (req, res) => {
+  try {
+    const {
+      obterTerminalAllocatorExistente,
+      RELEASE_REASONS
+    } = require('../services/tef/terminalAllocator');
+    const repository = require('../services/tef/tefRepository');
+    const leaseId = String(req.body?.lease_id || req.body?.leaseId || '').trim();
+    const tefTransacaoId = Number(req.body?.tef_transacao_id || req.body?.transacao_id);
+    const vendaIdBody = req.body?.venda_id != null ? Number(req.body.venda_id) : null;
+
+    if (!leaseId || !Number.isSafeInteger(tefTransacaoId) || tefTransacaoId <= 0) {
+      return res.status(400).json({
+        ok: false,
+        codigo: 'TEF_LEASE_LIBERACAO_PARAMETRO',
+        mensagem: 'Informe lease_id e tef_transacao_id válidos.',
+        dll_chamada: false
+      });
+    }
+
+    const transacao = await new Promise((resolve, reject) => {
+      db.get('SELECT id, venda_id, status, tipo, valor FROM tef_transacoes WHERE id = ?',
+        [tefTransacaoId],
+        (err, row) => (err ? reject(err) : resolve(row || null)));
+    });
+    if (!transacao) {
+      return res.status(404).json({
+        ok: false,
+        codigo: 'TEF_TRANSACAO_NAO_ENCONTRADA',
+        dll_chamada: false
+      });
+    }
+    const status = String(transacao.status || '').toLowerCase();
+    if (status !== 'aprovado' && status !== 'negado' && status !== 'cancelado') {
+      return res.status(409).json({
+        ok: false,
+        codigo: 'TEF_LEASE_LIBERACAO_STATUS_INVALIDO',
+        mensagem: `Transação ${tefTransacaoId} status=${transacao.status} — só libera com desfecho confirmado.`,
+        dll_chamada: false
+      });
+    }
+    const vendaId = vendaIdBody != null ? vendaIdBody : Number(transacao.venda_id);
+    if (!Number.isSafeInteger(vendaId) || vendaId <= 0) {
+      return res.status(409).json({
+        ok: false,
+        codigo: 'TEF_LEASE_LIBERACAO_SEM_VENDA',
+        mensagem: 'Liberação exige venda_id correlacionada.',
+        dll_chamada: false
+      });
+    }
+    if (transacao.venda_id != null && Number(transacao.venda_id) !== vendaId) {
+      return res.status(409).json({
+        ok: false,
+        codigo: 'TEF_LEASE_LIBERACAO_VENDA_DIVERGENTE',
+        dll_chamada: false
+      });
+    }
+
+    const allocator = obterTerminalAllocatorExistente();
+    if (!allocator) {
+      return res.status(503).json({
+        ok: false,
+        codigo: 'TEF_ALLOCATOR_AUSENTE',
+        mensagem: 'Allocator ainda não inicializado neste processo.',
+        dll_chamada: false
+      });
+    }
+    const lease = allocator.obterLease(leaseId);
+    if (!lease) {
+      return res.json({
+        ok: true,
+        idempotente: true,
+        codigo: 'TEF_LEASE_NAO_ENCONTRADO',
+        mensagem: 'Lease não está na memória deste processo (já liberado ou reinício).',
+        dll_chamada: false
+      });
+    }
+    if (lease.liberado) {
+      return res.json({
+        ok: true,
+        idempotente: true,
+        codigo: 'TEF_LEASE_JA_LIBERADO',
+        dll_chamada: false
+      });
+    }
+
+    const aprovado = status === 'aprovado';
+    const out = allocator.liberarAposReconciliacao(
+      leaseId,
+      aprovado ? RELEASE_REASONS.SUCESSO_CONFIRMADO : RELEASE_REASONS.FALHA_CONFIRMADA,
+      {
+        verificada: true,
+        runtimeVerificado: true,
+        vendaId,
+        tefTransacaoId,
+        resultado: aprovado ? 'PAYMENT_CONFIRMED_LINKED' : 'CONFIRMED_DENIED'
+      }
+    );
+
+    try {
+      repository.registrarLog(
+        tefTransacaoId,
+        'MRT06_LEASE',
+        'Lease liberado via POST /tef/terminal/liberar-lease-pos-pagamento',
+        { leaseId, vendaId, aplicado: out, operador: req.user?.username || null }
+      );
+    } catch (_) { /* best-effort */ }
+
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'liberar_lease_pos_pagamento',
+      referencia_tipo: 'tef_transacao',
+      referencia_id: tefTransacaoId,
+      detalhes: { ok: out.ok === true, leaseId, vendaId, codigo: out.codigo || null },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+
+    return res.status(out.ok ? 200 : 409).json({
+      ok: out.ok === true,
+      ...out,
+      leaseId,
+      tef_transacao_id: tefTransacaoId,
+      venda_id: vendaId,
+      dll_chamada: false,
+      transactionAttempted: false
+    });
+  } catch (error) {
+    return res.status(500).json({
+      ok: false,
+      codigo: 'TEF_LEASE_LIBERACAO_ERRO',
+      mensagem: error.message,
+      dll_chamada: false
+    });
+  }
+});
+
 router.get('/homologacao-tef28/estado-runtime-readonly', verificarToken, (req, res) => {
   const capturadoEm = new Date().toISOString();
   try {
@@ -1020,9 +1163,10 @@ router.post('/homologacao-tef27/avaliar', verificarToken, (req, res) => {
 router.get('/homologacao-tef28/status', verificarToken, (req, res) => {
   try {
     const {
-      inspecionarSessaoTef28
+      inspecionarSessaoTef28SomenteLeitura
     } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
-    res.json({ sucesso: true, ...inspecionarSessaoTef28() });
+    // Somente leitura: evita lock/sleepSync no processo Electron (UI congela).
+    res.json({ sucesso: true, ...inspecionarSessaoTef28SomenteLeitura() });
   } catch (error) {
     res.status(500).json({ sucesso: false, error: error.message, dll_chamada: false });
   }
@@ -1120,6 +1264,55 @@ router.post('/homologacao-tef28/liberar-vinculo-pre-tx', verificarToken, (req, r
       codigo: error.codigo || 'TEF28_LIBERACAO_PRE_TX_ERRO',
       dll_chamada: false,
       tx_start: false
+    });
+  }
+});
+
+/**
+ * Restaura PAGAMENTO CONSUMED sem TX (recusa pré-TX) → ISSUED + PRONTO_PAGAMENTO.
+ * Sem DLL / TX_START. Permite 2º PIX após falha de validação do ciclo.
+ */
+router.post('/homologacao-tef28/restaurar-pagamento-pre-tx', verificarToken, (req, res) => {
+  try {
+    const {
+      restaurarPermitPagamentoPreTxAtomico
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    if (body.confirmacao_manual_operador !== true) {
+      return res.status(400).json({
+        sucesso: false,
+        ok: false,
+        codigo: 'TEF28_CONFIRMACAO_MANUAL_OBRIGATORIA',
+        mensagem: 'confirmacao_manual_operador=true é obrigatória.',
+        dll_chamada: false
+      });
+    }
+    const out = restaurarPermitPagamentoPreTxAtomico({
+      slot_id: body.slot_id || body.tef28_slot_id || 'TEF27-PIX',
+      motivo: body.motivo || 'PDV_RESTAURA_PAGAMENTO_PRE_TX'
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_restaurar_pagamento_pre_tx',
+      referencia_tipo: 'tef28_slot',
+      referencia_id: null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        slot_id: body.slot_id || body.tef28_slot_id || 'TEF27-PIX',
+        dll_chamada: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    return res.status(out.ok ? 200 : 409).json({ sucesso: out.ok === true, ...out });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      ok: false,
+      error: error.message,
+      dll_chamada: false
     });
   }
 });

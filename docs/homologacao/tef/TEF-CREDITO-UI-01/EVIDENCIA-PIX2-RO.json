@@ -1,0 +1,1111 @@
+{
+  "registradoEm": "2026-12-09T17:23:55.109Z",
+  "db": "C:\\ProgramData\\MercantilFiscal\\dados\\mercadao.db",
+  "dbExists": true,
+  "transacoesRecentes": [
+    {
+      "id": 43,
+      "venda_id": 76,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "27127",
+      "autorizacao": "a3a5146d11ab4c6e8f10a3e58dab6d80",
+      "codigo_transacao": "op_f2df7e2ba3dd_67136c9fbd6921b2",
+      "idempotency_key": "pdv-op-7f86d5b4-e4f0-4fdf-b2b5-7d7707463012",
+      "criado_em": "2026-12-09 17:20:41",
+      "atualizado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 42,
+      "venda_id": 75,
+      "tipo": "cartao_credito",
+      "valor": 1,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3194",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_9f69edba9902_f5467efda5fe31b3",
+      "idempotency_key": "pdv-op-634b6687-a959-4769-93f6-4fdf9517219a",
+      "criado_em": "2026-12-09 17:18:37",
+      "atualizado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 41,
+      "venda_id": 72,
+      "tipo": "cartao_credito",
+      "valor": 37.5,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3193",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_6fabd692ebfd_2cbab0502a4be920",
+      "idempotency_key": "pdv-op-a75a9df5-5b6d-43e7-b21b-22fb4bcfd4d4",
+      "criado_em": "2026-12-09 16:18:53",
+      "atualizado_em": "2026-12-09 16:19:05"
+    },
+    {
+      "id": 40,
+      "venda_id": 71,
+      "tipo": "cartao_credito",
+      "valor": 23.95,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3192",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_90bf2f301c14_99faa4401e1719f8",
+      "idempotency_key": "pdv-op-6b1ff82b-728b-47a6-8a7e-a623b51ff7e9",
+      "criado_em": "2026-12-09 16:15:43",
+      "atualizado_em": "2026-12-09 16:15:59"
+    },
+    {
+      "id": 39,
+      "venda_id": 70,
+      "tipo": "cartao_credito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3191",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_10cea3f265c3_dd1156e204db44a0",
+      "idempotency_key": "pdv-op-7590c872-6a89-4987-a51b-eeefdb2fdb34",
+      "criado_em": "2026-12-09 16:06:50",
+      "atualizado_em": "2026-12-09 16:07:10"
+    },
+    {
+      "id": 38,
+      "venda_id": 69,
+      "tipo": "cartao_credito",
+      "valor": 12.37,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3190",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_e90af390b377_65ea823bffb02df2",
+      "idempotency_key": "pdv-op-c118f331-c861-4456-a1d1-f86e642b842a",
+      "criado_em": "2026-12-09 16:03:59",
+      "atualizado_em": "2026-12-09 16:04:18"
+    },
+    {
+      "id": 37,
+      "venda_id": 67,
+      "tipo": "cartao_credito",
+      "valor": 5.99,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3186",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_7958f76b7f78_a9e492581eabb4fa",
+      "idempotency_key": "pdv-op-28645e9f-471e-4358-bd4a-9ce73af0178d",
+      "criado_em": "2026-12-09 15:49:29",
+      "atualizado_em": "2026-12-09 15:49:49"
+    },
+    {
+      "id": 36,
+      "venda_id": 66,
+      "tipo": "cartao_debito",
+      "valor": 37.8,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3183",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_5c79c408a543_628aeb622dbe2742",
+      "idempotency_key": "pdv-op-5fa77d65-e325-427a-984c-168db366416f",
+      "criado_em": "2026-12-09 15:47:21",
+      "atualizado_em": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 35,
+      "venda_id": 65,
+      "tipo": "cartao_debito",
+      "valor": 25.9,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3182",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_2028646695fa_b0c1c58b59c8f88a",
+      "idempotency_key": "pdv-op-8c7b15cf-e9a4-4267-aab3-d38c53dba842",
+      "criado_em": "2026-12-09 15:45:07",
+      "atualizado_em": "2026-12-09 15:45:24"
+    },
+    {
+      "id": 34,
+      "venda_id": 64,
+      "tipo": "cartao_debito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3181",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_e60f9f3a1129_7063321494eaa917",
+      "idempotency_key": "pdv-op-946a7210-d1c8-4afd-b7b9-748f6991d961",
+      "criado_em": "2026-12-09 15:42:27",
+      "atualizado_em": "2026-12-09 15:42:40"
+    },
+    {
+      "id": 33,
+      "venda_id": 63,
+      "tipo": "cartao_debito",
+      "valor": 12.37,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3180",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_7eb04da52ddf_e1a6755042e21de9",
+      "idempotency_key": "pdv-op-f98fd7ae-f3cc-427b-bdff-6e06fc159897",
+      "criado_em": "2026-12-09 15:38:06",
+      "atualizado_em": "2026-12-09 15:38:20"
+    },
+    {
+      "id": 32,
+      "venda_id": 62,
+      "tipo": "cartao_debito",
+      "valor": 5.59,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "nsu": "3179",
+      "autorizacao": "211139",
+      "codigo_transacao": "op_4f2ac836bbf8_35975a83bd59d754",
+      "idempotency_key": "pdv-op-143538e9-4a22-4933-ab51-831b21a98b72",
+      "criado_em": "2026-12-09 15:35:13",
+      "atualizado_em": "2026-12-09 15:35:33"
+    }
+  ],
+  "vendasRecentes": [
+    {
+      "id": 77,
+      "status": "aguardando_pagamento",
+      "total": 10.5,
+      "forma_pagamento": "pix_tef",
+      "created_at": "2026-12-09 14:22:35",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 76,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "pix",
+      "created_at": "2026-12-09 14:20:36",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 75,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 14:18:32",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 74,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "dinheiro",
+      "created_at": "2026-12-09 17:16:06",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 73,
+      "status": "concluida",
+      "total": 1,
+      "forma_pagamento": "dinheiro",
+      "created_at": "2026-12-09 17:11:47",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 72,
+      "status": "concluida",
+      "total": 37.5,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 13:18:51",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 71,
+      "status": "concluida",
+      "total": 23.95,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 13:15:41",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 70,
+      "status": "concluida",
+      "total": 18.45,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 13:06:46",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 69,
+      "status": "concluida",
+      "total": 12.37,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 13:03:49",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 68,
+      "status": "aguardando_pagamento",
+      "total": 12.37,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 12:54:36",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 67,
+      "status": "concluida",
+      "total": 5.99,
+      "forma_pagamento": "cartao_credito",
+      "created_at": "2026-12-09 12:49:26",
+      "data_venda": "2026-12-09"
+    },
+    {
+      "id": 66,
+      "status": "concluida",
+      "total": 37.8,
+      "forma_pagamento": "cartao_debito",
+      "created_at": "2026-12-09 12:47:19",
+      "data_venda": "2026-12-09"
+    }
+  ],
+  "logsRecentes": [
+    {
+      "id": 847,
+      "transacao_id": 43,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 17:21:59"
+    },
+    {
+      "id": 846,
+      "transacao_id": 43,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "criado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 845,
+      "transacao_id": 43,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 844,
+      "transacao_id": 43,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+      "criado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 843,
+      "transacao_id": 43,
+      "tipo": "RETORNO",
+      "mensagem": "Transacao aprovada.",
+      "criado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 842,
+      "transacao_id": 43,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "criado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 841,
+      "transacao_id": 43,
+      "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+      "mensagem": "Evidências do retorno 00 persistidas antes do finalize",
+      "criado_em": "2026-12-09 17:21:57"
+    },
+    {
+      "id": 840,
+      "transacao_id": 43,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:21:57"
+    },
+    {
+      "id": 839,
+      "transacao_id": 43,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:21:57"
+    },
+    {
+      "id": 838,
+      "transacao_id": 43,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:21:57"
+    },
+    {
+      "id": 837,
+      "transacao_id": 43,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:20:51"
+    },
+    {
+      "id": 836,
+      "transacao_id": 43,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:20:51"
+    },
+    {
+      "id": 835,
+      "transacao_id": 43,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:20:51"
+    },
+    {
+      "id": 834,
+      "transacao_id": 43,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:20:45"
+    },
+    {
+      "id": 833,
+      "transacao_id": 43,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:20:45"
+    },
+    {
+      "id": 832,
+      "transacao_id": 43,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:20:45"
+    },
+    {
+      "id": 831,
+      "transacao_id": 43,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "2026-12-09 17:20:41"
+    },
+    {
+      "id": 830,
+      "transacao_id": 42,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 17:18:54"
+    },
+    {
+      "id": 829,
+      "transacao_id": 42,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "criado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 828,
+      "transacao_id": 42,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 827,
+      "transacao_id": 42,
+      "tipo": "DECISAO_RETRY",
+      "mensagem": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+      "criado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 826,
+      "transacao_id": 42,
+      "tipo": "RETORNO",
+      "mensagem": "Transacao aprovada",
+      "criado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 825,
+      "transacao_id": 42,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "criado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 824,
+      "transacao_id": 42,
+      "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+      "mensagem": "Evidências do retorno 00 persistidas antes do finalize",
+      "criado_em": "2026-12-09 17:18:51"
+    },
+    {
+      "id": 823,
+      "transacao_id": 42,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:18:50"
+    },
+    {
+      "id": 822,
+      "transacao_id": 42,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:18:50"
+    },
+    {
+      "id": 821,
+      "transacao_id": 42,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:18:50"
+    },
+    {
+      "id": 820,
+      "transacao_id": 42,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:18:48"
+    },
+    {
+      "id": 819,
+      "transacao_id": 42,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:18:48"
+    },
+    {
+      "id": 818,
+      "transacao_id": 42,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:18:48"
+    },
+    {
+      "id": 817,
+      "transacao_id": 42,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:18:47"
+    },
+    {
+      "id": 816,
+      "transacao_id": 42,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:18:47"
+    },
+    {
+      "id": 815,
+      "transacao_id": 42,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:18:47"
+    },
+    {
+      "id": 814,
+      "transacao_id": 42,
+      "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+      "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+      "criado_em": "2026-12-09 17:18:41"
+    },
+    {
+      "id": 813,
+      "transacao_id": 42,
+      "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+      "mensagem": "Resposta de continuidade persistida",
+      "criado_em": "2026-12-09 17:18:41"
+    },
+    {
+      "id": 812,
+      "transacao_id": 42,
+      "tipo": "MRT39_SOLICITACAO_99",
+      "mensagem": "Solicitação 99/OPCAO persistida",
+      "criado_em": "2026-12-09 17:18:41"
+    },
+    {
+      "id": 811,
+      "transacao_id": 42,
+      "tipo": "INICIO",
+      "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+      "criado_em": "2026-12-09 17:18:37"
+    },
+    {
+      "id": 810,
+      "transacao_id": 41,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 16:19:06"
+    },
+    {
+      "id": 809,
+      "transacao_id": 41,
+      "tipo": "MRT06_LEASE",
+      "mensagem": "Resultado financeiro confirmado (sucesso)",
+      "criado_em": "2026-12-09 16:19:05"
+    },
+    {
+      "id": 808,
+      "transacao_id": 41,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 16:19:05"
+    }
+  ],
+  "logsErro": [
+    {
+      "id": 847,
+      "transacao_id": 43,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 17:21:59"
+    },
+    {
+      "id": 845,
+      "transacao_id": 43,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 830,
+      "transacao_id": 42,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 17:18:54"
+    },
+    {
+      "id": 828,
+      "transacao_id": 42,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 810,
+      "transacao_id": 41,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 16:19:06"
+    },
+    {
+      "id": 808,
+      "transacao_id": 41,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 16:19:05"
+    },
+    {
+      "id": 790,
+      "transacao_id": 40,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 16:16:01"
+    },
+    {
+      "id": 789,
+      "transacao_id": 40,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 16:15:59"
+    },
+    {
+      "id": 764,
+      "transacao_id": 39,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 16:07:12"
+    },
+    {
+      "id": 763,
+      "transacao_id": 39,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 16:07:11"
+    },
+    {
+      "id": 738,
+      "transacao_id": 38,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 16:04:20"
+    },
+    {
+      "id": 736,
+      "transacao_id": 38,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 16:04:18"
+    },
+    {
+      "id": 718,
+      "transacao_id": 37,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 15:49:50"
+    },
+    {
+      "id": 717,
+      "transacao_id": 37,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 15:49:49"
+    },
+    {
+      "id": 693,
+      "transacao_id": 36,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 15:47:35"
+    },
+    {
+      "id": 691,
+      "transacao_id": 36,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 673,
+      "transacao_id": 35,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 15:45:26"
+    },
+    {
+      "id": 671,
+      "transacao_id": 35,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 15:45:24"
+    },
+    {
+      "id": 653,
+      "transacao_id": 34,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 15:42:41"
+    },
+    {
+      "id": 651,
+      "transacao_id": 34,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 15:42:40"
+    },
+    {
+      "id": 633,
+      "transacao_id": 33,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 15:38:21"
+    },
+    {
+      "id": 631,
+      "transacao_id": 33,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 15:38:20"
+    },
+    {
+      "id": 613,
+      "transacao_id": 32,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 15:35:35"
+    },
+    {
+      "id": 611,
+      "transacao_id": 32,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 15:35:33"
+    },
+    {
+      "id": 593,
+      "transacao_id": 31,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 12:16:24"
+    },
+    {
+      "id": 591,
+      "transacao_id": 31,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 12:16:23"
+    },
+    {
+      "id": 573,
+      "transacao_id": 30,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 12:14:01"
+    },
+    {
+      "id": 571,
+      "transacao_id": 30,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 12:14:00"
+    },
+    {
+      "id": 553,
+      "transacao_id": 29,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 12:11:18"
+    },
+    {
+      "id": 551,
+      "transacao_id": 29,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 12:11:16"
+    },
+    {
+      "id": 518,
+      "transacao_id": 28,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 12:05:12"
+    },
+    {
+      "id": 516,
+      "transacao_id": 28,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 12:05:11"
+    },
+    {
+      "id": 495,
+      "transacao_id": 27,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 11:59:45"
+    },
+    {
+      "id": 493,
+      "transacao_id": 27,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 11:59:43"
+    },
+    {
+      "id": 474,
+      "transacao_id": 26,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 00:59:16"
+    },
+    {
+      "id": 472,
+      "transacao_id": 26,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 00:59:16"
+    },
+    {
+      "id": 451,
+      "transacao_id": 25,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 00:58:18"
+    },
+    {
+      "id": 449,
+      "transacao_id": 25,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 00:58:17"
+    },
+    {
+      "id": 428,
+      "transacao_id": null,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após cancelamento_venda: NOT_VERIFIABLE",
+      "criado_em": "2026-12-09 00:55:39"
+    },
+    {
+      "id": 427,
+      "transacao_id": null,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após cancelamento_venda: NOT_VERIFIABLE",
+      "criado_em": "2026-12-09 00:55:39"
+    },
+    {
+      "id": 425,
+      "transacao_id": null,
+      "tipo": "ERRO_TIMEOUT",
+      "mensagem": "Timeout de 120000ms excedido na operação TEF",
+      "criado_em": "2026-12-09 00:44:06"
+    },
+    {
+      "id": 422,
+      "transacao_id": 23,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 00:39:32"
+    },
+    {
+      "id": 420,
+      "transacao_id": 23,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 00:39:32"
+    },
+    {
+      "id": 396,
+      "transacao_id": 22,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 00:27:37"
+    },
+    {
+      "id": 394,
+      "transacao_id": 22,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 00:27:37"
+    },
+    {
+      "id": 376,
+      "transacao_id": 21,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 00:20:41"
+    },
+    {
+      "id": 374,
+      "transacao_id": 21,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 00:20:41"
+    },
+    {
+      "id": 350,
+      "transacao_id": 20,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-09 00:12:31"
+    },
+    {
+      "id": 348,
+      "transacao_id": 20,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática de slot: CONCLUIDA",
+      "criado_em": "2026-12-09 00:12:31"
+    },
+    {
+      "id": 330,
+      "transacao_id": 19,
+      "tipo": "TEF28_SLOT_RECOVERY",
+      "mensagem": "Reconciliação automática após confirmacao_comercial: AVALIADA",
+      "criado_em": "2026-12-08 23:58:10"
+    }
+  ],
+  "pixPendentes": [
+    {
+      "id": 43,
+      "venda_id": 76,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 17:20:41",
+      "atualizado_em": "2026-12-09 17:21:58"
+    },
+    {
+      "id": 42,
+      "venda_id": 75,
+      "tipo": "cartao_credito",
+      "valor": 1,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 17:18:37",
+      "atualizado_em": "2026-12-09 17:18:53"
+    },
+    {
+      "id": 41,
+      "venda_id": 72,
+      "tipo": "cartao_credito",
+      "valor": 37.5,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 16:18:53",
+      "atualizado_em": "2026-12-09 16:19:05"
+    },
+    {
+      "id": 40,
+      "venda_id": 71,
+      "tipo": "cartao_credito",
+      "valor": 23.95,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 16:15:43",
+      "atualizado_em": "2026-12-09 16:15:59"
+    },
+    {
+      "id": 39,
+      "venda_id": 70,
+      "tipo": "cartao_credito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 16:06:50",
+      "atualizado_em": "2026-12-09 16:07:10"
+    },
+    {
+      "id": 38,
+      "venda_id": 69,
+      "tipo": "cartao_credito",
+      "valor": 12.37,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 16:03:59",
+      "atualizado_em": "2026-12-09 16:04:18"
+    },
+    {
+      "id": 37,
+      "venda_id": 67,
+      "tipo": "cartao_credito",
+      "valor": 5.99,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 15:49:29",
+      "atualizado_em": "2026-12-09 15:49:49"
+    },
+    {
+      "id": 36,
+      "venda_id": 66,
+      "tipo": "cartao_debito",
+      "valor": 37.8,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 15:47:21",
+      "atualizado_em": "2026-12-09 15:47:34"
+    },
+    {
+      "id": 35,
+      "venda_id": 65,
+      "tipo": "cartao_debito",
+      "valor": 25.9,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 15:45:07",
+      "atualizado_em": "2026-12-09 15:45:24"
+    },
+    {
+      "id": 34,
+      "venda_id": 64,
+      "tipo": "cartao_debito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 15:42:27",
+      "atualizado_em": "2026-12-09 15:42:40"
+    },
+    {
+      "id": 33,
+      "venda_id": 63,
+      "tipo": "cartao_debito",
+      "valor": 12.37,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 15:38:06",
+      "atualizado_em": "2026-12-09 15:38:20"
+    },
+    {
+      "id": 32,
+      "venda_id": 62,
+      "tipo": "cartao_debito",
+      "valor": 5.59,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 15:35:13",
+      "atualizado_em": "2026-12-09 15:35:33"
+    },
+    {
+      "id": 31,
+      "venda_id": 61,
+      "tipo": "cartao_debito",
+      "valor": 37.8,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 12:16:10",
+      "atualizado_em": "2026-12-09 12:16:23"
+    },
+    {
+      "id": 30,
+      "venda_id": 60,
+      "tipo": "cartao_debito",
+      "valor": 25.9,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 12:13:47",
+      "atualizado_em": "2026-12-09 12:14:00"
+    },
+    {
+      "id": 29,
+      "venda_id": 59,
+      "tipo": "cartao_debito",
+      "valor": 18.45,
+      "status": "aprovado",
+      "provedor": "destaxa",
+      "criado_em": "2026-12-09 12:10:50",
+      "atualizado_em": "2026-12-09 12:11:16"
+    }
+  ],
+  "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
+  "ledgerExists": true,
+  "tef28": {
+    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "status": "ATIVA",
+    "ativa": true,
+    "pix": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 76,
+      "tefTransacaoId": 43,
+      "pag": {
+        "permitId": "permit_6579133d42005093b8f16a70",
+        "slotId": "TEF27-PIX",
+        "fase": "PAGAMENTO",
+        "modalidade": "pix",
+        "operacao": "PIX",
+        "valorCentavos": 100,
+        "status": "CONSUMED",
+        "emitidoEm": "2026-12-09T11:58:13.316Z",
+        "consumidoEm": "2026-12-09T17:20:41.764Z",
+        "resultado": "CONFIRMADO",
+        "bloqueadoMotivo": null,
+        "resultadoEm": "2026-12-09T17:21:58.476Z",
+        "resultadoMensagem": "Resultado derivado de transação TEF persistida pelo TefManager."
+      },
+      "dev": {
+        "permitId": "permit_cd805daf4f900bea5f2adb32",
+        "slotId": "TEF27-PIX",
+        "fase": "DEVOLUCAO_PIX",
+        "modalidade": "pix",
+        "operacao": "DEVOLUCAO_PIX",
+        "valorCentavos": 100,
+        "status": "ISSUED",
+        "emitidoEm": "2026-12-09T11:58:13.316Z",
+        "consumidoEm": null,
+        "resultado": null,
+        "bloqueadoMotivo": null
+      }
+    },
+    "credito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 75,
+      "pagStatus": "CONSUMED",
+      "pagResultado": "CONFIRMADO"
+    },
+    "debito": {
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 66,
+      "pagStatus": "CONSUMED",
+      "pagResultado": "CONFIRMADO"
+    }
+  }
+}

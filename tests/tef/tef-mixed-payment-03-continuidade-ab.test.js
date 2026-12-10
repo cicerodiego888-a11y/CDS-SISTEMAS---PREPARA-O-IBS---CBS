@@ -43,7 +43,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
     assert.match(apiSrc, /confirmacao_manual_operador:\s*true/);
   });
 
-  it('runtime: débito não exibe PIX; só 1 confirm na sequência liberação→confirmação', () => {
+  it('runtime: débito não exibe PIX; só 1 confirm na sequência liberação→confirmação', async () => {
     const sandbox = {
       console: { info() {}, warn() {}, error() {} },
       confirms: [],
@@ -63,13 +63,17 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
       clearTimeout,
       parseInt,
       isNaN,
-      Infinity
+      Infinity,
+      Promise,
+      requestAnimationFrame: (cb) => setTimeout(cb, 0)
     };
     sandbox.window = {
       confirm(texto) {
         sandbox.confirms.push(String(texto));
         return true;
-      }
+      },
+      requestAnimationFrame: sandbox.requestAnimationFrame,
+      showNotification() {}
     };
     sandbox.root = sandbox.window;
     const code = HOMOLOG.replace(
@@ -80,7 +84,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
     const api = sandbox.window.PdvTef28Homologacao;
     assert.ok(api);
 
-    const okLib = api.pedirLiberacaoGateHomologacao({
+    const okLib = await api.pedirLiberacaoGateHomologacao({
       modalidade: 'cartao_debito',
       valor: 1,
       vendaId: 39,
@@ -102,7 +106,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
     assert.equal(okConf, true);
     assert.equal(sandbox.confirms.length, 1, 'não deve abrir 2º confirm na mesma cobrança');
 
-    const okCred = api.pedirLiberacaoGateHomologacao({
+    const okCred = await api.pedirLiberacaoGateHomologacao({
       modalidade: 'cartao_credito',
       valor: 1,
       vendaId: 40,
@@ -120,7 +124,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
     });
     assert.equal(sandbox.confirms.length, 2);
 
-    const okPix = api.pedirLiberacaoGateHomologacao({
+    const okPix = await api.pedirLiberacaoGateHomologacao({
       modalidade: 'pix',
       valor: 1,
       vendaId: 41,

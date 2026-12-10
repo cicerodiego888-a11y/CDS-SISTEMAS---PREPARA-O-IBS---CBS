@@ -203,6 +203,16 @@ const FORMAS_PAGAMENTO_CRT_DOCUMENTADAS = Object.freeze({
   PRE_DATADO: 'Pré-datado'
 });
 
+/** RTF Destaxa DLL 1.83 — `transacao_financiado` (somente Parcelado). */
+const FINANCIADORES_CRT_DOCUMENTADOS = Object.freeze({
+  ESTABELECIMENTO: 'Estabelecimento',
+  ADMINISTRADORA: 'Administradora'
+});
+
+/** Limites CDS para quantidade enviada em `transacao_parcela` (crédito). */
+const PARCELAS_CRT_MIN = 1;
+const PARCELAS_CRT_MAX = 12;
+
 function normalizarTipoPdvParaCrt(tipoPdv) {
   return String(tipoPdv || '')
     .toLowerCase()
@@ -249,10 +259,42 @@ function valorCampoCrtDocumentado(valor, permitidos) {
   return Object.values(permitidos).includes(texto) ? texto : null;
 }
 
+function erroParcelasCrtInvalidas(parcelas) {
+  const erro = new Error(
+    `Quantidade de parcelas CRT inválida (${parcelas}). `
+      + `Informe inteiro entre ${PARCELAS_CRT_MIN} e ${PARCELAS_CRT_MAX}.`
+  );
+  erro.codigo = 'DESTAXA_PARCELAS_CRT_INVALIDAS';
+  return erro;
+}
+
+function erroFinanciadoAdministradoraNaoImplementado() {
+  const erro = new Error(
+    'Parcelamento pela Administradora não está implementado no CDS. '
+      + 'Use financiado=Estabelecimento.'
+  );
+  erro.codigo = 'DESTAXA_FINANCIADO_ADMINISTRADORA_NAO_IMPLEMENTADO';
+  return erro;
+}
+
+/**
+ * Normaliza `parcelas` informadas para CRT crédito.
+ * `null`/`undefined`/'' → null (omitido; Client pode coletar via 99).
+ * Caso contrário: inteiro 1..12 ou lança DESTAXA_PARCELAS_CRT_INVALIDAS.
+ */
+function normalizarParcelasCrtInformadas(parcelas) {
+  if (parcelas == null || parcelas === '') return null;
+  const qtd = typeof parcelas === 'number' ? parcelas : Number(parcelas);
+  if (!Number.isInteger(qtd) || qtd < PARCELAS_CRT_MIN || qtd > PARCELAS_CRT_MAX) {
+    throw erroParcelasCrtInvalidas(parcelas);
+  }
+  return qtd;
+}
+
 /**
  * Entrada CRT (parâmetro `entrada` de iniciaTransacaoDestaxa).
- * Campos documentados em docs/06: `transacao_valor` e, quando a modalidade CDS
- * já classifica débito/crédito, `transacao_tipo_cartao` + `transacao_pagamento`.
+ * Campos docs/06 + RTF 1.83: valor, tipo, forma; quando Parcelado crédito 2–12x,
+ * também `transacao_parcela` + `transacao_financiado=Estabelecimento`.
  * `operacao=CRT` NÃO entra aqui — é parâmetro separado da DLL.
  * Compatível com retorno 99: campos omitidos podem ser solicitados pelo Client;
  * campos explícitos preservam a escolha do PDV e não substituem coletas restantes
@@ -263,7 +305,8 @@ function buildCrtInput({
   tipoPdv = null,
   parcelas = null,
   tipoCartao = null,
-  formaPagamento = null
+  formaPagamento = null,
+  financiado = null
 } = {}) {
   const campos = {
     transacao_valor: formatarValorDestaxa(valorCentavos)
@@ -274,6 +317,29 @@ function buildCrtInput({
     || mapearFormaPagamentoCrt(tipoPdv, parcelas);
   if (tipo) campos.transacao_tipo_cartao = tipo;
   if (forma) campos.transacao_pagamento = forma;
+
+  // Crédito: valida quantidade quando informada (1 = à vista; 2–12 = parcelado).
+  const qtdParcelas = tipo === TIPOS_CARTAO_CRT_DOCUMENTADOS.CREDITO
+    || forma === FORMAS_PAGAMENTO_CRT_DOCUMENTADAS.PARCELADO
+    ? normalizarParcelasCrtInformadas(parcelas)
+    : null;
+
+  // RTF 1.83: parcela + financiado somente com pagamento Parcelado.
+  // TEF-CREDITO-PROTOCOLO-01: financiador fixo Estabelecimento (sem juros CDS;
+  // Administradora fora de escopo).
+  if (forma === FORMAS_PAGAMENTO_CRT_DOCUMENTADAS.PARCELADO
+    && tipo === TIPOS_CARTAO_CRT_DOCUMENTADOS.CREDITO) {
+    if (qtdParcelas == null || qtdParcelas < 2) {
+      throw erroParcelasCrtInvalidas(parcelas);
+    }
+    const finInformado = valorCampoCrtDocumentado(financiado, FINANCIADORES_CRT_DOCUMENTADOS);
+    if (finInformado === FINANCIADORES_CRT_DOCUMENTADOS.ADMINISTRADORA) {
+      throw erroFinanciadoAdministradoraNaoImplementado();
+    }
+    campos.transacao_parcela = String(qtdParcelas);
+    campos.transacao_financiado = FINANCIADORES_CRT_DOCUMENTADOS.ESTABELECIMENTO;
+  }
+
   return buildTransactionInput(campos);
 }
 
@@ -797,8 +863,12 @@ module.exports = {
   buildPixInput,
   mapearTipoCartaoCrt,
   mapearFormaPagamentoCrt,
+  normalizarParcelasCrtInformadas,
   TIPOS_CARTAO_CRT_DOCUMENTADOS,
   FORMAS_PAGAMENTO_CRT_DOCUMENTADAS,
+  FINANCIADORES_CRT_DOCUMENTADOS,
+  PARCELAS_CRT_MIN,
+  PARCELAS_CRT_MAX,
   formatarValorDestaxa,
   valorReaisParaCentavos,
   evidenciarAbortoTimeoutDestaxa,

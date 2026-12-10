@@ -140,6 +140,48 @@ function mapearFormaPagamento(forma) {
   return MAPA_FORMAS_PAGAMENTO[normalizarFormaPagamento(forma)] || '99';
 }
 
+/**
+ * TEF-CREDITO-FISCAL-01 — indicador YA01b `indPag` (MOC / NT 2016.002 / NT 2023.004).
+ * 0 = pagamento à vista; 1 = pagamento a prazo.
+ * Opcional no XSD (minOccurs=0). IN 87/2025-CE não exige a tag.
+ *
+ * Regra CDS (conservadora, sem improvisar):
+ * - Crédito com parcelas > 1 (parcelado estabelecimento) → "1"
+ * - Demais meios liquidados na emissão (dinheiro, PIX, débito, crédito 1×) → "0"
+ * - Forma explícita a prazo / boleto / crediário loja → "1"
+ * - Não usa indPag para quantidade de parcelas (isso é só cupom/DANFE).
+ */
+function resolverIndPagDetPag(pagamento = {}) {
+  if (pagamento.indPag === 0 || pagamento.indPag === '0') return '0';
+  if (pagamento.indPag === 1 || pagamento.indPag === '1') return '1';
+
+  const forma = normalizarFormaPagamento(
+    pagamento.forma_pagamento || pagamento.forma || pagamento.tipo || ''
+  );
+  const tPag = mapearFormaPagamento(forma);
+
+  if (forma === 'prazo' || forma === 'boleto' || forma === 'credito_loja' || tPag === '15') {
+    return '1';
+  }
+
+  const parcelasBruto = pagamento.parcelas != null
+    ? pagamento.parcelas
+    : (pagamento.tef_parcelas != null
+      ? pagamento.tef_parcelas
+      : (pagamento.tef && pagamento.tef.parcelas != null ? pagamento.tef.parcelas : null));
+  const parcelas = Math.trunc(Number(parcelasBruto));
+  const ehCreditoCartao = tPag === '03'
+    || forma === 'cartao_credito'
+    || forma === 'cartao'
+    || (forma.includes('credito') && !forma.includes('debito') && forma !== 'credito_loja');
+
+  if (ehCreditoCartao && Number.isInteger(parcelas) && parcelas > 1) {
+    return '1';
+  }
+
+  return '0';
+}
+
 function obterDescricaoPagamento(forma, tPag) {
   if (tPag !== '99') {
     return null;
@@ -335,16 +377,71 @@ function resolverPagamentosNfce(venda, totalFiscal) {
   ) };
 }
 
-function montarPagamentos(pagamentos, _dadosVenda = {}, vTroco = 0) {
+/**
+ * TEF-CREDITO-FISCAL-02 — CNPJReceb (YA05 / card).
+ * XSD: opcional, "CNPJ do beneficiário do pagamento".
+ * IN 87/2025-CE Art.1 II: NÃO lista CNPJReceb (lista CNPJPag no §5 para estabelecimento diverso).
+ * Art.1 I(a): comprovante deve trazer CNPJ do estabelecimento beneficiário.
+ *
+ * Regra CDS: nunca usar CNPJ da credenciadora. Aceita override explícito
+ * no pagamento; senão, CNPJ do emitente passado no contexto (beneficiário conhecido).
+ */
+function resolverCnpjRecebDetPag(pagamento = {}, tef = null, contexto = {}) {
+  const direto = onlyDigits(
+    pagamento.CNPJReceb
+    || pagamento.cnpj_recebedor
+    || pagamento.cnpjRecebedor
+    || (tef && (tef.CNPJReceb || tef.cnpj_recebedor || tef.cnpjRecebedor))
+    || ''
+  );
+  if (direto.length === 14) return direto;
+
+  const emitente = onlyDigits(contexto.cnpjEmitente || contexto.cnpj || '');
+  if (emitente.length === 14) return emitente;
+
+  return null;
+}
+
+/**
+ * TEF-CREDITO-FISCAL-02 — idTermPag (YA).
+ * IN 87/2025-CE Art.1 II(f): informar "quando for o caso".
+ * XSD: opcional, 1–40 chars.
+ *
+ * Regra CDS: só emite se houver identificador explícito já vinculado ao pagamento/TEF.
+ * Não inventa a partir de porta COM, pinpadCodigo, terminalCodigo de config ou PDV
+ * (Destaxa: terminal lógico vem do V$Pague Identificar — CDS não deriva).
+ */
+function resolverIdTermPagDetPag(pagamento = {}, tef = null) {
+  const bruto = pagamento.idTermPag
+    || pagamento.id_terminal_pagamento
+    || pagamento.idTerminalPagamento
+    || pagamento.terminal_pagamento
+    || (tef && (
+      tef.idTermPag
+      || tef.id_terminal_pagamento
+      || tef.idTerminalPagamento
+      || tef.terminal_pagamento
+      || tef.terminal_id_pagamento
+    ))
+    || '';
+  const id = String(bruto || '').trim();
+  if (!id) return null;
+  return id.slice(0, 40);
+}
+
+function montarPagamentos(pagamentos, _dadosVenda = {}, vTroco = 0, contexto = {}) {
   let xml = '<pag>';
 
   pagamentos.forEach(p => {
     const formaPagamento = p.forma_pagamento || p.tipo || '';
     const tPag = mapearFormaPagamento(formaPagamento);
     const xPag = p.xPag || p.descricao_pagamento || obterDescricaoPagamento(formaPagamento, tPag);
+    const indPag = resolverIndPagDetPag(p);
 
+    // Ordem XSD YA: indPag (opc) → tPag → xPag (opc) → vPag → card (opc)
     xml += `
       <detPag>
+        <indPag>${indPag}</indPag>
         <tPag>${tPag}</tPag>
     `;
 
@@ -409,7 +506,19 @@ function montarPagamentos(pagamentos, _dadosVenda = {}, vTroco = 0) {
       const autorizacao = tef.autorizacao || p.autorizacao;
 
       if (autorizacao) {
-        xml += `<cAut>${String(autorizacao).substring(0, 20)}</cAut>`;
+        // XSD cAut max 128; PIX endToEndId pode exceder 20 — preservar até o limite XSD.
+        xml += `<cAut>${xmlEscape(String(autorizacao).substring(0, 128))}</cAut>`;
+      }
+
+      // Ordem XSD card: … cAut → CNPJReceb (opc) → idTermPag (opc)
+      const cnpjReceb = resolverCnpjRecebDetPag(p, tef, contexto);
+      if (cnpjReceb) {
+        xml += `<CNPJReceb>${cnpjReceb}</CNPJReceb>`;
+      }
+
+      const idTermPag = resolverIdTermPagDetPag(p, tef);
+      if (idTermPag) {
+        xml += `<idTermPag>${xmlEscape(idTermPag)}</idTermPag>`;
       }
 
       xml += `</card>`;
@@ -915,7 +1024,10 @@ function buildNfceXml({ config, venda, itens, numero, cNF: cNFTentativa, rtc = u
 
   const { pagamentos: pagamentosVenda, vTroco } = resolverPagamentosNfce(venda, vNF);
 
-  const pag = montarPagamentos(pagamentosVenda, venda, vTroco);
+  const cnpjEmitente = onlyDigits(config.cnpj || config.CNPJ || '');
+  const pag = montarPagamentos(pagamentosVenda, venda, vTroco, {
+    cnpjEmitente: cnpjEmitente.length === 14 ? cnpjEmitente : null
+  });
 
   console.log('PAGAMENTO NFCe:', pag);
   console.log('ICMSTOT MODELO:', modeloTotais.modelo, { vProd, vDesc, vNF, vTroco, somaItens: totalFiscalBrutoItens });
@@ -1035,6 +1147,9 @@ module.exports = {
   anexarInfNFeSupl,
   mapearFormaPagamento,
   temMapeamentoFormaPagamento,
+  resolverIndPagDetPag,
+  resolverCnpjRecebDetPag,
+  resolverIdTermPagDetPag,
   montarPagamentos,
   resolverPagamentosNfce
 };

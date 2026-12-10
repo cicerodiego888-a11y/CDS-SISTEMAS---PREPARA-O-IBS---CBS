@@ -30,6 +30,8 @@ const {
   OPERACOES_REAIS_PERMITIDAS,
   AMBIENTE_TRANSACAO_REAL,
   VALOR_HOMOLOGACAO_CENTAVOS,
+  ehValorHomologacaoCentavosValido,
+  mensagemValorHomologacaoInvalido,
   CODIGO_CLIENT_OK,
   REAL_TRANSACTION_ENV,
   FINALIZACAO_CONFIRMAR,
@@ -388,11 +390,12 @@ class DestaxaHomologacaoCrtHarness {
     const valorCentavos = opcoes.valorCentavos != null
       ? Number(opcoes.valorCentavos)
       : VALOR_HOMOLOGACAO_CENTAVOS;
-    if (valorCentavos !== VALOR_HOMOLOGACAO_CENTAVOS) {
+    // TEF-HML-VALOR-01 — valores variáveis positivos; sem teto artificial R$1,00.
+    if (!ehValorHomologacaoCentavosValido(valorCentavos)) {
       this.estado = ESTADOS_HARNESS.BLOQUEADO;
       return respostaErro(
         HARNESS_ERROS.VALOR_INVALIDO,
-        `Valor fixo de homologação: ${VALOR_HOMOLOGACAO_CENTAVOS} centavos (R$1,00)`
+        mensagemValorHomologacaoInvalido(valorCentavos)
       );
     }
 

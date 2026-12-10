@@ -24,8 +24,9 @@ const {
   OPERACOES,
   OPERACOES_REAIS_PERMITIDAS,
   OPERACOES_REAIS_SUPORTADAS,
-  VALOR_HOMOLOGACAO_CENTAVOS,
   AMBIENTE_TRANSACAO_REAL,
+  ehValorHomologacaoCentavosValido,
+  mensagemValorHomologacaoInvalido,
   REAL_TRANSACTION_ENV,
   CLASSIFICACAO_CODIGO,
   CODIGO_CLIENT_OK,
@@ -66,7 +67,7 @@ const STATUS_POR_CLASSIFICACAO = Object.freeze({
  * Não contém FFI/DLL.
  * CRT: gate global DESTAXA_REAL_TRANSACTION_ENABLED=1 ou permit excepcional/TEF-28.
  * PIX: operação oficial DLL `PIX` (nunca convertida para CRT); exige permit TEF-28
- * tipado PIX ISSUED — nunca reutiliza permit CRT. Homologação R$1,00.
+ * tipado PIX ISSUED — nunca reutiliza permit CRT. Homologação: valor variável positivo.
  */
 class DestaxaRealAdapter extends BaseAdapter {
   constructor(config = {}, opcoes = {}) {
@@ -370,10 +371,11 @@ class DestaxaRealAdapter extends BaseAdapter {
 
     const valorCentavos = this._resolverValorCentavos(dados);
     checks.valueCents = valorCentavos;
-    if (valorCentavos !== VALOR_HOMOLOGACAO_CENTAVOS) {
+    // TEF-HML-VALOR-01 — sem teto R$1,00; exige apenas centavos inteiros positivos.
+    if (!ehValorHomologacaoCentavosValido(valorCentavos)) {
       return bloquear(
         ERROS.DESTAXA_VALOR_NAO_PERMITIDO,
-        `Homologação Destaxa real aceita somente ${VALOR_HOMOLOGACAO_CENTAVOS} centavos (R$1,00)`
+        mensagemValorHomologacaoInvalido(valorCentavos)
       );
     }
 
@@ -651,6 +653,13 @@ class DestaxaRealAdapter extends BaseAdapter {
       tipoPdv: tipoPdv || null,
       tipoCartaoDestaxa,
       formaPagamentoDestaxa,
+      parcelas: Number.isFinite(parcelas) ? parcelas : null,
+      transacaoParcela: entradaOperacao.campos && entradaOperacao.campos.transacao_parcela
+        ? entradaOperacao.campos.transacao_parcela
+        : null,
+      transacaoFinanciado: entradaOperacao.campos && entradaOperacao.campos.transacao_financiado
+        ? entradaOperacao.campos.transacao_financiado
+        : null,
       chavesEntrada: entradaOperacao.chaves,
       pix: operacaoEfetiva === OPERACOES.PIX
     };
@@ -737,7 +746,7 @@ class DestaxaRealAdapter extends BaseAdapter {
       const codigoTef28 = checks.tef28?.codigo || null;
       const orientacaoTef28 = sessaoTef28Ativa
         ? ` Sessão TEF-28 ativa, mas sem permit ISSUED compatível (${codigoTef28 || 'TEF28_PERMIT_AUSENTE'}).`
-          + ' Vincule venda nova R$1,00 ao slot da modalidade e confirme o operador.'
+          + ' Vincule uma venda nova ao slot da modalidade e confirme o operador.'
         : ' Gate global permanece OFF. Ative a sessão TEF-28, vincule venda nova ao slot e confirme o operador.';
       return {
         pronto: false,
@@ -898,7 +907,7 @@ class DestaxaRealAdapter extends BaseAdapter {
       || preparo.contexto?.autorizacaoExcepcionalId
       || dados.autorizacaoExcepcionalId
       || null;
-    const tef28Meta = preparo.tef28 || preparo.contexto?.tef28 || null;
+    let tef28Meta = preparo.tef28 || preparo.contexto?.tef28 || null;
     if (!transacaoRealHabilitada()) {
       if (tef28Meta) {
         const {
@@ -930,6 +939,16 @@ class DestaxaRealAdapter extends BaseAdapter {
           );
         }
         exceptionalPermit = consumo28.permit;
+        // Alinha meta ao valor efetivo sincronizado no consumo (2º PIX ≠ stamp 100).
+        if (exceptionalPermit) {
+          tef28Meta = {
+            ...tef28Meta,
+            valorCentavos: exceptionalPermit.valorCentavos,
+            vendaId: exceptionalPermit.vendaId != null
+              ? exceptionalPermit.vendaId
+              : tef28Meta.vendaId
+          };
+        }
       } else if (!authExcepcionalId) {
         return this._respostaBloqueio(
           ERROS.DESTAXA_REAL_TRANSACTION_DISABLED,
@@ -1044,6 +1063,32 @@ class DestaxaRealAdapter extends BaseAdapter {
             || dados.idempotency_key
         })
     });
+
+    // Recusa pré-TX (validação PIX): devolve permit ISSUED para não travar cobranças seguintes.
+    if (
+      tef28Meta
+      && ciclo
+      && ciclo.ciclo
+      && ciclo.ciclo.txStartExecutado === false
+      && (
+        ciclo.codigo === ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA
+        || /permit TEF-28 PIX ausente|inválido ou desvinculado/i.test(String(ciclo.mensagem || ''))
+      )
+    ) {
+      try {
+        const {
+          restaurarPermitPagamentoPreTxAtomico
+        } = require('../destaxa/destaxaHomologacaoTef28Ativacao');
+        const rb = restaurarPermitPagamentoPreTxAtomico({
+          slot_id: tef28Meta.slotId,
+          motivo: `ADAPTER_CICLO_PRE_TX:${ciclo.codigo || 'RECUSA'}`
+        });
+        ciclo.rollbackPermitPagamentoPreTx = {
+          ok: rb.ok === true,
+          codigo: rb.codigo || null
+        };
+      } catch (_) { /* best-effort */ }
+    }
 
     const vinculo = {
       venda_id: dados.venda_id != null ? dados.venda_id : null,

@@ -1,0 +1,23 @@
+{
+  "sprint": "TEF-CREDITO-PROTOCOLO-01",
+  "registradoEm": "2026-12-09T17:40:00.000Z",
+  "fonteOficial": [
+    "docs/homologacao/tef/DESTAXA-PIX-03/_rtf-plain.txt (DLL Destaxa 1.83 — iniciaTransacaoDestaxa / entrada)",
+    "ACBr TEFDestaxaComum: Estabelecimento | Administradora"
+  ],
+  "exemploOficialRtf": "transacao_pagamento=Parcelado;transacao_parcela=2;transacao_financiado=Estabelecimento;transacao_tipo_cartao=Credito;transacao_valor=99.99",
+  "montagensCds": {
+    "credito_1x_avista": "transacao_valor=10.50;transacao_tipo_cartao=Credito;transacao_pagamento=A vista",
+    "credito_2x_estabelecimento": "transacao_valor=99.99;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=2;transacao_financiado=Estabelecimento",
+    "credito_3x_estabelecimento": "transacao_valor=99.99;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=3;transacao_financiado=Estabelecimento",
+    "credito_6x_estabelecimento": "transacao_valor=99.99;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=6;transacao_financiado=Estabelecimento",
+    "credito_12x_estabelecimento": "transacao_valor=99.99;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=12;transacao_financiado=Estabelecimento",
+    "debito_regressao": "transacao_valor=1.00;transacao_tipo_cartao=Debito;transacao_pagamento=A vista"
+  },
+  "retorno99": {
+    "aplicavel": true,
+    "nota": "Se parcela/financiado não vierem na entrada, Client pode solicitar via continuaTransacaoDestaxa (ex.: Forma de Pagamento 1-A vista;2-Financ.Adm.;3-Financ.Loja). Com campos explícitos, a coleta de forma/financiador tende a ser omitida; 99 para cartão/senha permanece obrigatório no loop."
+  },
+  "dllChamada": false,
+  "txReal": false
+}

@@ -43,6 +43,17 @@ function hidratarMetadadosPagamentoTef(pagamentos) {
       || retornoTef?.parametros?.transacao_rede
       || null;
 
+    // TEF-CREDITO-CUPOM-01 — parcelas já gravadas em tef_transacoes no authorize (sem nova consulta DLL).
+    const parcelasBruto = pagamento.parcelas != null
+      ? pagamento.parcelas
+      : (pagamento.tef_parcelas != null
+        ? pagamento.tef_parcelas
+        : (retornoTef && retornoTef.parcelas != null ? retornoTef.parcelas : null));
+    const parcelasNum = Number(parcelasBruto);
+    const parcelas = Number.isInteger(parcelasNum) && parcelasNum >= 1 && parcelasNum <= 12
+      ? parcelasNum
+      : null;
+
     const tef = pagamento.tef_transacao_id != null
       ? {
         transacao_id: String(pagamento.tef_transacao_id),
@@ -53,6 +64,7 @@ function hidratarMetadadosPagamentoTef(pagamentos) {
         autorizacao: pagamento.tef_autorizacao || pagamento.autorizacao || null,
         bandeira: bandeira || null,
         adquirente: adquirente || null,
+        parcelas,
         cnpj_credenciadora: cnpjCredenciadora,
         cnpj_instituicao: normalizarCnpjCredenciadoraDestaxa(retornoTef?.cnpj_instituicao) || null
       }
@@ -60,6 +72,7 @@ function hidratarMetadadosPagamentoTef(pagamentos) {
 
     return {
       ...pagamento,
+      parcelas: parcelas != null ? parcelas : pagamento.parcelas,
       tef: tef || undefined,
       cnpj_credenciadora: tef?.cnpj_credenciadora || null
     };

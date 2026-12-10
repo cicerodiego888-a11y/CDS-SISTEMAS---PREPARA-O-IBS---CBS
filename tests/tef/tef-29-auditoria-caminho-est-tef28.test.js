@@ -209,7 +209,8 @@ async function main() {
       driverEst: driverMockEst(),
       tefVinculoOverride: {
         venda: { id: 9520 },
-        tef: { id: 8820, venda_id: 9520, status: 'aprovado', valor: 50, nsu: 'X' }
+        // TEF-HML-VALOR-01: R$50,00 é valor válido; zero continua fora do escopo.
+        tef: { id: 8820, venda_id: 9520, status: 'aprovado', valor: 0, nsu: 'X' }
       }
     });
     assert.strictEqual(r.codigo, 'TEF28_VALOR_FORA_DO_ESCOPO');

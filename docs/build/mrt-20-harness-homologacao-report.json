@@ -1,7 +1,7 @@
 {
   "sprint": "MRT-20",
   "title": "Harness controlado de homologação CRT Destaxa",
-  "generatedAt": "2026-10-30T18:40:20.432Z",
+  "generatedAt": "2026-12-09T11:29:03.059Z",
   "classificacao": "HARNESS PRONTO PARA HOMOLOGAÇÃO CONTROLADA",
   "restricoesObservadas": {
     "initReal": false,
@@ -44,7 +44,7 @@
       "nome": "1. INIT com código 00",
       "ok": true,
       "codigoDestaxa": "00",
-      "hostId": "host_sim_9babc36a72c5"
+      "hostId": "host_sim_9583dc3e97a9"
     },
     {
       "nome": "2. INIT com falha bloqueia TX_START",
@@ -99,7 +99,7 @@
       "ok": true
     },
     {
-      "nome": "extra. valor ≠ R$1,00 bloqueado",
+      "nome": "extra. valor zero bloqueado",
       "ok": true
     },
     {

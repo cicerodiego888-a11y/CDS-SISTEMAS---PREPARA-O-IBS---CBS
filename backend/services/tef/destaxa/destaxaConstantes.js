@@ -130,9 +130,33 @@ const TIPOS_DADO_COLETA_PIX_QR = Object.freeze({
   PNG: 'PNG'
 });
 
-/** Homologação real: valor único R$1,00. */
+/**
+ * Referência histórica R$1,00 (centavos) — NÃO é teto máximo.
+ * TEF-HML-VALOR-01: homologação Destaxa aceita valores variáveis positivos.
+ */
 const VALOR_HOMOLOGACAO_CENTAVOS = 100;
 const AMBIENTE_TRANSACAO_REAL = 'homologacao';
+
+/**
+ * Valor de cobrança homologação: inteiro positivo em centavos (2 casas no real).
+ * Rejeita zero, negativo, NaN e não-inteiro. Sem teto artificial.
+ */
+function ehValorHomologacaoCentavosValido(valorCentavos) {
+  return Number.isSafeInteger(valorCentavos) && valorCentavos > 0;
+}
+
+function mensagemValorHomologacaoInvalido(valorCentavos) {
+  if (valorCentavos == null) {
+    return 'Valor de homologação ausente — informe um montante positivo com até 2 casas decimais.';
+  }
+  if (!Number.isSafeInteger(valorCentavos)) {
+    return 'Valor de homologação inválido — use centavos inteiros (precisão de 2 casas decimais).';
+  }
+  if (valorCentavos <= 0) {
+    return 'Valor de homologação deve ser maior que zero.';
+  }
+  return 'Valor de homologação inválido.';
+}
 
 /** Formato de `transacao_valor` confirmado na documentação oficial Destaxa 1.83. */
 const FORMATO_VALOR_DESTAXA = Object.freeze({
@@ -230,13 +254,22 @@ const OPERACOES = Object.freeze({
 });
 
 /**
- * Campos de entrada CRT documentados em docs/06 ("Algumas informações aceitas").
- * Lista não exaustiva oficialmente — outros campos: não confirmado na documentação.
+ * Campos de entrada CRT documentados (docs/06 + RTF Destaxa DLL 1.83).
+ * RTF: `transacao_parcela` e `transacao_financiado` aceitos em `entrada` de
+ * iniciaTransacaoDestaxa; financiado só com `transacao_pagamento=Parcelado`.
  */
 const CAMPOS_ENTRADA_CRT_DOCUMENTADOS = Object.freeze({
   transacao_pagamento: 'A vista | Parcelado | Pré-datado',
   transacao_tipo_cartao: 'Debito | Credito',
-  transacao_valor: 'maior que zero; reais com ponto e 2 casas; exemplo 100.99'
+  transacao_valor: 'maior que zero; reais com ponto e 2 casas; exemplo 100.99',
+  transacao_parcela: 'quantidade de parcelas (inteiro); RTF 1.83',
+  transacao_financiado: 'Estabelecimento | Administradora (somente Parcelado); RTF 1.83'
+});
+
+/** Valores documentados RTF 1.83 para `transacao_financiado` (Parcelado). */
+const FINANCIADORES_CRT_DOCUMENTADOS = Object.freeze({
+  ESTABELECIMENTO: 'Estabelecimento',
+  ADMINISTRADORA: 'Administradora'
 });
 
 /** Chaves do adapter que NÃO entram no parâmetro `entrada` da DLL. */
@@ -360,6 +393,8 @@ module.exports = {
   OPERACOES_REAIS_SUPORTADAS,
   TIPOS_DADO_COLETA_PIX_QR,
   VALOR_HOMOLOGACAO_CENTAVOS,
+  ehValorHomologacaoCentavosValido,
+  mensagemValorHomologacaoInvalido,
   AMBIENTE_TRANSACAO_REAL,
   FORMATO_VALOR_DESTAXA,
   DESTAXA_GLOBAL_TIMEOUT_NAO_DOCUMENTADO,
@@ -369,6 +404,7 @@ module.exports = {
   CODIGO_ACAO_SOLICITADA,
   OPERACOES,
   CAMPOS_ENTRADA_CRT_DOCUMENTADOS,
+  FINANCIADORES_CRT_DOCUMENTADOS,
   CAMPOS_META_ENTRADA,
   BUFFER_RESULTADO_BYTES,
   BUFFER_SAIDA_BYTES_SUGERIDO,

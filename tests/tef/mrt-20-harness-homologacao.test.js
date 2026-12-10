@@ -246,8 +246,11 @@ async function main() {
       config: { ambiente: AMBIENTE_TRANSACAO_REAL },
       exigirGateOffNestaSprint: true
     });
-    const r = h.validarAmbiente({ valorCentavos: 200, operacao: 'CRT' });
-    registrar('extra. valor ≠ R$1,00 bloqueado', r.codigo === HARNESS_ERROS.VALOR_INVALIDO);
+    // TEF-HML-VALOR-01: 200 centavos é válido; zero permanece inválido.
+    const rOk = h.validarAmbiente({ valorCentavos: 200, operacao: 'CRT' });
+    assert.notStrictEqual(rOk.codigo, HARNESS_ERROS.VALOR_INVALIDO);
+    const r = h.validarAmbiente({ valorCentavos: 0, operacao: 'CRT' });
+    registrar('extra. valor zero bloqueado', r.codigo === HARNESS_ERROS.VALOR_INVALIDO);
     assert.strictEqual(r.codigo, HARNESS_ERROS.VALOR_INVALIDO);
   }
   {

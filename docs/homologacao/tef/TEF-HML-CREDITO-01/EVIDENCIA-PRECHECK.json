@@ -1,0 +1,62 @@
+{
+  "sprint": "TEF-HML-CREDITO-01",
+  "registradoEm": "2026-12-09T17:47:00.000Z",
+  "dll_chamada": false,
+  "tx_executada": false,
+  "permits_alterados": false,
+  "ambiente": {
+    "com5": {
+      "deviceId": "COM5",
+      "name": "PPC-920/930 CDC USB-to-Serial Port (COM5)",
+      "status": "OK",
+      "pnp": "USB\\VID_1753&PID_C902\\..."
+    },
+    "comFantasma": ["COM3 Status=Unknown", "COM4 Status=Unknown"],
+    "vspagueClient": {
+      "processName": "VSPagueClient",
+      "pid": 58668,
+      "path": "C:\\VBI\\Java\\bin\\VSPagueClient.exe",
+      "iniciadoPorEstaSprint": false
+    },
+    "conf": {
+      "path": "C:\\VBI\\V$Pague\\Client\\V$PagueClient_Destaxa_LojaACB_TACB0139.conf",
+      "bytes": 89165
+    },
+    "dll": {
+      "path": "resources\\tef\\destaxa\\win-x64\\libdll-integracao-tef.dll",
+      "tamanho": 136782,
+      "sha256": "65972ACA50ED6CA90ECA4B88A73489E57D9BA08A73D4077A4CCC3EBDC4D69279",
+      "matchManifesto": true
+    },
+    "gateDestaxaRealTransactionEnabled": {
+      "process": "0",
+      "user": null,
+      "machine": null
+    }
+  },
+  "tef28": {
+    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "status": "ATIVA",
+    "slotCredito": {
+      "slotId": "TEF27-CREDITO",
+      "estado": "PRONTO_REVERSAO",
+      "vendaId": 75,
+      "pagamento": {
+        "status": "CONSUMED",
+        "resultado": "CONFIRMADO",
+        "permitId": "permit_cba1c421473ca18121ac9ad3"
+      },
+      "elegivelRearme": true,
+      "bloqueioProximaCobranca": true,
+      "nota": "Rearme necessário antes do Teste 01 — não executado nesta sprint (restrição permits)"
+    }
+  },
+  "parametrosAdapterCrt": {
+    "1x": "transacao_valor=10.00;transacao_tipo_cartao=Credito;transacao_pagamento=A vista",
+    "2x": "transacao_valor=10.00;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=2;transacao_financiado=Estabelecimento",
+    "3x": "transacao_valor=10.00;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=3;transacao_financiado=Estabelecimento",
+    "6x": "transacao_valor=10.00;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=6;transacao_financiado=Estabelecimento",
+    "12x": "transacao_valor=10.00;transacao_tipo_cartao=Credito;transacao_pagamento=Parcelado;transacao_parcela=12;transacao_financiado=Estabelecimento",
+    "notaValorExemplos": "Exemplos com R$10,00 só ilustram o texto CRT. No PDV use valores mínimos fiscais do roteiro (12x ≥ R$120)."
+  }
+}

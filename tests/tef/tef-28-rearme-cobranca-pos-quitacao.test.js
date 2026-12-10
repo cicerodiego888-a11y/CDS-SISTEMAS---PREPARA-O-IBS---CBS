@@ -107,6 +107,65 @@ describe('TEF-28 rearme cobrança pós-quitação', () => {
     assert.strictEqual(out.slot.historicoCobrancas.length, 1);
   });
 
+  it('PIX PRONTO_REVERSAO+CONFIRMADO (sem devolução): rearme gera permit ISSUED novo', () => {
+    const snap = tef28.lerLedgerSnapshotReadOnly();
+    const ledgerPath = tef28.obterCaminhoLedger();
+    const slot = snap.sessao.slots['TEF27-PIX'];
+    slot.estado = tef28.ESTADOS_SLOT.PRONTO_REVERSAO;
+    slot.vendaId = 76;
+    slot.tefTransacaoId = 43;
+    slot.fases.PAGAMENTO.status = tef28.ESTADOS_PERMIT.CONSUMED;
+    slot.fases.PAGAMENTO.consumidoEm = new Date().toISOString();
+    slot.fases.PAGAMENTO.resultado = 'CONFIRMADO';
+    slot.fases.PAGAMENTO.resultadoEm = new Date().toISOString();
+    if (slot.fases.DEVOLUCAO_PIX) {
+      slot.fases.DEVOLUCAO_PIX.status = tef28.ESTADOS_PERMIT.ISSUED;
+      slot.fases.DEVOLUCAO_PIX.resultado = null;
+    }
+    fs.writeFileSync(ledgerPath, JSON.stringify(snap, null, 2), 'utf8');
+
+    assert.strictEqual(
+      tef28.slotElegivelRearmeCobrancaAposQuitacao(
+        tef28.lerLedgerSnapshotReadOnly().sessao.slots['TEF27-PIX']
+      ),
+      true
+    );
+    const permitAntes = tef28.lerLedgerSnapshotReadOnly()
+      .sessao.slots['TEF27-PIX'].fases.PAGAMENTO.permitId;
+    const out = tef28.rearmarCobrancaSlotAposQuitacaoTef28({
+      slot_id: 'TEF27-PIX',
+      confirmacao_manual_operador: true,
+      motivo: 'TESTE_REARME_PIX_POS_QUITACAO'
+    });
+    assert.strictEqual(out.ok, true, out.mensagem || out.codigo);
+    assert.strictEqual(out.slot.estado, 'AGUARDANDO_VINCULO');
+    assert.strictEqual(out.slot.vendaId, null);
+    assert.strictEqual(out.slot.fases.PAGAMENTO.status, 'ISSUED');
+    assert.notStrictEqual(out.slot.fases.PAGAMENTO.permitId, permitAntes);
+    assert.strictEqual(out.cobrancaArquivada.vendaId, 76);
+  });
+
+  it('PIX em devolução (REVERSAO_EM_CURSO): não rearma', () => {
+    // Mutação in-memory (não grava ledger) — evita LEDGER_INVALID_STRUCTURE no snapshot.
+    const slot = {
+      slotId: 'TEF27-PIX',
+      modalidade: 'pix',
+      estado: tef28.ESTADOS_SLOT.REVERSAO_EM_CURSO,
+      vendaId: 76,
+      fases: {
+        PAGAMENTO: {
+          status: tef28.ESTADOS_PERMIT.CONSUMED,
+          resultado: 'CONFIRMADO'
+        },
+        DEVOLUCAO_PIX: {
+          status: tef28.ESTADOS_PERMIT.CONSUMED,
+          resultado: null
+        }
+      }
+    };
+    assert.strictEqual(tef28.slotElegivelRearmeCobrancaAposQuitacao(slot), false);
+  });
+
   it('CONSUMED sem CONFIRMADO (inconclusivo): não rearma', () => {
     const snap = tef28.lerLedgerSnapshotReadOnly();
     const ledgerPath = tef28.obterCaminhoLedger();

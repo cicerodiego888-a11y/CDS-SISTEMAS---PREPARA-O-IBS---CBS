@@ -102,6 +102,7 @@ function carregarVenda(vendaId) {
               tt.autorizacao AS tef_autorizacao,
               tt.bandeira AS tef_bandeira,
               tt.adquirente AS tef_adquirente,
+              tt.parcelas AS tef_parcelas,
               tt.payload_retorno AS tef_payload_retorno
             FROM venda_pagamentos vp
             LEFT JOIN tef_transacoes tt ON tt.id = vp.tef_transacao_id
@@ -143,6 +144,7 @@ function carregarVenda(vendaId) {
             tt.autorizacao AS tef_autorizacao,
             tt.bandeira AS tef_bandeira,
             tt.adquirente AS tef_adquirente,
+            tt.parcelas AS tef_parcelas,
             tt.payload_retorno AS tef_payload_retorno
           FROM venda_recebimentos vr
           LEFT JOIN tef_transacoes tt ON tt.id = vr.tef_transacao_id

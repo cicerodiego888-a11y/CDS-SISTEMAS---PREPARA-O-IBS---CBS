@@ -1,7 +1,7 @@
 {
   "mrt": "MRT-50.72",
   "atualizadoPor": "MRT-50.73",
-  "gate": "0",
+  "gate": null,
   "nativo": false,
   "dll": false,
   "tx": false,
@@ -234,5 +234,5 @@
     "passou": 8,
     "falhou": 0
   },
-  "geradoEm": "2026-11-07T22:17:44.606Z"
+  "geradoEm": "2026-12-09T16:55:05.219Z"
 }

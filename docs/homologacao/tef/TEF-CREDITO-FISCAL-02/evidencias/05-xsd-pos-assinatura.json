@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "digestValue": "hDBvAaNVbx0XcprkDf4Y8buZXbQ=",
+  "schema": {
+    "ok": true,
+    "status": "XSD_OK",
+    "erros": [],
+    "ferramenta": "dotnet/System.Xml.Schema"
+  },
+  "transmitidoSefaz": false,
+  "certificado": "RSA autofirmado isolado (não A1 produção)"
+}

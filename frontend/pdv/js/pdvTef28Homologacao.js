@@ -267,12 +267,27 @@
     return true;
   }
 
-  function pedirSenhaAdminSeNecessario(data) {
+  async function pedirSenhaAdminSeNecessario(data) {
     if (!data || data.requer_senha_admin !== true) return null;
-    const senha = window.prompt(
-      'Confirme com a senha de administrador para continuar:'
-    );
-    return senha != null && String(senha).trim() !== '' ? String(senha) : null;
+    // Electron não suporta window.prompt() — usar modal do PDV.
+    if (typeof window.solicitarSenhaAdministrador === 'function') {
+      try {
+        const senha = await window.solicitarSenhaAdministrador({
+          titulo: 'Autorização administrativa TEF',
+          mensagem: 'Informe a senha de administrador para continuar.'
+        });
+        return senha != null && String(senha).trim() !== '' ? String(senha).trim() : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    if (typeof showNotification === 'function') {
+      showNotification(
+        'Não foi possível solicitar senha admin (prompt indisponível no Electron).',
+        'danger'
+      );
+    }
+    return null;
   }
 
   function mensagemSlotInconclusivo(slotId, estado, permitStatus) {
@@ -774,7 +789,7 @@
         body: JSON.stringify(body)
       });
       if (response.status === 403 && data.requer_senha_admin === true) {
-        const senha = pedirSenhaAdminSeNecessario(data);
+        const senha = await pedirSenhaAdminSeNecessario(data);
         if (!senha) {
           return {
             ok: false,

@@ -42,6 +42,7 @@
       ts: Date.now(),
       vendaId,
       composicaoSequencial: true,
+      aguardandoPagamento: dados && dados.aguardandoPagamento === false ? false : true,
       origem: (dados && dados.origem) || 'pagamento_sequencial_pdv'
     };
     try {
@@ -73,6 +74,7 @@
         ts: snap.ts,
         vendaId,
         composicaoSequencial: true,
+        aguardandoPagamento: snap.aguardandoPagamento !== false,
         origem: snap.origem || null
       };
     } catch (_) {

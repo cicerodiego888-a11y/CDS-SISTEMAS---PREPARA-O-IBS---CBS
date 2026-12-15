@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, execSync } = require('child_process');
+const { Worker } = require('worker_threads');
 const {
   textoIndicaPpc930,
   extrairPortaCom,
@@ -46,10 +47,17 @@ const GERTEC_DRIVER_PATHS = [
   'C:/Program Files (x86)/Gertec/GerPCD'
 ];
 
-/** Cache curto das detecções Win32/PowerShell — cada spawn frio leva ~0,6–2,3s. */
+/**
+ * Cache das detecções Win32/PowerShell — cada spawn frio leva ~0,6–2,3s e trava o
+ * event loop do Electron (tela “comunicação com a maquineta”).
+ * Fresh: reutiliza sem spawn. Stale: no /tef/pagar, evita 3–5s de freeze.
+ */
 const DETECCAO_CACHE_TTL_MS = Number(process.env.TEF_DETECCAO_CACHE_TTL_MS) > 0
   ? Number(process.env.TEF_DETECCAO_CACHE_TTL_MS)
-  : 60000;
+  : 10 * 60 * 1000;
+const DETECCAO_STALE_TTL_MS = Number(process.env.TEF_DETECCAO_STALE_TTL_MS) > 0
+  ? Number(process.env.TEF_DETECCAO_STALE_TTL_MS)
+  : 30 * 60 * 1000;
 
 const GERTEC_DRIVER_FILES = [
   'GerPCD.dll',
@@ -64,16 +72,25 @@ const destaxaDllResolver = require('./destaxa/destaxaDllResolver');
 class SDKDetector {
   constructor() {
     this._cacheDeteccao = Object.create(null);
+    this._aquecerPromise = null;
   }
 
-  _lerCacheDeteccao(chave) {
+  _lerCacheDeteccao(chave, opcoes = {}) {
     const entrada = this._cacheDeteccao[chave];
     if (!entrada) return null;
-    if ((Date.now() - entrada.em) > DETECCAO_CACHE_TTL_MS) {
-      delete this._cacheDeteccao[chave];
-      return null;
+    const idade = Date.now() - entrada.em;
+    if (idade <= DETECCAO_CACHE_TTL_MS) {
+      return entrada.valor;
     }
-    return entrada.valor;
+    // No caminho de pagamento: reusa resultado recente em vez de travar o PDV.
+    if (opcoes.aceitarStale === true && idade <= DETECCAO_STALE_TTL_MS) {
+      console.log('[TEF-DETECCAO] stale-hit', { chave, idadeMs: idade });
+      return entrada.valor;
+    }
+    if (idade > DETECCAO_STALE_TTL_MS) {
+      delete this._cacheDeteccao[chave];
+    }
+    return null;
   }
 
   _gravarCacheDeteccao(chave, valor) {
@@ -93,12 +110,36 @@ class SDKDetector {
   }
 
   /**
+   * True se V$Pague + portas COM/PnP ainda estão no cache curto.
+   * Usado para não disparar PowerShell/execSync no event loop do Electron
+   * (trava o PDV ~0,6–2s) quando a detecção já foi aquecida.
+   */
+  deteccaoDestaxaAquecida() {
+    return Boolean(
+      this._lerCacheDeteccao('vspague')
+      && this._lerCacheDeteccao('portasCom')
+      && this._lerCacheDeteccao('pnpPpc')
+    );
+  }
+
+  /**
    * Pré-aquece V$Pague + COM/PPC930 em background (sem TX financeira).
    * Reduz ~5–6s no primeiro `/tef/pagar` após abrir o PDV.
+   * Se o cache ainda é válido, retorna imediatamente (sem spawn).
    */
   aquecerDeteccaoDestaxa(opcoes = {}) {
     const inicio = Date.now();
     try {
+      if (this.deteccaoDestaxaAquecida() && opcoes.forcar !== true) {
+        return {
+          ok: true,
+          ms: 0,
+          aquecido: true,
+          cache: true,
+          vspague: this._lerCacheDeteccao('vspague'),
+          gertec: null
+        };
+      }
       const vspague = this.detectarVsPagueClient();
       const gertec = this.detectarGertecPPC930({
         portaConfigurada: opcoes.portaConfigurada || null
@@ -114,6 +155,8 @@ class SDKDetector {
       return {
         ok: true,
         ms,
+        aquecido: true,
+        cache: false,
         vspague,
         gertec
       };
@@ -121,6 +164,131 @@ class SDKDetector {
       console.warn('[TEF-DETECCAO] aquecimento falhou:', error.message);
       return { ok: false, ms: Date.now() - inicio, erro: error.message };
     }
+  }
+
+  _exportarCacheDeteccao() {
+    const chaves = ['vspague', 'portasCom', 'pnpPpc'];
+    const dump = {};
+    for (const chave of chaves) {
+      if (this._cacheDeteccao[chave]) {
+        dump[chave] = this._cacheDeteccao[chave];
+      }
+    }
+    return dump;
+  }
+
+  _importarCacheDeteccao(dump) {
+    if (!dump || typeof dump !== 'object') return;
+    for (const chave of Object.keys(dump)) {
+      if (dump[chave] && dump[chave].valor != null) {
+        this._cacheDeteccao[chave] = dump[chave];
+      }
+    }
+  }
+
+  /**
+   * Aquecimento sem travar o event loop do Electron (PowerShell em Worker).
+   * Usar em POST /tef/aquecer-deteccao — nunca no /tef/pagar.
+   */
+  aquecerDeteccaoDestaxaAsync(opcoes = {}) {
+    if (this.deteccaoDestaxaAquecida() && opcoes.forcar !== true) {
+      return Promise.resolve({
+        ok: true,
+        ms: 0,
+        aquecido: true,
+        cache: true,
+        vspague: this._lerCacheDeteccao('vspague'),
+        gertec: null
+      });
+    }
+    if (this._aquecerPromise) {
+      return this._aquecerPromise;
+    }
+
+    const detectorPath = __filename;
+    this._aquecerPromise = new Promise((resolve) => {
+      const inicio = Date.now();
+      let settled = false;
+      const finalizar = (resultado) => {
+        if (settled) return;
+        settled = true;
+        this._aquecerPromise = null;
+        resolve(resultado);
+      };
+
+      try {
+        const worker = new Worker(
+          `
+          const { parentPort, workerData } = require('worker_threads');
+          try {
+            const detector = require(workerData.detectorPath);
+            const out = detector.aquecerDeteccaoDestaxa(workerData.opcoes || {});
+            parentPort.postMessage({
+              ok: true,
+              out,
+              dump: detector._exportarCacheDeteccao()
+            });
+          } catch (error) {
+            parentPort.postMessage({
+              ok: false,
+              erro: error && error.message ? error.message : String(error)
+            });
+          }
+          `,
+          {
+            eval: true,
+            workerData: {
+              detectorPath,
+              opcoes: {
+                forcar: opcoes.forcar === true,
+                portaConfigurada: opcoes.portaConfigurada || null
+              }
+            }
+          }
+        );
+
+        worker.on('message', (msg) => {
+          try {
+            if (msg && msg.ok === true && msg.dump) {
+              this._importarCacheDeteccao(msg.dump);
+            }
+            const out = (msg && msg.out) || {
+              ok: false,
+              ms: Date.now() - inicio,
+              erro: (msg && msg.erro) || 'aquecimento_worker_sem_resultado'
+            };
+            console.log('[TEF-DETECCAO] aquecimento.async', {
+              ms: Date.now() - inicio,
+              ok: out.ok === true,
+              cache: out.cache === true
+            });
+            finalizar(out);
+          } catch (error) {
+            finalizar({ ok: false, ms: Date.now() - inicio, erro: error.message });
+          } finally {
+            worker.terminate().catch(() => {});
+          }
+        });
+        worker.on('error', (error) => {
+          console.warn('[TEF-DETECCAO] aquecimento.async falhou:', error.message);
+          finalizar({ ok: false, ms: Date.now() - inicio, erro: error.message });
+        });
+        worker.on('exit', (code) => {
+          if (!settled && code !== 0) {
+            finalizar({
+              ok: false,
+              ms: Date.now() - inicio,
+              erro: `aquecimento_worker_exit_${code}`
+            });
+          }
+        });
+      } catch (error) {
+        console.warn('[TEF-DETECCAO] aquecimento.async spawn falhou:', error.message);
+        finalizar({ ok: false, ms: Date.now() - inicio, erro: error.message });
+      }
+    });
+
+    return this._aquecerPromise;
   }
 
   localizarSDKs() {
@@ -248,7 +416,7 @@ class SDKDetector {
     };
   }
 
-  detectarVsPagueClient() {
+  detectarVsPagueClient(opcoes = {}) {
     if (process.platform !== 'win32') {
       return {
         detectado: false,
@@ -259,9 +427,22 @@ class SDKDetector {
       };
     }
 
-    const cached = this._lerCacheDeteccao('vspague');
+    const cached = this._lerCacheDeteccao('vspague', {
+      aceitarStale: opcoes.aceitarStale === true || opcoes.somenteCache === true
+    });
     if (cached) {
       return { ...cached, _cache: true };
+    }
+    // /tef/pagar no Electron: nunca spawn PowerShell (trava a UI 1–5s).
+    if (opcoes.somenteCache === true) {
+      return {
+        detectado: false,
+        executando: false,
+        pid: null,
+        caminho: null,
+        responding: null,
+        _cacheMiss: true
+      };
     }
 
     const inicio = Date.now();
@@ -330,14 +511,19 @@ class SDKDetector {
     };
   }
 
-  _listarPortasCOM() {
+  _listarPortasCOM(opcoes = {}) {
     if (process.platform !== 'win32') {
       return [];
     }
 
-    const cached = this._lerCacheDeteccao('portasCom');
+    const cached = this._lerCacheDeteccao('portasCom', {
+      aceitarStale: opcoes.aceitarStale === true || opcoes.somenteCache === true
+    });
     if (cached) {
       return cached.map((p) => ({ ...p }));
+    }
+    if (opcoes.somenteCache === true) {
+      return [];
     }
 
     const inicio = Date.now();
@@ -412,17 +598,22 @@ class SDKDetector {
     return listaPortas.map((p) => ({ ...p }));
   }
 
-  _listarDispositivosPnpPpc() {
+  _listarDispositivosPnpPpc(opcoes = {}) {
     if (process.platform !== 'win32') {
       return { verificado: false, dispositivos: [] };
     }
 
-    const cached = this._lerCacheDeteccao('pnpPpc');
+    const cached = this._lerCacheDeteccao('pnpPpc', {
+      aceitarStale: opcoes.aceitarStale === true || opcoes.somenteCache === true
+    });
     if (cached) {
       return {
         verificado: cached.verificado,
         dispositivos: (cached.dispositivos || []).map((d) => ({ ...d }))
       };
+    }
+    if (opcoes.somenteCache === true) {
+      return { verificado: false, dispositivos: [], _cacheMiss: true };
     }
 
     const inicio = Date.now();
@@ -499,8 +690,15 @@ class SDKDetector {
    * @param {string} [opcoes.portaConfigurada]
    */
   detectarGertecPPC930(opcoes = {}) {
-    const portas = this._listarPortasCOM();
-    const pnp = this._listarDispositivosPnpPpc();
+    const portas = this._listarPortasCOM({
+      aceitarStale: opcoes.aceitarStale === true || opcoes.somenteCache === true,
+      somenteCache: opcoes.somenteCache === true
+    });
+    const pnp = this._listarDispositivosPnpPpc({
+      aceitarStale: opcoes.aceitarStale === true || opcoes.somenteCache === true,
+      somenteCache: opcoes.somenteCache === true
+    });
+    // Drivers = só fs.existsSync (rápido). PnP/COM frios são o que travam o Electron.
     const drivers = this._verificarDriversGertec();
 
     const usbConfirmado = pnp.verificado

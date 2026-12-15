@@ -22,6 +22,30 @@ const {
 } = require('../services/fiscal/exportarContabilidadeService');
 const { criarHandlerExportarContabilidade } = require('../services/fiscal/exportarContabilidadeHandler');
 const cscService = require('../services/fiscal/cscService');
+const { exigirPermissaoOuSenhaAdmin } = require('../middleware/exigirPermissaoOuSenhaAdmin');
+
+const autorizarCancelamentoNfce = exigirPermissaoOuSenhaAdmin('nfe_cancelar', {
+  onDecision: ({ req, permitido, motivo }) => {
+    const nfceId = Number(req.params?.id);
+    return gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'fiscal',
+      acao: 'autorizar_cancelamento_nfce',
+      referencia_tipo: 'nfce',
+      referencia_id: Number.isSafeInteger(nfceId) && nfceId > 0 ? nfceId : null,
+      detalhes: {
+        permissao: 'nfe_cancelar',
+        resultado: permitido
+          ? 'PERMITIDO'
+          : motivo?.startsWith('ERRO_') ? 'FALHA_VALIDACAO' : 'NEGADO',
+        motivo,
+        ip: req.ip || null
+      },
+      ip_requisicao: req.ip || null
+    });
+  }
+});
 
 const CHAVES_CSC_PROIBIDAS_PUT_GENERICO = new Set([
   'fiscal_token_csc',
@@ -476,7 +500,7 @@ function dbRunAsync(database, sql, params = []) {
   });
 }
 
-router.post('/notas/:id/cancelar', async (req, res) => {
+router.post('/notas/:id/cancelar', autorizarCancelamentoNfce, async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { justificativa } = req.body || {};

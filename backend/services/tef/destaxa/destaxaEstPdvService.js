@@ -120,6 +120,7 @@ function persistirEstornoFinanceiroConfirmadoNaTef(tef, { motivo, caminho } = {}
     repository.atualizarTransacao(
       tef.id,
       {
+        status: 'estornado',
         reversao_executada: 1,
         reversao_motivo: motivoFinal,
         reversao_data: new Date().toISOString()
@@ -205,8 +206,8 @@ function statusBloqueioPdv(opcoes = {}) {
       : (caminhoOperacional
         ? 'Estorno TEF'
         : (caminhoPix
-          ? 'Devolução PIX (TEF-28 — bloqueada)'
-          : 'Estorno TEF (EST — mock/bloqueado)')),
+          ? 'Devolução PIX (indisponível)'
+          : 'Estorno TEF (indisponível)')),
     tef28_menu: menuTef28,
     diagnostico_tef28: diagnostico,
     passos_pendentes: caminhoOperacional ? [] : diagnostico.passos_pendentes,

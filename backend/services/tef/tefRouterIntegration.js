@@ -81,13 +81,23 @@ function extrairLeaseId(routeDecision) {
 
 /**
  * Classifica se o resultado financeiro permite liberar o lease de ocupação.
- * Inconclusivo / PENDENTE / UNKNOWN / TIMEOUT com TX → NÃO liberar (marcar inconclusivo).
+ * Inconclusivo / PENDENTE / UNKNOWN / TIMEOUT com TX → NÃO liberar (marcar inconclusivo),
+ * exceto timeout/ciclo fechado Destaxa SEM NSU/autorização (alinha a liberar-forma-tef).
  */
 function classificarPosAutorizacao(resultado = {}, contexto = {}) {
   const status = resultado.status || null;
   const financialState = resultado.financialState || null;
   const codigo = String(resultado.codigo || '');
   const temTransacao = contexto.transacaoId != null || resultado.transacao_id != null || resultado.transacaoId != null;
+  const semEvidenciaFinanceira = contexto.semEvidenciaFinanceira === true
+    || (
+      contexto.semEvidenciaFinanceira !== false
+      && !String(resultado.nsu || '').trim()
+      && !String(resultado.autorizacao || '').trim()
+    );
+  const cicloFechadoInconclusivo = resultado.inconclusivo === true
+    || resultado.reconciliacaoObrigatoria === true
+    || (codigo === 'TIMEOUT' && resultado.requerContinuacao !== true);
 
   const inconclusivo = (
     status === tefContrato.STATUS.PENDENTE
@@ -100,6 +110,21 @@ function classificarPosAutorizacao(resultado = {}, contexto = {}) {
   );
 
   if (inconclusivo && (temTransacao || contexto.forcarInconclusivo === true)) {
+    // Destaxa 09/78 / TIMEOUT sem NSU: Destaxa pede nova tentativa — não trava o PDV.
+    // Continuidade 99 (requerContinuacao) e forçar inconclusivo mantêm o bloqueio.
+    if (
+      cicloFechadoInconclusivo
+      && semEvidenciaFinanceira
+      && resultado.requerContinuacao !== true
+      && contexto.forcarInconclusivo !== true
+      && contexto.marcarInconclusivo !== true
+    ) {
+      return {
+        acao: 'LIBERAR',
+        motivo: RELEASE_REASONS.FALHA_CONFIRMADA,
+        mensagem: 'Timeout/inconclusivo sem NSU/autorização — libera ocupação para nova cobrança'
+      };
+    }
     return {
       acao: 'MARCAR_INCONCLUSIVO',
       motivo: null,
@@ -159,6 +184,19 @@ function aplicarPosAutorizacao(leaseId, classificacao, opcoes = {}) {
     };
   }
   if (classificacao.acao === 'LIBERAR') {
+    // Timeout sem NSU classificado como LIBERAR: limpa flag inconclusiva se ainda
+    // estiver setada (ex.: tentativa anterior) para FALHA_CONFIRMADA poder sair.
+    try {
+      const { obterTerminalAllocatorExistente } = require('./terminalAllocator');
+      const allocator = obterTerminalAllocatorExistente();
+      const lease = allocator && typeof allocator.obterLease === 'function'
+        ? allocator.obterLease(leaseId)
+        : null;
+      if (lease && lease.resultadoFinanceiroInconclusivo === true
+        && classificacao.motivo === RELEASE_REASONS.FALHA_CONFIRMADA) {
+        lease.resultadoFinanceiroInconclusivo = false;
+      }
+    } catch (_) { /* best-effort */ }
     return {
       ...router.liberarAlocacao(leaseId, classificacao.motivo || RELEASE_REASONS.FALHA_CONFIRMADA),
       acao: 'LIBERAR'

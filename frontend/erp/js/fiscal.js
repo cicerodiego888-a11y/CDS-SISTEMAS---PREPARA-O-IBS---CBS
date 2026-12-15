@@ -1102,18 +1102,35 @@ function abrirModalCancelamentoVendaNfce(vendaId, avaliacao) {
         const $res = $('#resultadoCancelamentoVendaNfce');
         $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Processando…');
         try {
-            const payload = typeof getTerminalRequestData === 'function'
-                ? getTerminalRequestData({ motivo })
-                : { motivo };
-            const resp = await fetch(`${API_URL}/vendas/cancelar/${Number(vendaId)}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${localStorage.getItem('token')}`
-                },
-                body: JSON.stringify(payload)
-            });
-            const dados = await resp.json().catch(() => ({}));
+            const enviarCancelamento = async (senhaAdmin) => {
+                const base = senhaAdmin ? { motivo, senha_admin: senhaAdmin } : { motivo };
+                const payload = typeof getTerminalRequestData === 'function'
+                    ? getTerminalRequestData(base)
+                    : base;
+                const resp = await fetch(`${API_URL}/vendas/cancelar/${Number(vendaId)}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${localStorage.getItem('token')}`
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const dados = await resp.json().catch(() => ({}));
+                return { resp, dados };
+            };
+
+            let { resp, dados } = await enviarCancelamento(null);
+            if (resp.status === 403 && dados && dados.requer_senha_admin === true) {
+                if (typeof window.solicitarSenhaAdministrador !== 'function') {
+                    throw new Error('Autorização administrativa indisponível nesta tela.');
+                }
+                const senhaAdmin = await window.solicitarSenhaAdministrador({
+                    titulo: 'Autorização para cancelar venda',
+                    mensagem: 'Operador sem permissão de cancelamento. Informe a senha de um administrador.'
+                });
+                ({ resp, dados } = await enviarCancelamento(senhaAdmin));
+            }
+
             if (!resp.ok || !dados.sucesso) {
                 const sefaz = dados.sefaz && dados.sefaz.cStatEvento
                     ? `<div class="small mt-1">Resposta SEFAZ: cStat ${escapeHtmlCancelamentoNfce(dados.sefaz.cStatEvento)} — ${escapeHtmlCancelamentoNfce(dados.sefaz.xMotivoEvento || '')}</div>`
@@ -1130,6 +1147,11 @@ function abrirModalCancelamentoVendaNfce(vendaId, avaliacao) {
             modal.hide();
             if (typeof carregarFiscalNotas === 'function') carregarFiscalNotas();
         } catch (err) {
+            if (err && err.message === 'Operação cancelada.') {
+                showNotification('Autorização cancelada. NFC-e não cancelada.', 'info');
+                $btn.prop('disabled', false).html(`<i class="fas fa-times me-1"></i>${fiscal ? 'Cancelar NFC-e e venda' : 'Cancelar venda'}`);
+                return;
+            }
             $res.html(`<div class="alert alert-danger mb-0">${escapeHtmlCancelamentoNfce(err.message || 'Erro ao cancelar.')}</div>`);
             $btn.prop('disabled', false).html(`<i class="fas fa-times me-1"></i>${fiscal ? 'Cancelar NFC-e e venda' : 'Cancelar venda'}`);
         }
@@ -1697,7 +1719,7 @@ function cancelarNfce(id) {
         contador.textContent = textarea.value.length;
     });
 
-    document.getElementById('btnConfirmarCancelarNfce').addEventListener('click', () => {
+    document.getElementById('btnConfirmarCancelarNfce').addEventListener('click', async () => {
         const justificativa = textarea.value.trim();
 
         const validacaoJustificativa = validarMotivoTexto(justificativa);
@@ -1707,22 +1729,49 @@ function cancelarNfce(id) {
             return;
         }
 
-        modal.hide();
+        const enviar = async (senhaAdmin) => {
+            const body = senhaAdmin
+                ? { justificativa, senha_admin: senhaAdmin }
+                : { justificativa };
+            const resp = await fetch(`${API_URL}/fiscal/notas/${id}/cancelar`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${localStorage.getItem('token')}`
+                },
+                body: JSON.stringify(body)
+            });
+            const dados = await resp.json().catch(() => ({}));
+            return { resp, dados };
+        };
 
-        $.ajax({
-            url: `${API_URL}/fiscal/notas/${id}/cancelar`,
-            method: 'POST',
-            contentType: 'application/json',
-            data: JSON.stringify({ justificativa }),
-            success: function(resp) {
-                showNotification(resp.message || 'Cancelamento enviado com sucesso.');
-                carregarFiscalNotas();
-            },
-            error: function(xhr) {
-                const resp = xhr.responseJSON || {};
-                showNotification(resp.error || resp.message || 'Erro ao cancelar NFC-e.', 'danger');
+        try {
+            let { resp, dados } = await enviar(null);
+            if (resp.status === 403 && dados && dados.requer_senha_admin === true) {
+                if (typeof window.solicitarSenhaAdministrador !== 'function') {
+                    showNotification('Autorização administrativa indisponível nesta tela.', 'danger');
+                    return;
+                }
+                const senhaAdmin = await window.solicitarSenhaAdministrador({
+                    titulo: 'Autorização para cancelar NFC-e',
+                    mensagem: 'Operador sem permissão de cancelamento fiscal. Informe a senha de um administrador.'
+                });
+                ({ resp, dados } = await enviar(senhaAdmin));
             }
-        });
+            if (!resp.ok) {
+                showNotification(dados.error || dados.message || 'Erro ao cancelar NFC-e.', 'danger');
+                return;
+            }
+            modal.hide();
+            showNotification(dados.message || 'Cancelamento enviado com sucesso.');
+            carregarFiscalNotas();
+        } catch (err) {
+            if (err && err.message === 'Operação cancelada.') {
+                showNotification('Autorização cancelada. NFC-e não cancelada.', 'info');
+                return;
+            }
+            showNotification(err.message || 'Erro ao cancelar NFC-e.', 'danger');
+        }
     });
 
     modal.show();

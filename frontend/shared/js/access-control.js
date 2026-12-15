@@ -28,6 +28,7 @@ const PERMISSOES_PAGINAS = {
     'central-contabil': 'fiscal',
     consulta: 'pdv',
     reimpressao: 'vendas',
+    'minhas-vendas': 'pdv',
     financeiro: 'financeiro',
     categorias: 'categorias',
     fiscal: 'fiscal',

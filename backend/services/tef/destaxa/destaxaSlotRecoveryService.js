@@ -241,13 +241,37 @@ function criarDestaxaSlotRecoveryService(deps = {}) {
           leaseLiberada: true
         };
       }
+
+      // Após recusa/pré-TX o permit fica CONSUMED — reemite para a próxima tentativa
+      // (senão o PDV fica sem PIX até rearme manual).
+      let rearme = null;
+      if (decisao.resultado === 'CONFIRMED_DENIED'
+        || decisao.resultado === 'PRE_TX_FAILED') {
+        try {
+          rearme = tef28.prepararSlotParaNovaCobrancaTef28({
+            slot_id: id,
+            confirmacao_manual_operador: true,
+            motivo: `AUTO_REARME_POS_${decisao.resultado}`
+          });
+        } catch (erroRearme) {
+          rearme = {
+            ok: false,
+            codigo: 'TEF28_AUTO_REARME_EXCECAO',
+            mensagem: erroRearme && erroRearme.message
+              ? erroRearme.message
+              : String(erroRearme)
+          };
+        }
+      }
+
       return {
         ok: true,
         status: resultado.idempotente ? 'ALREADY_RECOVERED' : 'RECOVERED',
         slotId: id,
         resultado: decisao.resultado,
         leaseLiberada: true,
-        transicao: resultado
+        transicao: resultado,
+        rearme
       };
     })();
 

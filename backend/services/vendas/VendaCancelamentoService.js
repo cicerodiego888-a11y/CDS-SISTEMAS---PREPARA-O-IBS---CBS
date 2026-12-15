@@ -10,9 +10,81 @@ const VendaFiscalService = require('./VendaFiscalService');
 const { cancelarFinanceiroVenda } = require('./VendaFinanceiroService');
 const { avaliarCancelamentoVenda } = require('./VendaCancelamentoAvaliacaoService');
 const mpfc = require('../mpfc');
+const { buscarPermissoesUsuario } = require('../../middleware/auth');
+const { validarSenhaAdmin } = require('../../utils/validarSenhaAdmin');
 
 const { devolverEstoqueItensVenda } = VendaDevolucaoService;
 const { cancelarNfceAutorizadaVenda } = VendaFiscalService;
+
+/**
+ * Operador comum cancelando venda/NFC-e: exige permissão nfe_cancelar ou senha_admin.
+ * Admin/supervisor/SUPER_ADMIN/ADMIN passam sem senha.
+ * Sempre aplicado no cancelamento de venda (não só quando ainda há NFC-e a cancelar na SEFAZ).
+ */
+function garantirAutorizacaoCancelamentoVenda(req, res, formato, callback) {
+  const perfil = String(req.user?.perfil || '').trim().toUpperCase();
+  const bypass = req.user?.role === 'admin'
+    || req.user?.role === 'supervisor'
+    || ['SUPER_ADMIN', 'ADMIN'].includes(perfil);
+  if (bypass) return callback();
+
+  const usuarioId = req.user?.id ?? req.user?.usuario_id;
+  const negar = (status, corpo) => res.status(status).json(
+    formato === 'put'
+      ? { error: corpo.error || corpo.mensagem, requer_senha_admin: corpo.requer_senha_admin === true }
+      : {
+        sucesso: false,
+        mensagem: corpo.mensagem || corpo.error,
+        requer_senha_admin: corpo.requer_senha_admin === true
+      }
+  );
+
+  const aposPermissao = (temPermissao) => {
+    if (temPermissao) return callback();
+    validarSenhaAdmin(req.body?.senha_admin, (senhaErr, senhaValida) => {
+      if (senhaErr) {
+        return negar(500, { error: 'Erro ao validar credencial administrativa.' });
+      }
+      if (!senhaValida) {
+        return negar(403, {
+          error: 'Cancelamento de venda/NFC-e exige permissão específica ou senha de administrador.',
+          mensagem: 'Cancelamento de venda/NFC-e exige permissão específica ou senha de administrador.',
+          requer_senha_admin: true
+        });
+      }
+      gravarAuditoria({
+        usuario_id: usuarioId,
+        usuario_nome: req.user?.username || req.user?.nome || null,
+        modulo: 'vendas',
+        acao: 'autorizar_cancelamento_venda',
+        referencia_tipo: 'venda',
+        referencia_id: Number(req.params?.id) || null,
+        detalhes: {
+          permissao: 'nfe_cancelar',
+          resultado: 'PERMITIDO',
+          motivo: 'CREDENCIAL_ADMIN_VALIDADA',
+          ip: req.ip || null
+        },
+        ip_requisicao: req.ip || null
+      }).catch(() => {});
+      return callback();
+    });
+  };
+
+  if (usuarioId == null) {
+    return negar(403, {
+      error: 'Identidade do usuário autenticado não identificada.',
+      mensagem: 'Identidade do usuário autenticado não identificada.'
+    });
+  }
+
+  buscarPermissoesUsuario(usuarioId, (err, permissoes) => {
+    if (err) {
+      return negar(500, { error: 'Erro ao verificar permissões.' });
+    }
+    aposPermissao(Array.isArray(permissoes) && permissoes.includes('nfe_cancelar'));
+  });
+}
 
 /**
  * Executa `prosseguir(avaliacao)` só quando a situação fiscal permite cancelar a venda.
@@ -58,7 +130,8 @@ function cancelarRecebimentosVenda(vendaId, callback) {
   db.all(
     `
     SELECT t.id, t.venda_id, t.status, t.nsu, t.autorizacao, t.valor, t.tipo,
-           t.bandeira, t.adquirente, t.provedor, t.payload_retorno
+           t.bandeira, t.adquirente, t.provedor, t.payload_retorno,
+           t.reversao_executada, t.reversao_motivo, t.reversao_data
     FROM tef_transacoes t
     WHERE t.venda_id = ?
        OR t.id = (SELECT tef_transacao_id FROM vendas WHERE id = ?)
@@ -232,20 +305,22 @@ db.get('SELECT * FROM vendas WHERE id = ?', [id], (err, venda) => {
   };
 
   comAvaliacaoCancelamento(id, res, 'put', (avaliacao) => {
-    if (!avaliacao.cancelar_nfce) {
-      return executarCancelamentoVenda();
-    }
+    garantirAutorizacaoCancelamentoVenda(req, res, 'put', () => {
+      if (!avaliacao.cancelar_nfce) {
+        return executarCancelamentoVenda();
+      }
 
-    const validacaoNfce = validarMotivoTexto(motivo);
-    if (!validacaoNfce.valido) {
-      return res.status(400).json({
-        error: `${validacaoNfce.erro} (obrigatório para cancelar NFC-e autorizada)`
-      });
-    }
+      const validacaoNfce = validarMotivoTexto(motivo);
+      if (!validacaoNfce.valido) {
+        return res.status(400).json({
+          error: `${validacaoNfce.erro} (obrigatório para cancelar NFC-e autorizada)`
+        });
+      }
 
-    cancelarNfceAutorizadaVenda(id, motivo, avaliacao.nfce.id)
-      .then(() => executarCancelamentoVenda())
-      .catch((cancelErr) => res.status(400).json({ error: cancelErr.message, sefaz: cancelErr.sefaz || null }));
+      cancelarNfceAutorizadaVenda(id, motivo, avaliacao.nfce.id)
+        .then(() => executarCancelamentoVenda())
+        .catch((cancelErr) => res.status(400).json({ error: cancelErr.message, sefaz: cancelErr.sefaz || null }));
+    });
   });
 });
 }
@@ -442,7 +517,10 @@ db.get(
         });
       }
     }
+    return garantirAutorizacaoCancelamentoVenda(req, res, 'post', () => prosseguirAposAuthNfce(avaliacao));
+    };
 
+    const prosseguirAposAuthNfce = (avaliacao) => {
     if (!avaliacao.cancelar_nfce && (
       venda.status_pagamento === 'fiscal_pago' ||
       venda.status_pagamento === 'aguardando_nao_fiscal'

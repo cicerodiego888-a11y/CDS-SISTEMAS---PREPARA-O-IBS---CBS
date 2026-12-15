@@ -1,10 +1,19 @@
 let vendasList = [];
 let termoBuscaVendas = '';
 let verTodasVendas = true;
+/** 'historico' = reimpressão/geral | 'minhas' = só do operador logado */
+let vendasListagemModo = 'historico';
 let vendasListRequestSequence = 0;
 let vendaDetailRequestSequence = 0;
 
-function loadVendas() {
+function loadVendas(opcoes = {}) {
+    if (opcoes && opcoes.modo === 'minhas') {
+        vendasListagemModo = 'minhas';
+        verTodasVendas = true; // período completo, mas só deste operador
+    } else if (opcoes && opcoes.modo === 'historico') {
+        vendasListagemModo = 'historico';
+    }
+
     const requestSequence = ++vendasListRequestSequence;
     let url = `${API_URL}/vendas`;
     const params = [];
@@ -14,6 +23,9 @@ function loadVendas() {
     }
     if (verTodasVendas) {
         params.push('todas=1');
+    }
+    if (vendasListagemModo === 'minhas') {
+        params.push('minhas=1');
     }
 
     if (params.length) {
@@ -30,7 +42,9 @@ function loadVendas() {
             if (requestSequence !== vendasListRequestSequence) return;
             const mensagem = xhr && xhr.status === 503
                 ? 'Não foi possível confirmar o estado global do F12.'
-                : 'Erro ao carregar histórico de vendas.';
+                : (xhr && xhr.status === 403
+                    ? (xhr.responseJSON && xhr.responseJSON.error) || 'Sem permissão para listar vendas.'
+                    : 'Erro ao carregar histórico de vendas.');
             $('#page-content').html(`<div class="alert alert-danger">${mensagem}</div>`);
         });
 }
@@ -60,22 +74,29 @@ function toggleVerTodasVendas() {
 function renderVendas(vendas) {
     const modoFiscalAtivo = typeof historicoVendaModoFiscalAtivo === 'function'
         && historicoVendaModoFiscalAtivo(vendas[0]);
+    const soMinhas = vendasListagemModo === 'minhas';
+    const titulo = soMinhas
+        ? '<i class="fas fa-user-tag"></i> Minhas Vendas'
+        : '<i class="fas fa-receipt"></i> Histórico de Vendas';
     const html = `
         <div class="card">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <div><i class="fas fa-receipt"></i> Histórico de Vendas</div>
+                <div>${titulo}</div>
                 <div class="d-flex gap-2 align-items-center">
+                    ${soMinhas ? '' : `
                     <label class="form-check-label text-nowrap" style="font-size:14px;">
                         <input type="checkbox" class="form-check-input me-1" id="verTodasVendasCheck" onchange="toggleVerTodasVendas()" ${verTodasVendas ? 'checked' : ''}>
                         Ver todas
-                    </label>
+                    </label>`}
                     <button class="btn btn-primary btn-sm" onclick="loadVendas()"><i class="fas fa-sync"></i> Atualizar</button>
                 </div>
             </div>
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                     <small class="text-muted">${vendas.length} venda(s) encontrada(s) — ${modoFiscalAtivo ? 'totais fiscais' : 'totais comerciais'}</small>
-                    ${!verTodasVendas ? '<small class="text-warning"><i class="fas fa-filter"></i> Exibindo apenas vendas de hoje</small>' : ''}
+                    ${soMinhas
+                        ? '<small class="text-info"><i class="fas fa-lock"></i> Somente vendas feitas por você</small>'
+                        : (!verTodasVendas ? '<small class="text-warning"><i class="fas fa-filter"></i> Exibindo apenas vendas de hoje</small>' : '')}
                 </div>
                 <div class="row mb-3">
                     <div class="col-md-8">
@@ -307,7 +328,7 @@ function montarPayloadCancelamentoVenda(motivo) {
 }
 
 async function cancelarVendaNaoFiscal(vendaId) {
-    // TEF-25: se cancelamento comercial estiver bloqueado por TEF aprovada, abrir EST (mock/bloqueado).
+    // Se cancelamento comercial estiver bloqueado por TEF aprovada, abrir Estorno TEF.
     try {
         const token = localStorage.getItem('token') || sessionStorage.getItem('token') || '';
         const avalResp = await fetch(`${API_URL}/vendas/${vendaId}/cancelamento/avaliacao`, {
@@ -322,7 +343,7 @@ async function cancelarVendaNaoFiscal(vendaId) {
                 || codigo === 'DIVERGENCIA_COMERCIAL_FINANCEIRA') {
                 showNotification(
                     aval.mensagem || aval.bloqueio?.mensagem
-                      || 'Cancelamento comercial bloqueado. Use o fluxo EST (mock/bloqueado) — estorno real desabilitado.',
+                      || 'Cancelamento comercial bloqueado. Use Estorno TEF para reverter a transação aprovada.',
                     'warning'
                 );
                 if (typeof acionarEstornoTefHistorico === 'function') {
@@ -413,23 +434,44 @@ async function cancelarVendaNaoFiscal(vendaId) {
         await PdvCancelamentoSefazUi.executar(vendaId, botao, async () => {
             modal.hide();
             try {
-                const resposta = await fetch(
-                    `${API_URL}/vendas/cancelar/${vendaId}`,
-                    {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${localStorage.getItem('token')}`
-                        },
-                        body: JSON.stringify(montarPayloadCancelamentoVenda(motivo))
+                const enviar = async (senhaAdmin) => {
+                    const base = montarPayloadCancelamentoVenda(motivo);
+                    if (senhaAdmin) base.senha_admin = senhaAdmin;
+                    return fetch(
+                        `${API_URL}/vendas/cancelar/${vendaId}`,
+                        {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': `Bearer ${localStorage.getItem('token')}`
+                            },
+                            body: JSON.stringify(base)
+                        }
+                    );
+                };
+
+                let resposta = await enviar(null);
+                let preview = await resposta.clone().json().catch(() => ({}));
+                if (resposta.status === 403 && preview && preview.requer_senha_admin === true) {
+                    if (typeof window.solicitarSenhaAdministrador !== 'function') {
+                        throw new Error('Autorização administrativa indisponível nesta tela.');
                     }
-                );
+                    const senhaAdmin = await window.solicitarSenhaAdministrador({
+                        titulo: 'Autorização para cancelar venda',
+                        mensagem: 'Operador sem permissão de cancelamento. Informe a senha de um administrador.'
+                    });
+                    resposta = await enviar(senhaAdmin);
+                }
 
                 const dados = await PdvCancelamentoSefazUi.obterResultado(resposta);
                 showNotification('Venda cancelada com sucesso.', 'success');
                 loadVendas();
                 return dados;
             } catch (error) {
+                if (error && error.message === 'Operação cancelada.') {
+                    showNotification('Autorização cancelada. Venda não cancelada.', 'info');
+                    return null;
+                }
                 showNotification(PdvCancelamentoSefazUi.mensagemErro(error), 'danger');
                 return null;
             }
@@ -459,18 +501,56 @@ async function verResumoVendaFiscalTEF(vendaId) {
             throw new Error(data.error || 'Erro ao buscar resumo da venda.');
         }
 
+        const valorVenda = Number(data.venda_total);
+        const valorFmt = Number.isFinite(valorVenda)
+            ? valorVenda.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+            : '-';
+        const rotuloForma = (forma) => {
+            const f = String(forma || '').toLowerCase();
+            if (f.includes('debito') || f.includes('débito')) return 'Débito';
+            if (f.includes('credito') || f.includes('crédito')) return 'Crédito';
+            if (f.includes('pix')) return 'PIX';
+            return forma || 'TEF';
+        };
+        const fmtValor = (v) => {
+            const n = Number(v);
+            return Number.isFinite(n)
+                ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                : '-';
+        };
+        const tefs = Array.isArray(data.tefs) && data.tefs.length
+            ? data.tefs
+            : (data.tef_transacao_id
+                ? [{
+                    tef_transacao_id: data.tef_transacao_id,
+                    tef_adquirente: data.tef_adquirente,
+                    tef_bandeira: data.tef_bandeira,
+                    tef_nsu: data.tef_nsu,
+                    tef_autorizacao: data.tef_autorizacao
+                }]
+                : []);
+        const blocoTef = tefs.length === 0
+            ? 'TEF:\nNão possui TEF'
+            : tefs.map((t, i) => {
+                const titulo = tefs.length > 1
+                    ? `TEF ${i + 1}/${tefs.length} — ${rotuloForma(t.forma_pagamento)}`
+                    : 'TEF';
+                return `${titulo}
+Transação: ${t.tef_transacao_id || '-'}
+Valor: ${fmtValor(t.valor)}
+Adquirente: ${t.tef_adquirente || '-'}
+Bandeira: ${t.tef_bandeira || '-'}
+NSU: ${t.tef_nsu || '-'}
+Autorização: ${t.tef_autorizacao || '-'}`;
+            }).join('\n\n');
         alert(
 `VENDA INTERNA: #${data.venda_id}
+VALOR DA VENDA: ${valorFmt}
 NFC-e SEFAZ: ${data.nfce_numero ? '#' + data.nfce_numero : 'Não emitida'}
 SITUAÇÃO FISCAL: ${data.nfce_situacao_fiscal || 'DESCONHECIDA'}
 STATUS DA TENTATIVA: ${data.nfce_status || 'Não informado'}
 
-TEF:
-Transação: ${data.tef_transacao_id || 'Não possui TEF'}
-Adquirente: ${data.tef_adquirente || '-'}
-Bandeira: ${data.tef_bandeira || '-'}
-NSU: ${data.tef_nsu || '-'}
-Autorização: ${data.tef_autorizacao || '-'}`
+${blocoTef}`
         );
 
     } catch (error) {

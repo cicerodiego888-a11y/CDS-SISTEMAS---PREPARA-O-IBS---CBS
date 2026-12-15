@@ -76,7 +76,7 @@ async function main() {
     assert.strictEqual(ev.sync.vendaId, 87);
     assert.strictEqual(ev.sync.tefTransacaoId, 15);
     assert.strictEqual(ev.sync.estPermit, 'ISSUED');
-    assert.match(ev.status.rotulo_menu, /homologação TEF-28/i);
+    assert.match(ev.status.rotulo_menu, /homologação/i);
     assert.strictEqual(ev.status.modo_permitido, 'tef28_homologacao');
   });
 
@@ -85,7 +85,7 @@ async function main() {
     assert.ok(snap.sessao && snap.sessao.ativa === true);
     const st = statusBloqueioPdv({ venda_id: 87, tef_transacao_id: 15 });
     assert.strictEqual(st.modo_permitido, 'tef28_homologacao');
-    assert.match(st.rotulo_menu, /homologação TEF-28/i);
+    assert.match(st.rotulo_menu, /homologação/i);
     assert.strictEqual(st.slot_tef27_debito.estado, tef28.ESTADOS_SLOT.PRONTO_REVERSAO);
     assert.strictEqual(st.slot_tef27_debito.estPermit, tef28.ESTADOS_PERMIT.ISSUED);
     assert.deepStrictEqual(st.passos_pendentes, []);

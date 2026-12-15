@@ -76,20 +76,9 @@ router.get('/fluxo-pdv', verificarToken, async (req, res) => {
       pixHabilitado: tefFluxoPagamento.parseTefHabilitado(tefConfig.pix),
       modoConfirmacaoFiscal: configService.getModoConfirmacaoFiscal()
     });
-    // Aquecimento assíncrono: PowerShell de V$Pague/COM/PPC930 (~5–6s frio).
-    // Não atrasa a resposta do PDV; cacheia detecção para o próximo /tef/pagar.
-    if (tefHabilitado) {
-      setImmediate(() => {
-        try {
-          const sdkDetector = require('../services/tef/sdkDetector');
-          sdkDetector.aquecerDeteccaoDestaxa({
-            portaConfigurada: tefConfig.portaCom || null
-          });
-        } catch (erroAquecer) {
-          console.warn('[TEF-DETECCAO] aquecimento via fluxo-pdv falhou:', erroAquecer.message);
-        }
-      });
-    }
+    // NÃO aquecer aqui: no Electron o backend compartilha o event loop com o PDV.
+    // setImmediate + PowerShell/execSync (~0,6–2s) congelava a tela de Recebimento
+    // logo após abrir. O aquecimento fica em POST /tef/aquecer-deteccao (boot do PDV).
   } catch (error) {
     console.error('Erro ao consultar fluxo TEF do PDV:', error);
     res.status(500).json({ error: 'Erro ao consultar configuração TEF do PDV.' });
@@ -104,7 +93,8 @@ router.post('/aquecer-deteccao', verificarToken, async (req, res) => {
       return res.json({ ok: true, aquecido: false, motivo: 'tef_desabilitado' });
     }
     const sdkDetector = require('../services/tef/sdkDetector');
-    const resultado = sdkDetector.aquecerDeteccaoDestaxa({
+    // Async/Worker: PowerShell sync no handler travava o Electron a cada 45s.
+    const resultado = await sdkDetector.aquecerDeteccaoDestaxaAsync({
       portaConfigurada: tefConfig.portaCom || null
     });
     return res.json({
@@ -531,37 +521,25 @@ router.get('/venda/:vendaId/transacoes', verificarToken, (req, res) => {
 router.get('/venda/:vendaId/resumo', (req, res) => {
   const vendaId = Number(req.params.vendaId);
 
-  // TEF: preferir vínculo em venda_pagamentos; fallback para vendas.tef_transacao_id /
-  // tef_transacoes (ex.: recuperação administrativa 51.42 sem espelho em pagamentos).
+  // Cabeçalho fiscal: 1 linha (NFC-e mais recente). TEFs vêm em lista separada
+  // para vendas multi-cartão (débito+crédito etc.) não perderem o 2º NSU.
   db.get(`
     SELECT
       v.id AS venda_id,
       v.total AS venda_total,
       v.forma_pagamento AS venda_forma_pagamento,
       v.data_venda,
+      v.tef_transacao_id AS venda_tef_transacao_id,
 
       n.numero AS nfce_numero,
       n.chave_acesso AS nfce_chave,
       n.status AS nfce_status,
-      n.protocolo AS nfce_protocolo,
-
-      COALESCE(vp.tef_transacao_id, tt.id) AS tef_transacao_id,
-      COALESCE(vp.tef_nsu, tt.nsu) AS tef_nsu,
-      COALESCE(vp.tef_autorizacao, tt.autorizacao) AS tef_autorizacao,
-      COALESCE(vp.tef_bandeira, tt.bandeira) AS tef_bandeira,
-      COALESCE(vp.tef_adquirente, tt.adquirente) AS tef_adquirente
+      n.protocolo AS nfce_protocolo
 
     FROM vendas v
 
     LEFT JOIN nfce_notas n
       ON n.venda_id = v.id
-
-    LEFT JOIN venda_pagamentos vp
-      ON vp.venda_id = v.id
-      AND vp.tef_transacao_id IS NOT NULL
-
-    LEFT JOIN tef_transacoes tt
-      ON tt.id = COALESCE(v.tef_transacao_id, vp.tef_transacao_id)
 
     WHERE v.id = ?
 
@@ -576,18 +554,110 @@ router.get('/venda/:vendaId/resumo', (req, res) => {
       return res.status(404).json({ error: 'Venda não encontrada.' });
     }
 
-    classificarSituacaoFiscalDaVenda(db, vendaId)
-      .then((fiscal) => {
-        res.json({
-          ...row,
-          nfce_situacao_fiscal: fiscal.situacao,
-          nfce_documentada: fiscal.documentada,
-          nfce_exige_recuperacao: fiscal.exige_recuperacao,
-          nfce_classificacao_motivo: fiscal.motivo,
-          nfce_cstats: fiscal.cstats
-        });
-      })
-      .catch((classErr) => res.status(500).json({ error: classErr.message }));
+    db.all(`
+      SELECT
+        COALESCE(vp.tef_transacao_id, tt.id) AS tef_transacao_id,
+        COALESCE(vp.valor, tt.valor) AS valor,
+        COALESCE(vp.forma_pagamento, tt.tipo) AS forma_pagamento,
+        COALESCE(vp.tef_nsu, tt.nsu) AS tef_nsu,
+        COALESCE(vp.tef_autorizacao, tt.autorizacao) AS tef_autorizacao,
+        COALESCE(vp.tef_bandeira, tt.bandeira) AS tef_bandeira,
+        COALESCE(vp.tef_adquirente, tt.adquirente) AS tef_adquirente,
+        tt.status AS tef_status,
+        tt.parcelas AS tef_parcelas
+      FROM venda_pagamentos vp
+      LEFT JOIN tef_transacoes tt ON tt.id = vp.tef_transacao_id
+      WHERE vp.venda_id = ?
+        AND vp.tef_transacao_id IS NOT NULL
+      ORDER BY vp.id ASC
+    `, [vendaId], (errTefs, tefsPag) => {
+      if (errTefs) {
+        return res.status(500).json({ error: errTefs.message });
+      }
+
+      const finalizar = (tefs) => {
+        const lista = Array.isArray(tefs) ? tefs : [];
+        const primeiro = lista[0] || null;
+        classificarSituacaoFiscalDaVenda(db, vendaId)
+          .then((fiscal) => {
+            res.json({
+              venda_id: row.venda_id,
+              venda_total: row.venda_total,
+              venda_forma_pagamento: row.venda_forma_pagamento,
+              data_venda: row.data_venda,
+              nfce_numero: row.nfce_numero,
+              nfce_chave: row.nfce_chave,
+              nfce_status: row.nfce_status,
+              nfce_protocolo: row.nfce_protocolo,
+              // Compat: campos flat = 1º TEF (telas antigas).
+              tef_transacao_id: primeiro ? primeiro.tef_transacao_id : null,
+              tef_nsu: primeiro ? primeiro.tef_nsu : null,
+              tef_autorizacao: primeiro ? primeiro.tef_autorizacao : null,
+              tef_bandeira: primeiro ? primeiro.tef_bandeira : null,
+              tef_adquirente: primeiro ? primeiro.tef_adquirente : null,
+              tefs: lista,
+              tef_quantidade: lista.length,
+              nfce_situacao_fiscal: fiscal.situacao,
+              nfce_documentada: fiscal.documentada,
+              nfce_exige_recuperacao: fiscal.exige_recuperacao,
+              nfce_classificacao_motivo: fiscal.motivo,
+              nfce_cstats: fiscal.cstats
+            });
+          })
+          .catch((classErr) => res.status(500).json({ error: classErr.message }));
+      };
+
+      if (tefsPag && tefsPag.length > 0) {
+        return finalizar(tefsPag);
+      }
+
+      // Fallback: venda.tef_transacao_id / tef_transacoes sem espelho em pagamentos.
+      db.all(`
+        SELECT
+          tt.id AS tef_transacao_id,
+          tt.valor AS valor,
+          tt.tipo AS forma_pagamento,
+          tt.nsu AS tef_nsu,
+          tt.autorizacao AS tef_autorizacao,
+          tt.bandeira AS tef_bandeira,
+          tt.adquirente AS tef_adquirente,
+          tt.status AS tef_status,
+          tt.parcelas AS tef_parcelas
+        FROM tef_transacoes tt
+        WHERE tt.venda_id = ?
+          AND LOWER(COALESCE(tt.status, '')) IN ('aprovado', 'confirmado', 'autorizado')
+        ORDER BY tt.id ASC
+      `, [vendaId], (errFb, tefsFb) => {
+        if (errFb) {
+          return res.status(500).json({ error: errFb.message });
+        }
+        if (tefsFb && tefsFb.length > 0) {
+          return finalizar(tefsFb);
+        }
+        if (row.venda_tef_transacao_id) {
+          return db.get(`
+            SELECT
+              tt.id AS tef_transacao_id,
+              tt.valor AS valor,
+              tt.tipo AS forma_pagamento,
+              tt.nsu AS tef_nsu,
+              tt.autorizacao AS tef_autorizacao,
+              tt.bandeira AS tef_bandeira,
+              tt.adquirente AS tef_adquirente,
+              tt.status AS tef_status,
+              tt.parcelas AS tef_parcelas
+            FROM tef_transacoes tt
+            WHERE tt.id = ?
+          `, [row.venda_tef_transacao_id], (errOne, one) => {
+            if (errOne) {
+              return res.status(500).json({ error: errOne.message });
+            }
+            finalizar(one ? [one] : []);
+          });
+        }
+        return finalizar([]);
+      });
+    });
   });
 });
 
@@ -1680,7 +1750,9 @@ router.post('/homologacao-tef28/encerrar', autorizarCancelamentoTef, async (req,
   }
 });
 
-router.post('/homologacao-tef28/vincular-venda', autorizarCancelamentoTef, (req, res) => {
+// Cobrança no PDV: operador autenticado com acesso ao PDV basta.
+// Senha admin / cancelar_tef fica só para estorno/cancelamento (Teste 08 Destaxa).
+router.post('/homologacao-tef28/vincular-venda', verificarToken, (req, res) => {
   try {
     const {
       vincularVendaAoSlotTef28
@@ -1692,7 +1764,7 @@ router.post('/homologacao-tef28/vincular-venda', autorizarCancelamentoTef, (req,
   }
 });
 
-router.post('/homologacao-tef28/consumir-permit', autorizarCancelamentoTef, (req, res) => {
+router.post('/homologacao-tef28/consumir-permit', verificarToken, (req, res) => {
   try {
     const {
       consumirPermitFaseTef28Atomico
@@ -1704,7 +1776,7 @@ router.post('/homologacao-tef28/consumir-permit', autorizarCancelamentoTef, (req
   }
 });
 
-router.post('/homologacao-tef28/registrar-resultado', autorizarCancelamentoTef, async (req, res) => {
+router.post('/homologacao-tef28/registrar-resultado', verificarToken, async (req, res) => {
   try {
     const { obterDestaxaSlotRecoveryService } = require('../services/tef/destaxa/destaxaSlotRecoveryService');
     const body = req.body || {};

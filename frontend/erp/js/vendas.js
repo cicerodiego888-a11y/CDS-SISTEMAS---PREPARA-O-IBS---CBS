@@ -486,18 +486,56 @@ async function verResumoVendaFiscalTEF(vendaId) {
             throw new Error(data.error || 'Erro ao buscar resumo da venda.');
         }
 
+        const valorVenda = Number(data.venda_total);
+        const valorFmt = Number.isFinite(valorVenda)
+            ? valorVenda.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+            : '-';
+        const rotuloForma = (forma) => {
+            const f = String(forma || '').toLowerCase();
+            if (f.includes('debito') || f.includes('débito')) return 'Débito';
+            if (f.includes('credito') || f.includes('crédito')) return 'Crédito';
+            if (f.includes('pix')) return 'PIX';
+            return forma || 'TEF';
+        };
+        const fmtValor = (v) => {
+            const n = Number(v);
+            return Number.isFinite(n)
+                ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                : '-';
+        };
+        const tefs = Array.isArray(data.tefs) && data.tefs.length
+            ? data.tefs
+            : (data.tef_transacao_id
+                ? [{
+                    tef_transacao_id: data.tef_transacao_id,
+                    tef_adquirente: data.tef_adquirente,
+                    tef_bandeira: data.tef_bandeira,
+                    tef_nsu: data.tef_nsu,
+                    tef_autorizacao: data.tef_autorizacao
+                }]
+                : []);
+        const blocoTef = tefs.length === 0
+            ? 'TEF:\nNão possui TEF'
+            : tefs.map((t, i) => {
+                const titulo = tefs.length > 1
+                    ? `TEF ${i + 1}/${tefs.length} — ${rotuloForma(t.forma_pagamento)}`
+                    : 'TEF';
+                return `${titulo}
+Transação: ${t.tef_transacao_id || '-'}
+Valor: ${fmtValor(t.valor)}
+Adquirente: ${t.tef_adquirente || '-'}
+Bandeira: ${t.tef_bandeira || '-'}
+NSU: ${t.tef_nsu || '-'}
+Autorização: ${t.tef_autorizacao || '-'}`;
+            }).join('\n\n');
         alert(
 `VENDA INTERNA: #${data.venda_id}
+VALOR DA VENDA: ${valorFmt}
 NFC-e SEFAZ: ${data.nfce_numero ? '#' + data.nfce_numero : 'Não emitida'}
 SITUAÇÃO FISCAL: ${data.nfce_situacao_fiscal || 'DESCONHECIDA'}
 STATUS DA TENTATIVA: ${data.nfce_status || 'Não informado'}
 
-TEF:
-Transação: ${data.tef_transacao_id || 'Não possui TEF'}
-Adquirente: ${data.tef_adquirente || '-'}
-Bandeira: ${data.tef_bandeira || '-'}
-NSU: ${data.tef_nsu || '-'}
-Autorização: ${data.tef_autorizacao || '-'}`
+${blocoTef}`
         );
 
     } catch (error) {

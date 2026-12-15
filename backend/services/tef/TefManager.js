@@ -2193,6 +2193,7 @@ class TefManager {
    * Homologação / SEQ-02 — após liberar-forma-tef com tentativa sem NSU/autorização
    * (nao_realizada, erro, negado, cancelado), remove a trava em memória para permitir
    * nova autorização. NÃO libera UNKNOWN com evidência financeira.
+   * Também libera lease de terminal preso por timeout inconclusivo sem NSU.
    */
   async liberarTravaAposTentativaSemEfeito(transacaoId) {
     const id = String(transacaoId || '').trim();
@@ -2231,22 +2232,62 @@ class TefManager {
     if (this._liberacoesBootstrapPendentes && typeof this._liberacoesBootstrapPendentes.delete === 'function') {
       this._liberacoesBootstrapPendentes.delete(id);
     }
+    const leaseIdContinuidade = this._continuidadeCrt
+      && String(this._continuidadeCrt.transacaoId) === id
+      ? this._continuidadeCrt.leaseId
+      : null;
     if (this._continuidadeCrt && String(this._continuidadeCrt.transacaoId) === id) {
       this._continuidadeCrt = null;
     }
+
+    let leaseLiberado = null;
+    try {
+      const {
+        obterTerminalAllocatorExistente,
+        RELEASE_REASONS
+      } = require('./terminalAllocator');
+      const allocator = obterTerminalAllocatorExistente();
+      if (allocator && typeof allocator.listarLeasesAtivos === 'function') {
+        const liberados = [];
+        for (const lease of allocator.listarLeasesAtivos()) {
+          if (lease.liberado) continue;
+          const ids = [
+            lease.meta?.transacaoId,
+            ...(Array.isArray(lease.meta?.pendenciasDestaxa) ? lease.meta.pendenciasDestaxa : [])
+          ].filter((item) => item != null).map(String);
+          const cobreTx = ids.includes(id)
+            || (leaseIdContinuidade && String(lease.leaseId) === String(leaseIdContinuidade));
+          if (!cobreTx) continue;
+          if (lease.resultadoFinanceiroInconclusivo === true) {
+            lease.resultadoFinanceiroInconclusivo = false;
+          }
+          const lib = allocator.liberar(lease.leaseId, RELEASE_REASONS.FORCAR_ADMIN);
+          if (lib.ok) liberados.push(lease.leaseId);
+        }
+        leaseLiberado = { ok: liberados.length > 0, liberados };
+      }
+    } catch (_) {
+      leaseLiberado = { ok: false };
+    }
+
     try {
       repository.registrarLog(
         Number(id) || null,
         'TEF_TRAVA_LIBERADA_SEM_EFEITO',
         'Trava em memória liberada após tentativa sem NSU/autorização',
-        { transacaoId: id, status_tef: status || null }
+        {
+          transacaoId: id,
+          status_tef: status || null,
+          lease: leaseLiberado
+        }
       );
     } catch (_) { /* best-effort */ }
     return {
       ok: true,
       codigo: 'TEF_TRAVA_LIBERADA',
       travaLiberada: true,
-      status_tef: status || null
+      status_tef: status || null,
+      lease: leaseLiberado
     };
   }
 
@@ -3311,6 +3352,40 @@ class TefManager {
           financialState: FINANCIAL_STATES.UNKNOWN,
           codigo: retorno.codigo
         });
+        // Timeout CRT sem NSU: libera lease (não deixa terminal preso até reinício).
+        const semNsuContinue = !String(retorno.nsu || retornoBruto.nsu || '').trim()
+          && !String(retorno.autorizacao || retornoBruto.autorizacao || '').trim();
+        if (semNsuContinue) {
+          this._liberarLeaseAposContinuidadeFinal({
+            leaseId: leaseIdContinuidade,
+            transacaoId,
+            vendaId: dados.venda_id != null ? dados.venda_id : transacao.venda_id,
+            resultado: {
+              sucesso: false,
+              status: tefContrato.STATUS.ERRO,
+              inconclusivo: false
+            }
+          });
+          if (String(cicloAdapter.provedor || adapter.nome).toLowerCase().includes('destaxa')) {
+            try {
+              const {
+                restaurarPermitPagamentoPreTxAtomico,
+                inspecionarSessaoTef28SomenteLeitura
+              } = require('./destaxa/destaxaHomologacaoTef28Ativacao');
+              const snap = inspecionarSessaoTef28SomenteLeitura();
+              const slots = (snap.sessao && snap.sessao.slots) || {};
+              for (const slot of Object.values(slots)) {
+                if (Number(slot.vendaId) !== Number(dados.venda_id || transacao.venda_id)) continue;
+                if (slot.estado !== 'PAGAMENTO_EM_CURSO') continue;
+                if (slot.tefTransacaoId != null) continue;
+                restaurarPermitPagamentoPreTxAtomico({
+                  slot_id: slot.slotId,
+                  motivo: `CONTINUIDADE_TIMEOUT_SEM_NSU:${retorno.codigo || 'TIMEOUT'}`
+                });
+              }
+            } catch (_) { /* best-effort */ }
+          }
+        }
       } else if (!retornoBruto.requerContinuacao) {
         this._concluirExecucao(transacaoId, retorno.status, {
           provedor: adapter.nome,

@@ -937,6 +937,18 @@ async function continuarCicloCrt(deps = {}) {
   });
 }
 
+/** Orçamento para persistir auto-ack (DISPLAY/PinPad) antes do TX_CONTINUE.
+ * Persistência lenta não pode consumir o timeout Destaxa de 120s da AC. */
+const PERSIST_AUTOACK_BUDGET_MS = 1500;
+
+function _ehOrigemAutoAckContinuidade(origem) {
+  const o = String(origem || '').trim().toLowerCase();
+  return o === 'display_ack'
+    || o === 'pinpad_ack_vazio'
+    || o === 'displayack'
+    || o === 'pinpad_ack';
+}
+
 async function _persistirAntesContinue({
   persistirResposta,
   transactionId,
@@ -997,6 +1009,89 @@ async function _persistirAntesContinue({
       mensagem: `TX_CONTINUE bloqueado por falha de persistência: ${error.message}`
     };
   }
+}
+
+/**
+ * Auto-ack (DISPLAY / PinPad vazio): se a persistência durável travar o event loop
+ * ou o SQLite, envia TX_CONTINUE com a resposta resolvida sem esperar a reserva.
+ * Persistência segue em background (best-effort). Coleta do operador NÃO usa soft path.
+ */
+async function _persistirAntesContinueComPolitica({
+  persistirResposta,
+  transactionId,
+  acao,
+  resposta,
+  solicitadaEm,
+  origem,
+  emitir = null
+}) {
+  const autoAck = _ehOrigemAutoAckContinuidade(origem);
+  if (!autoAck) {
+    return _persistirAntesContinue({
+      persistirResposta,
+      transactionId,
+      acao,
+      resposta,
+      solicitadaEm
+    });
+  }
+
+  const trabalho = _persistirAntesContinue({
+    persistirResposta,
+    transactionId,
+    acao,
+    resposta,
+    solicitadaEm
+  });
+
+  const corrida = await Promise.race([
+    trabalho.then((r) => ({ kind: 'done', r })),
+    new Promise((resolve) => {
+      setTimeout(() => resolve({ kind: 'timeout' }), PERSIST_AUTOACK_BUDGET_MS);
+    })
+  ]);
+
+  if (corrida.kind === 'done') return corrida.r;
+
+  if (typeof emitir === 'function') {
+    emitir('TX_CONTINUE_PERSIST_SOFT', {
+      origem,
+      budgetMs: PERSIST_AUTOACK_BUDGET_MS,
+      motivo: 'persistencia_autoack_lenta_nao_atrasa_host'
+    });
+  }
+  try {
+    const {
+      registrarEventoContinuidade,
+      ESTADOS_CONTINUIDADE
+    } = require('./destaxaContinuidadeEstados');
+    registrarEventoContinuidade('persist_soft_autoack', {
+      estado: ESTADOS_CONTINUIDADE.CONTINUANDO,
+      transactionId,
+      origem,
+      codigo: 'TEF_CONTINUIDADE_PERSISTENCIA_SOFT'
+    });
+  } catch (_) { /* best-effort */ }
+
+  // Não bloqueia o host; deixa a reserva terminar sem prender o TX_CONTINUE.
+  void trabalho.then((r) => {
+    if (r && r.ok !== true && typeof emitir === 'function') {
+      emitir('TX_CONTINUE_PERSIST_SOFT_BG_FALHOU', {
+        origem,
+        codigo: r.codigo || null,
+        mensagem: r.mensagem || null
+      });
+    }
+  }).catch(() => {});
+
+  return {
+    ok: true,
+    softPersist: true,
+    timeoutPersistencia: true,
+    resposta,
+    transactionId,
+    solicitadaEm
+  };
 }
 
 function _resultadoPersistenciaContinuidadeFalhou(
@@ -1089,12 +1184,14 @@ async function prosseguirCicloAposResultado(ctx) {
       };
     }
 
-    const persistencia = await _persistirAntesContinue({
+    const persistencia = await _persistirAntesContinueComPolitica({
       persistirResposta: persistirRespostaAntesContinue,
       transactionId,
       acao: atual.acao || null,
       resposta: resolucao.resposta,
-      solicitadaEm
+      solicitadaEm,
+      origem: resolucao.origem,
+      emitir
     });
     if (!persistencia.ok) {
       return _resultadoPersistenciaContinuidadeFalhou(
@@ -1110,7 +1207,8 @@ async function prosseguirCicloAposResultado(ctx) {
     emitir('TX_CONTINUE', {
       n: continues,
       tipoAcao: atual.acao?.tipo || null,
-      origemResposta: resolucao.origem
+      origemResposta: resolucao.origem,
+      softPersist: persistencia.softPersist === true
     });
     try {
       const {

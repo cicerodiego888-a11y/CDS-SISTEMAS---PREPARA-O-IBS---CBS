@@ -58,8 +58,12 @@ function loadPage(page) {
         case 'reimpressao':
         case 'vendas':
             return typeof loadVendas === 'function'
-                ? loadVendas()
+                ? loadVendas({ modo: 'historico' })
                 : $('#page-content').html('<div class="alert alert-danger">Erro ao carregar reimpressão.</div>');
+        case 'minhas-vendas':
+            return typeof loadVendas === 'function'
+                ? loadVendas({ modo: 'minhas' })
+                : $('#page-content').html('<div class="alert alert-danger">Erro ao carregar suas vendas.</div>');
         case 'entregas':
             return typeof loadEntregas === 'function'
                 ? loadEntregas()

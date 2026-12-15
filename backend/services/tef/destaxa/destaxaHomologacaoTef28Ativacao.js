@@ -2486,8 +2486,8 @@ function avaliarAcaoEstornoMenuTef28({
     caminho: 'mock_bloqueado',
     autorizadoTef28: false,
     rotuloMenu: ehPix
-      ? 'Devolução PIX (TEF-28 — bloqueada)'
-      : 'Estorno TEF (EST — mock/bloqueado)',
+      ? 'Devolução PIX (indisponível)'
+      : 'Estorno TEF (indisponível)',
     sessaoAtiva: Boolean(snap.sessao && snap.sessao.ativa),
     gates,
     dll_chamada: false,
@@ -2498,14 +2498,14 @@ function avaliarAcaoEstornoMenuTef28({
     return {
       ...baseMock,
       codigo: 'TEF28_SESSAO_INATIVA',
-      mensagem: 'Sessão TEF-28 inativa — menu permanece mock/bloqueado.'
+      mensagem: 'Sessão TEF-28 inativa — estorno de homologação indisponível neste menu.'
     };
   }
   if (!gates.confirmadoGatesGlobaisOff) {
     return {
       ...baseMock,
       codigo: 'TEF28_GATE_GLOBAL_ON_RECUSADO',
-      mensagem: 'Gate global ON — menu permanece mock/bloqueado.'
+      mensagem: 'Gate global ON — estorno de homologação TEF-28 indisponível.'
     };
   }
   if (vendaId != null && ehVendaProibida(vendaId)) {
@@ -2529,7 +2529,7 @@ function avaliarAcaoEstornoMenuTef28({
     return {
       caminho: 'tef28_devolucao_pix',
       autorizadoTef28: true,
-      rotuloMenu: 'Devolução PIX (TEF-28)',
+      rotuloMenu: 'Devolução PIX',
       slotId: slotPix.slotId,
       vendaId: slotPix.vendaId,
       tefTransacaoId: slotPix.tefTransacaoId,
@@ -2574,7 +2574,7 @@ function avaliarAcaoEstornoMenuTef28({
   return {
     caminho: 'tef28_homologacao',
     autorizadoTef28: true,
-    rotuloMenu: 'Estorno TEF (EST — homologação TEF-28)',
+    rotuloMenu: 'Estorno TEF (homologação)',
     slotId: slot.slotId,
     vendaId: slot.vendaId,
     tefTransacaoId: slot.tefTransacaoId,
@@ -3424,7 +3424,13 @@ function slotElegivelRearmeCobrancaAposQuitacao(slot) {
   if (!slot || typeof slot !== 'object') return false;
   const fasePag = obterFasePermit(slot, FASES.PAGAMENTO);
   if (!fasePag || fasePag.status !== ESTADOS_PERMIT.CONSUMED) return false;
-  if (String(fasePag.resultado || '').toUpperCase() !== 'CONFIRMADO') return false;
+  const resultadoPag = String(fasePag.resultado || '').toUpperCase();
+  // CONFIRMADO = quitação ok. RECUSADO + recuperação encerrada = Destaxa/banco
+  // negou (ex.: PIX indisponível 09) — precisa permit novo para nova tentativa.
+  const quitadoOk = resultadoPag === 'CONFIRMADO';
+  const recusadoRecuperado = resultadoPag === 'RECUSADO'
+    && Boolean(slot.vinculoEncerradoRecuperacao);
+  if (!quitadoOk && !recusadoRecuperado) return false;
 
   if (slot.modalidade === 'pix') {
     if (slot.estado === ESTADOS_SLOT.REVERSAO_EM_CURSO) return false;
@@ -3441,9 +3447,16 @@ function slotElegivelRearmeCobrancaAposQuitacao(slot) {
     // Quitado comercialmente (PRONTO_REVERSAO): permite 2ª cobrança PIX sem exigir
     // devolução prévia — a DEVOLUCAO ISSUED anterior é arquivada no rearme.
     if (slot.estado === ESTADOS_SLOT.PRONTO_REVERSAO) return true;
+    // Após recusa recuperada o slot já está em AGUARDANDO_VINCULO.
+    if (recusadoRecuperado && slot.estado === ESTADOS_SLOT.AGUARDANDO_VINCULO) {
+      return true;
+    }
     return Boolean(devolucaoOk || recuperacaoOk);
   }
 
+  if (recusadoRecuperado && slot.estado === ESTADOS_SLOT.AGUARDANDO_VINCULO) {
+    return true;
+  }
   return slot.estado === ESTADOS_SLOT.PRONTO_REVERSAO;
 }
 

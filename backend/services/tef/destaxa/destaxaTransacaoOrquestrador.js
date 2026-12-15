@@ -270,8 +270,15 @@ class DestaxaTransacaoOrquestrador {
           { preservarContexto: true }
         );
       }
-      const permitTef28 = this._exceptionalPermit && this._exceptionalPermit.tef28 === true
-        ? this._exceptionalPermit
+      const permitExc = this._exceptionalPermit || null;
+      const permitTef28 = permitExc && permitExc.tef28 === true
+        ? permitExc
+        : null;
+      // EST operacional diário (mintPermitEstornoOperacional): one-shot sem sessão TEF-28.
+      const permitEstOperacional = permitExc
+        && (permitExc.estornoOperacional === true || permitExc.comercialEst === true)
+        && String(permitExc.operacao || '').toUpperCase() === 'EST'
+        ? permitExc
         : null;
       // TEF-37 — EST/PIX homologação TEF-28 via permit tipado (sem gate global).
       // DEVOLUCAO_PIX no ledger autoriza opcode Destaxa EST (reversão por NSU).
@@ -283,11 +290,15 @@ class DestaxaTransacaoOrquestrador {
           || (op === 'EST' && fasePermit === 'DEVOLUCAO_PIX' && operacaoPermit === 'DEVOLUCAO_PIX'))
         && (op === 'CRT' || op === 'PIX' || op === 'EST')
       );
-      if (!OPERACOES_REAIS_PERMITIDAS.includes(op) && !opPermitidaPorTef28) {
+      const opPermitidaPorEstOperacional = Boolean(permitEstOperacional && op === 'EST');
+      if (!OPERACOES_REAIS_PERMITIDAS.includes(op)
+        && !opPermitidaPorTef28
+        && !opPermitidaPorEstOperacional) {
         return this._falha(
           ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
           `Operação real ${op || '(vazia)'} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
-            + (permitTef28 ? ' (+ PIX via permit TEF-28)' : ''),
+            + (permitTef28 ? ' (+ PIX/EST via permit TEF-28)' : '')
+            + (permitEstOperacional ? ' (+ EST operacional)' : ''),
           ESTADOS_TRANSACAO.ERROR,
           { preservarContexto: true }
         );

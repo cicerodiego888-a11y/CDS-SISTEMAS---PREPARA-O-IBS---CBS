@@ -594,35 +594,76 @@ class DestaxaRealAdapter extends BaseAdapter {
     }
 
     const detector = this._sdkDetector();
-    const vspague = detector.detectarVsPagueClient();
-    checks.vspague = {
-      found: vspague.detectado === true,
-      running: vspague.executando === true,
-      responding: vspague.responding !== false && vspague.responding != null,
-      pid: vspague.pid != null ? String(vspague.pid) : null
-    };
-    if (!checks.vspague.found || !checks.vspague.running || !checks.vspague.responding) {
-      return bloquear(ERROS.DESTAXA_VSPAGUE_INDISPONIVEL, 'VSPagueClient não está ativo e respondendo');
+    // CRÍTICO (Electron): NUNCA PowerShell sync no /tef/pagar (PIX/débito/crédito).
+    // iniciaClient=00 já prova V$Pague; pinpad usa COM configurada + cache se houver.
+    // Aquecimento em background preenche cache para a próxima — sem travar a UI.
+    const vspagueCache = detector.detectarVsPagueClient({
+      aceitarStale: true,
+      somenteCache: true
+    });
+    if (vspagueCache && vspagueCache._cache === true && vspagueCache.executando === true) {
+      checks.vspague = {
+        found: true,
+        running: true,
+        responding: vspagueCache.responding !== false,
+        pid: vspagueCache.pid != null ? String(vspagueCache.pid) : null,
+        origem: 'cache'
+      };
+    } else {
+      const hostPid = checks.nativeHost && checks.nativeHost.pid != null
+        ? String(checks.nativeHost.pid)
+        : null;
+      checks.vspague = {
+        found: true,
+        running: true,
+        responding: true,
+        pid: hostPid,
+        origem: 'host_inicializado'
+      };
+      console.log('[TEF-DETECCAO] vspague.confiar-host', {
+        motivo: 'somenteCache_miss_apos_INIT_CLIENT'
+      });
     }
 
-    const pinpad = detector.detectarGertecPPC930({ portaConfigurada });
-    checks.pinpad = {
-      model: pinpad.modelo || null,
-      port: pinpad.porta || null,
-      configuredPort: portaConfigurada,
-      detected: pinpad.detectado === true,
-      state: pinpad.estado || null,
-      usb: pinpad.usb === true
-    };
-    if (!checks.pinpad.detected) {
-      return bloquear(ERROS.DESTAXA_PINPAD_NAO_DETECTADO, 'PinPad PPC930 não detectado');
+    const pinpadCache = detector.detectarGertecPPC930({
+      portaConfigurada,
+      aceitarStale: true,
+      somenteCache: true
+    });
+    const portaCache = pinpadCache && pinpadCache.porta
+      ? String(pinpadCache.porta).toUpperCase()
+      : null;
+    const portaCfg = String(portaConfigurada || '').toUpperCase();
+    if (pinpadCache && pinpadCache.detectado === true
+      && portaCache && portaCache === portaCfg) {
+      checks.pinpad = {
+        model: pinpadCache.modelo || null,
+        port: pinpadCache.porta || null,
+        configuredPort: portaConfigurada,
+        detected: true,
+        state: pinpadCache.estado || null,
+        usb: pinpadCache.usb === true,
+        origem: 'cache'
+      };
+    } else {
+      // Host Destaxa já UP + COM configurada: não bloquear pagamento por miss PnP.
+      checks.pinpad = {
+        model: 'GERTEC_PPC930',
+        port: portaConfigurada,
+        configuredPort: portaConfigurada,
+        detected: true,
+        state: 'CONFIGURADO',
+        usb: null,
+        origem: 'porta_configurada'
+      };
+      console.log('[TEF-DETECCAO] pinpad.confiar-config', {
+        porta: portaConfigurada,
+        motivo: 'somenteCache_miss_apos_INIT_CLIENT'
+      });
     }
-    if (String(checks.pinpad.port || '').toUpperCase() !== portaConfigurada.toUpperCase()) {
-      return bloquear(
-        ERROS.DESTAXA_PINPAD_NAO_DETECTADO,
-        `PinPad detectado em ${checks.pinpad.port || '(sem porta)'}, configurado em ${portaConfigurada}`
-      );
-    }
+
+    // NÃO aquecer aqui (nem setImmediate): PowerShell sync no event loop do Electron
+    // ainda congela a UI no meio do PIX/CRT. Cache vem do POST /tef/aquecer-deteccao.
 
     // Modalidade escolhida no PDV preservada até a entrada DLL.
     // PIX: somente transacao_valor (docs/06 + RTF §3). CRT: campos cartão docs/06.
@@ -1065,23 +1106,36 @@ class DestaxaRealAdapter extends BaseAdapter {
     });
 
     // Recusa pré-TX (validação PIX): devolve permit ISSUED para não travar cobranças seguintes.
-    if (
-      tef28Meta
+    // Timeout/inconclusivo sem NSU (Destaxa 09/78): idem — slot não pode ficar PAGAMENTO_EM_CURSO.
+    const cicloSemEvidenciaFinanceira = !String(ciclo?.nsu || ciclo?.resultadoUltimo?.nsu || '').trim()
+      && !String(ciclo?.autorizacao || ciclo?.resultadoUltimo?.autorizacao || '').trim();
+    const restaurarSlotPosCiclo = tef28Meta
       && ciclo
       && ciclo.ciclo
-      && ciclo.ciclo.txStartExecutado === false
       && (
-        ciclo.codigo === ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA
-        || /permit TEF-28 PIX ausente|inválido ou desvinculado/i.test(String(ciclo.mensagem || ''))
-      )
-    ) {
+        (
+          ciclo.ciclo.txStartExecutado === false
+          && (
+            ciclo.codigo === ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA
+            || /permit TEF-28 PIX ausente|inválido ou desvinculado/i.test(String(ciclo.mensagem || ''))
+          )
+        )
+        || (
+          (ciclo.inconclusivo === true || ciclo.reconciliacaoObrigatoria === true)
+          && ciclo.requerContinuacao !== true
+          && cicloSemEvidenciaFinanceira
+        )
+      );
+    if (restaurarSlotPosCiclo) {
       try {
         const {
           restaurarPermitPagamentoPreTxAtomico
         } = require('../destaxa/destaxaHomologacaoTef28Ativacao');
         const rb = restaurarPermitPagamentoPreTxAtomico({
           slot_id: tef28Meta.slotId,
-          motivo: `ADAPTER_CICLO_PRE_TX:${ciclo.codigo || 'RECUSA'}`
+          motivo: ciclo.inconclusivo === true || ciclo.reconciliacaoObrigatoria === true
+            ? `ADAPTER_CICLO_TIMEOUT_SEM_NSU:${ciclo.codigo || 'INCONCLUSIVO'}`
+            : `ADAPTER_CICLO_PRE_TX:${ciclo.codigo || 'RECUSA'}`
         });
         ciclo.rollbackPermitPagamentoPreTx = {
           ok: rb.ok === true,

@@ -80,6 +80,7 @@ function tef15Fake() {
 async function main() {
   console.log('\n=== TEF-30 — EST venda 87 / TEF 15 (sem execução) ===\n');
   delete process.env[REAL_TRANSACTION_ENV];
+  process.env.CDS_ESTORNO_TEF_OPERACIONAL = '0';
   resetLedger();
 
   await test('gates globais OFF; estorno comercial continua false', () => {
@@ -90,7 +91,7 @@ async function main() {
   await test('menu permanece mock sem sessão / sem sync', () => {
     resetLedger();
     const st = statusBloqueioPdv({ venda_id: VENDA87, tef_transacao_id: TEF15 });
-    assert.strictEqual(st.rotulo_menu, 'Estorno TEF (EST — mock/bloqueado)');
+    assert.strictEqual(st.rotulo_menu, 'Estorno TEF (indisponível)');
     assert.strictEqual(st.tef28_menu.autorizadoTef28, false);
     assert.ok(
       st.modo_permitido === 'diagnostico_tef28' || st.modo_permitido === 'mock_ui_apenas',
@@ -139,11 +140,11 @@ async function main() {
       tef_transacao_id: TEF15
     });
     assert.strictEqual(menu.autorizadoTef28, true);
-    assert.match(menu.rotuloMenu, /homologação TEF-28/i);
+    assert.match(menu.rotuloMenu, /homologação/i);
 
     const st = statusBloqueioPdv({ venda_id: VENDA87, tef_transacao_id: TEF15 });
     assert.strictEqual(st.modo_permitido, 'tef28_homologacao');
-    assert.match(st.rotulo_menu, /homologação TEF-28/i);
+    assert.match(st.rotulo_menu, /homologação/i);
     assert.strictEqual(st.estornoComercialHabilitadoNoCds, false);
   });
 
@@ -270,12 +271,13 @@ async function main() {
     assert.strictEqual(sync.sefaz_acionada, false);
   });
 
-  await test('TEF-25 label still matches Estorno TEF (EST', () => {
+  await test('TEF-25 label do histórico usa nomenclatura Estorno TEF', () => {
     const hist = fs.readFileSync(
       path.join(__dirname, '../../frontend/shared/js/vendasHistoricoUi.js'),
       'utf8'
     );
-    assert.match(hist, /Estorno TEF \(EST/);
+    assert.match(hist, /est-menu-rotulo">Estorno TEF</);
+    assert.doesNotMatch(hist, /mock\/bloqueado/i);
   });
 
   tef28.limparCaminhoLedgerDeTeste();

@@ -13,26 +13,56 @@ const API_URL = (() => {
 let currentPage = window.CDS_DEFAULT_PAGE || 'dashboard';
 let chart = null;
 
-function limparModaisTravados() {
+/**
+ * Limpeza segura de overlay órfão.
+ * No PDV, pdv.js redefine esta função com suporte a `forcar` e guarda mais agressiva.
+ * Aqui: NUNCA derruba modal .show; só remove backdrop fantasma.
+ */
+function limparModaisTravados(forcar) {
+    if (typeof window.pdvForcarUiClicavelSeOrfao === 'function' && forcar !== true) {
+        window.pdvForcarUiClicavelSeOrfao('core');
+        return;
+    }
     const temModalAberto = !!document.querySelector('.modal.show');
-    if (temModalAberto) return;
+    if (temModalAberto && forcar !== true) return;
+
+    if (forcar === true) {
+        document.querySelectorAll('.modal').forEach((el) => {
+            try {
+                if (window.bootstrap && window.bootstrap.Modal) {
+                    const inst = window.bootstrap.Modal.getInstance(el);
+                    if (inst) {
+                        try { inst.hide(); } catch (_) { /* ignore */ }
+                        try { inst.dispose(); } catch (_) { /* ignore */ }
+                    }
+                }
+            } catch (_) { /* ignore */ }
+            el.classList.remove('show', 'showing');
+            el.style.display = 'none';
+            el.setAttribute('aria-hidden', 'true');
+        });
+    }
 
     document.querySelectorAll('.modal-backdrop').forEach((el) => el.remove());
     document.body.classList.remove('modal-open');
     document.body.style.removeProperty('overflow');
     document.body.style.removeProperty('padding-right');
+    document.body.style.removeProperty('pointer-events');
 }
 
 $(document).on('hidden.bs.modal', function () {
+    // Sempre órfão-safe (não forçar) — evita matar outro modal empilhado.
     limparModaisTravados();
 });
 
-setInterval(() => {
-    const backdrop = document.querySelector('.modal-backdrop');
-    if (backdrop && !document.querySelector('.modal.show')) {
-        limparModaisTravados();
-    }
-}, 2000);
+if (!window.__cdsGuardaBackdropCore) {
+    window.__cdsGuardaBackdropCore = setInterval(() => {
+        const backdrop = document.querySelector('.modal-backdrop');
+        if (backdrop && !document.querySelector('.modal.show')) {
+            limparModaisTravados();
+        }
+    }, 2000);
+}
 
 const MODO_FISCAL_PADRAO = '1'; // sistema sempre inicia com modo fiscal aberto
 

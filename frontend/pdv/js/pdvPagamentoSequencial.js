@@ -556,6 +556,24 @@
       return { ok: true, codigo: 'PROCESSAMENTO_LIBERADO', ...visao() };
     }
 
+    /**
+     * Timeout/abandono sem NSU: backend liberou nova cobrança — remove o bloqueio
+     * RECUPERACAO_OBRIGATORIA da sessão (não inventa aprovação).
+     */
+    function descartarInconclusivaPendente(motivo) {
+      const pendente = obterInconclusivaPendente();
+      if (!pendente) {
+        return liberarProcessamentoSemRegistrar();
+      }
+      const op = operacoes.find((o) => o.idLocal === pendente.idLocal);
+      if (op) {
+        op.estado = ESTADOS.RECUSADO;
+        op.situacao = 'Timeout sem NSU — liberado';
+        op.descartadoPor = String(motivo || 'TIMEOUT_SEM_NSU').slice(0, 80);
+      }
+      return liberarProcessamentoSemRegistrar();
+    }
+
     function exportarPagamentosConfirmados() {
       return operacoes
         .filter((o) => o.estado === ESTADOS.CONFIRMADO)
@@ -631,6 +649,7 @@
       registrarInconclusivo,
       prepararRecuperacaoInconclusiva,
       liberarProcessamentoSemRegistrar,
+      descartarInconclusivaPendente,
       exportarPagamentosConfirmados,
       exportarPagamentosParaPrecalculoFiscal,
       restaurarDeSnapshot,

@@ -51,6 +51,8 @@ async function main() {
   console.log('\n=== TEF-25 — PDV EST bloqueado + mock UI ===\n');
   // Harness isolado: TEF-28 exige gate OFF; não herdar env do shell de homologação.
   delete process.env.DESTAXA_REAL_TRANSACTION_ENABLED;
+  // Isola do estorno operacional de produção (RTC/TEF comercial) para validar caminho bloqueado.
+  process.env.CDS_ESTORNO_TEF_OPERACIONAL = '0';
   limparTentativasMock();
 
   await test('flag comercial false e status PDV bloqueado', () => {
@@ -59,8 +61,8 @@ async function main() {
     assert.strictEqual(st.bloqueado, true);
     assert.strictEqual(st.estorno_real_habilitado, false);
     // TEF-31: mensagem traz motivo concreto (sessão/sync/gate), não só a flag comercial.
-    assert.match(st.rotulo_menu, /mock\/bloqueado/i);
-    assert.match(String(st.mensagem || ''), /bloqueado|sessão|Ativar|sincronizar|gate|TEF-28/i);
+    assert.match(st.rotulo_menu, /indisponível/i);
+    assert.match(String(st.mensagem || ''), /bloqueado|sessão|Ativar|sincronizar|gate|TEF-28|indisponível/i);
     assert.ok(st.estados[ESTADOS_PERSISTENTES_EST.CONFIRMADO]);
     assert.strictEqual(ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.DESCONHECIDO], 'ESTORNO DESCONHECIDO / TIMEOUT');
   });
@@ -115,7 +117,8 @@ async function main() {
     assert.match(idx, /pdvTefEstornoUi\.js/);
 
     const hist = fs.readFileSync(path.join(__dirname, '../../frontend/shared/js/vendasHistoricoUi.js'), 'utf8');
-    assert.match(hist, /Estorno TEF \(EST/);
+    assert.match(hist, /est-menu-rotulo">Estorno TEF</);
+    assert.doesNotMatch(hist, /mock\/bloqueado/i);
   });
 
   await test('desenho persistência futura sem migração aplicada', () => {

@@ -304,6 +304,20 @@ console.log('=== MRT-06 — Integração TefManager ===\n');
     assert.strictEqual(cls.acao, 'MARCAR_INCONCLUSIVO');
   });
 
+  await test('classificar: timeout fechado sem NSU LIBERA ocupação', () => {
+    const cls = integ.classificarPosAutorizacao({
+      sucesso: false,
+      status: tefContrato.STATUS.PENDENTE,
+      codigo: 'TIMEOUT',
+      financialState: FINANCIAL_STATES.UNKNOWN,
+      inconclusivo: true,
+      nsu: null,
+      autorizacao: null
+    }, { transacaoId: 81 });
+    assert.strictEqual(cls.acao, 'LIBERAR');
+    assert.strictEqual(cls.motivo, RELEASE_REASONS.FALHA_CONFIRMADA);
+  });
+
   await test('liberação após resultado confirmado + inconclusivo bloqueia', () => {
     allocator.resetParaTestes();
     const a1 = allocator.adquirir({ terminalTefId: 'tef-x', provedor: 'destaxa', pdvId: '1' });

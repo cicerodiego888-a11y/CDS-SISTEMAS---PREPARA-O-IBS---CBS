@@ -168,10 +168,8 @@ function classificarEstadoFinanceiroTef(tefRow) {
         codigo: CODIGOS.TEF_APROVADA_SEM_ESTORNO_CONFIRMADO,
         mensagem: [
           `Venda vinculada à TEF #${tefRow.id} aprovada (NSU ${tefRow.nsu || '—'} / aut. ${tefRow.autorizacao || '—'}).`,
-          'Cancelamento comercial simples bloqueado enquanto não houver estorno/cancelamento financeiro confirmado pelo provedor.',
-          CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds
-            ? 'Use o fluxo explícito de estorno financeiro Destaxa.'
-            : `Estorno comercial Destaxa ainda não habilitado no CDS (${CONTRATO_CANCELAMENTO_DESTAXA.motivoBloqueioEstorno}).`
+          'Faça o Estorno TEF (EST) e aguarde confirmação do provedor antes de cancelar a venda/NFC-e.',
+          'Enquanto a TEF não tiver estorno financeiro confirmado (reversão gravada), o cancelamento comercial fica bloqueado.'
         ].join(' '),
         contratoDestaxa: {
           estornoComercialHabilitadoNoCds: CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds,

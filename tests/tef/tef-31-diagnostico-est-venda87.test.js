@@ -63,6 +63,7 @@ function ativarOk() {
 async function main() {
   console.log('\n=== TEF-31 — Diagnóstico EST venda 87 (sem execução) ===\n');
   delete process.env[REAL_TRANSACTION_ENV];
+  process.env.CDS_ESTORNO_TEF_OPERACIONAL = '0';
   resetLedger();
 
   await test('gates comerciais OFF; env gate limpo no harness', () => {
@@ -73,7 +74,7 @@ async function main() {
   await test('status 87/15: sessão inativa + sync pendente; motivo concreto', () => {
     resetLedger();
     const st = statusBloqueioPdv({ venda_id: VENDA87, tef_transacao_id: TEF15 });
-    assert.strictEqual(st.rotulo_menu, 'Estorno TEF (EST — mock/bloqueado)');
+    assert.strictEqual(st.rotulo_menu, 'Estorno TEF (indisponível)');
     assert.strictEqual(st.tef28_menu.autorizadoTef28, false);
     assert.ok(st.motivo_bloqueio);
     assert.ok(Array.isArray(st.passos_pendentes));
@@ -119,7 +120,7 @@ async function main() {
 
     const st = statusBloqueioPdv({ venda_id: VENDA87, tef_transacao_id: TEF15 });
     assert.strictEqual(st.modo_permitido, 'tef28_homologacao');
-    assert.match(st.rotulo_menu, /homologação TEF-28/i);
+    assert.match(st.rotulo_menu, /homologação/i);
     assert.strictEqual(st.motivo_bloqueio, null);
     assert.deepStrictEqual(st.passos_pendentes, []);
     assert.strictEqual(st.slot_tef27_debito.estado, tef28.ESTADOS_SLOT.PRONTO_REVERSAO);

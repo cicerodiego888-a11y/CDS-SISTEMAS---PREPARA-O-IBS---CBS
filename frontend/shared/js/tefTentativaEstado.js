@@ -124,7 +124,10 @@
       || status === 'erro'
       || codigo === 'TEF_CONFIRMED_DENIED'
       || codigo === 'TEF_CONFIRMED_DENIED_NO_RETRY'
+      || codigo === '03'
+      || codigo === '04'
       || codigo === '05'
+      || codigo === '09'
       || codigo === '51'
     ) {
       return {

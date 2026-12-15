@@ -394,8 +394,7 @@
   }
 
   /**
-   * Atualiza rótulos do menu do histórico quando TEF-28 autorizar EST.
-   * Mantém "mock/bloqueado" até autorização efetiva; grava motivo no title.
+   * Atualiza rótulos do menu do histórico conforme status (operacional / TEF-28 / indisponível).
    */
   async function atualizarRotulosMenuEstornoHistorico() {
     const botoes = document.querySelectorAll('.btn-estorno-tef-menu[data-venda-id]');
@@ -410,14 +409,16 @@
         const { data } = await fetchJson(`/tef/estorno/status?${qs.toString()}`);
         const rotulo = data?.rotulo_menu
           || data?.tef28_menu?.rotuloMenu
-          || 'Estorno TEF (EST — mock/bloqueado)';
+          || 'Estorno TEF';
         const span = btn.querySelector('.est-menu-rotulo');
         if (span) span.textContent = rotulo;
-        btn.dataset.caminhoEst = caminhoTef28(data) ? 'tef28' : 'bloqueado';
-        btn.title = caminhoTef28(data)
-          ? (data?.mensagem || 'EST TEF-28 autorizado')
+        const viaOp = caminhoOperacional(data);
+        const via28 = caminhoTef28(data);
+        btn.dataset.caminhoEst = via28 ? 'tef28' : (viaOp ? 'operacional' : 'indisponivel');
+        btn.title = via28 || viaOp
+          ? (data?.mensagem || 'Estorno TEF disponível')
           : ([data?.motivo_bloqueio, data?.mensagem].filter(Boolean).join(' — ')
-            || 'EST bloqueado — clique para ver diagnóstico');
+            || 'Estorno TEF indisponível — clique para ver o diagnóstico');
       } catch (_) { /* best-effort */ }
     }));
   }
@@ -544,14 +545,14 @@
     const rotulo = alvoOperacional
       ? (status?.rotulo_menu || 'Estorno TEF')
       : (alvoPixAutorizado
-        ? (status?.rotulo_menu || 'Devolução PIX (TEF-28)')
+        ? (status?.rotulo_menu || 'Devolução PIX')
         : (alvoGoCompativel
-          ? (status?.rotulo_menu || 'Estorno TEF (EST — homologação TEF-28)')
+          ? (status?.rotulo_menu || 'Estorno TEF (homologação)')
           : (viaTef28 && !viaPix
-            ? 'CRT sincronizado TEF-28 (EST bloqueado para este alvo)'
+            ? 'Estorno TEF (homologação — pendente)'
             : (status?.rotulo_menu || (viaPix
-              ? 'Devolução PIX (TEF-28 — bloqueada)'
-              : 'Estorno TEF (EST — mock/bloqueado)')))));
+              ? 'Devolução PIX (indisponível)'
+              : 'Estorno TEF (indisponível)')))));
     const motivo = status.motivo_bloqueio
       || status.tef28_menu?.codigo
       || status.diagnostico_tef28?.codigo
@@ -1319,10 +1320,53 @@
           };
 
         try {
-          const { response, data } = await fetchJson(path, {
-            method: 'POST',
-            body: JSON.stringify(payload)
-          });
+          const enviarEstorno = async (senhaAdmin) => {
+            const body = senhaAdmin
+              ? { ...payload, senha_admin: senhaAdmin }
+              : payload;
+            return fetchJson(path, {
+              method: 'POST',
+              body: JSON.stringify(body)
+            });
+          };
+
+          // Operador comum (sem cancelar_tef): backend responde 403 + requer_senha_admin.
+          let { response, data } = await enviarEstorno(null);
+          if (response.status === 403 && data && data.requer_senha_admin === true) {
+            if (typeof window.solicitarSenhaAdministrador !== 'function') {
+              notify('Autorização administrativa indisponível nesta tela.', 'danger');
+              btnIniciar.disabled = false;
+              btnIniciar.dataset.emAndamento = '0';
+              return;
+            }
+            let senhaAdmin;
+            try {
+              senhaAdmin = await window.solicitarSenhaAdministrador({
+                titulo: 'Autorização para estorno TEF',
+                mensagem: 'Operador sem permissão de estorno. Informe a senha de um administrador para continuar.'
+              });
+            } catch (authErr) {
+              notify(
+                authErr && authErr.message === 'Operação cancelada.'
+                  ? 'Autorização cancelada. Estorno não iniciado.'
+                  : (authErr && authErr.message) || 'Falha na autorização administrativa.',
+                'info'
+              );
+              btnIniciar.disabled = false;
+              btnIniciar.dataset.emAndamento = '0';
+              return;
+            }
+            ({ response, data } = await enviarEstorno(senhaAdmin));
+            if (response.status === 403 || response.status === 401) {
+              notify(
+                data.mensagem || data.error || 'Senha administrativa inválida ou sem permissão.',
+                'danger'
+              );
+              btnIniciar.disabled = false;
+              btnIniciar.dataset.emAndamento = '0';
+              return;
+            }
+          }
 
           const box = document.getElementById('estPdvResultado');
           box.classList.remove('d-none');

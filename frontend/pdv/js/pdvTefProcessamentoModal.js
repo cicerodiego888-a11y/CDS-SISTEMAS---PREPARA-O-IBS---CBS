@@ -18,6 +18,9 @@
   let streamGeracao = 0;
   let streamListeners = null;
   let autoFecharTimer = null;
+  let stallWatchdogTimer = null;
+  /** Se ficar só em "Aguardando comunicação" sem desfecho, encerra (evita PDV morto). */
+  const STALL_COMUNICACAO_MS = 95000;
 
   function cancelarAutoFechar() {
     if (autoFecharTimer) {
@@ -26,9 +29,58 @@
     }
   }
 
+  function cancelarStallWatchdog() {
+    if (stallWatchdogTimer) {
+      clearTimeout(stallWatchdogTimer);
+      stallWatchdogTimer = null;
+    }
+  }
+
+  function agendarStallWatchdogComunicacao() {
+    cancelarStallWatchdog();
+    stallWatchdogTimer = setTimeout(() => {
+      stallWatchdogTimer = null;
+      if (!sessao) return;
+      const snap = Visual.snapshot(sessao);
+      if (!snap || snap.encerrarStream || snap.concluido || snap.permitirNovaTentativa) return;
+      const msg = String(snap.mensagem || '');
+      const aindaComunicacao = msg.indexOf('Aguardando comunicação') >= 0
+        || snap.etapaAtual === 'AGUARDANDO_COMUNICACAO'
+        || snap.etapa === 'AGUARDANDO_COMUNICACAO';
+      if (!aindaComunicacao) return;
+      try {
+        notificar({
+          tipo: 'TIMEOUT',
+          codigo: 'TIMEOUT_COMUNICACAO_STALL',
+          financialState: 'UNKNOWN',
+          fonte: 'local',
+          mensagem: 'Comunicação TEF sem resposta — tente novamente. Se o pinpad aprovou, reconcilie o NSU.'
+        });
+      } catch (_) { /* ignore */ }
+      fechamentoPermitido = true;
+      agendarAutoEncerrarDesfecho();
+    }, STALL_COMUNICACAO_MS);
+  }
+
   /** Sucesso comercial: fecha sozinho — operador não precisa clicar em Fechar. */
   function agendarAutoFecharConcluido() {
     cancelarAutoFechar();
+    cancelarStallWatchdog();
+    autoFecharTimer = setTimeout(() => {
+      autoFecharTimer = null;
+      try {
+        encerrar();
+      } catch (_) { /* ignore */ }
+    }, 700);
+  }
+
+  /**
+   * Recusa/cancelamento (PIX 09, cartão negado): encerra de verdade (backdrop+body).
+   * Só `hide` deixava overlay invisível engolindo clique no PDV.
+   */
+  function agendarAutoEncerrarDesfecho() {
+    cancelarAutoFechar();
+    cancelarStallWatchdog();
     autoFecharTimer = setTimeout(() => {
       autoFecharTimer = null;
       try {
@@ -82,8 +134,8 @@
             </div>
             <ol class="tef-proc-etapas list-unstyled mb-0"></ol>
           </div>
-          <div class="modal-footer d-none tef-proc-footer">
-            <button type="button" class="btn btn-outline-danger tef-proc-cancelar-tentativa d-none">Cancelar tentativa</button>
+          <div class="modal-footer tef-proc-footer">
+            <button type="button" class="btn btn-outline-danger tef-proc-cancelar-tentativa">Cancelar tentativa</button>
             <button type="button" class="btn btn-secondary tef-proc-fechar">Fechar</button>
           </div>
         </div>
@@ -163,30 +215,15 @@
 
     const footer = el.querySelector('.tef-proc-footer');
     const btnCancelar = el.querySelector('.tef-proc-cancelar-tentativa');
-    const terminal = snap.concluido
-      || snap.permitirNovaTentativa
-      || snap.autorizacaoNaoIniciada
-      || snap.verificando
-      || snap.bloqueioRecuperacao
-      || (snap.resultadoFinanceiro === 'CONFIRMED_SUCCESS' && snap.mensagem === Visual.MENSAGENS.FALHA_VENDA);
-    if (terminal) {
-      footer.classList.remove('d-none');
-      fechamentoPermitido = true;
-    } else if (snap.permitirCancelarTentativa) {
-      footer.classList.remove('d-none');
-      // Fechar visual permitido; Cancelar permanece disponível enquanto processa.
-      fechamentoPermitido = true;
-    } else {
-      footer.classList.add('d-none');
-      fechamentoPermitido = false;
-    }
+    // Sempre visível: “comunicação” sem botão = tela morta / overlay invisível.
+    footer.classList.remove('d-none');
+    fechamentoPermitido = true;
     if (btnCancelar) {
-      if (snap.permitirCancelarTentativa === true) {
-        btnCancelar.classList.remove('d-none');
-      } else {
-        btnCancelar.classList.add('d-none');
-      }
+      btnCancelar.classList.remove('d-none');
+      btnCancelar.disabled = false;
     }
+    const btnFechar = el.querySelector('.tef-proc-fechar');
+    if (btnFechar) btnFechar.disabled = false;
 
     // Após aprovação/desfecho, QR deixa de ser necessário no mesmo modal.
     if (snap.resultadoFinanceiro === 'CONFIRMED_SUCCESS'
@@ -199,6 +236,12 @@
 
     if (snap.concluido === true) {
       agendarAutoFecharConcluido();
+    } else if (
+      snap.resultadoFinanceiro === 'CONFIRMED_DENIED'
+      || snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED'
+      || snap.autorizacaoNaoIniciada === true
+    ) {
+      agendarAutoEncerrarDesfecho();
     } else {
       cancelarAutoFechar();
     }
@@ -319,6 +362,7 @@
 
   function iniciar(contexto = {}) {
     cancelarAutoFechar();
+    cancelarStallWatchdog();
     fecharStream();
     sessao = Visual.criarSessao({
       valor: contexto.valor,
@@ -331,6 +375,7 @@
     pintar(Visual.aplicarEvento(sessao, { tipo: 'ENVIANDO', fonte: 'local' }));
     mostrarBootstrap(el);
     abrirStream(contexto.apiUrl || root.API_URL, contexto.token || localStorage.getItem('token') || '');
+    agendarStallWatchdogComunicacao();
     return snapshotAtual();
   }
 
@@ -341,6 +386,14 @@
     if (snap.encerrarStream) {
       fecharStream();
       fechamentoPermitido = true;
+      cancelarStallWatchdog();
+    } else {
+      const msg = String(snap.mensagem || '');
+      const aindaComunicacao = msg.indexOf('Aguardando comunicação') >= 0
+        || snap.etapaAtual === 'AGUARDANDO_COMUNICACAO'
+        || snap.etapa === 'AGUARDANDO_COMUNICACAO';
+      if (aindaComunicacao) agendarStallWatchdogComunicacao();
+      else cancelarStallWatchdog();
     }
     return snap;
   }
@@ -426,6 +479,19 @@
       return false;
     }
     if (!fechamentoPermitido && !forcar) return false;
+    // Desfecho terminal / forçar: encerrar limpa backdrop (hide sozinho deixava PDV morto).
+    const desfechoTerminal = Boolean(snap && (
+      snap.concluido
+      || snap.permitirNovaTentativa
+      || snap.autorizacaoNaoIniciada
+      || snap.bloqueioRecuperacao
+      || snap.resultadoFinanceiro === 'CONFIRMED_DENIED'
+      || snap.resultadoFinanceiro === 'CONFIRMED_CANCELLED'
+    ));
+    if (forcar || desfechoTerminal) {
+      encerrar();
+      return true;
+    }
     cancelarAutoFechar();
     fecharStream();
     const el = document.getElementById(modalId);
@@ -435,11 +501,43 @@
 
   function encerrar() {
     cancelarAutoFechar();
+    cancelarStallWatchdog();
     fecharStream();
     fechamentoPermitido = true;
     const el = document.getElementById(modalId);
-    if (el) esconderBootstrap(el);
+    if (el) {
+      esconderBootstrap(el);
+      // Força offline imediato — não depender só da animação Bootstrap.
+      // Overlay fantasma pós-venda (crédito/NFC-e) engolia todos os cliques do PDV.
+      el.classList.remove('show', 'showing');
+      el.style.display = 'none';
+      el.setAttribute('aria-hidden', 'true');
+      el.removeAttribute('aria-modal');
+      try {
+        if (root.bootstrap && root.bootstrap.Modal) {
+          const inst = root.bootstrap.Modal.getInstance(el);
+          if (inst && typeof inst.dispose === 'function') inst.dispose();
+        }
+      } catch (_) { /* ignore */ }
+    }
     sessao = null;
+    const limparBackdropSeLivre = () => {
+      try {
+        const outroModalAberto = document.querySelector('.modal.show');
+        const backdrops = Array.from(document.querySelectorAll('.modal-backdrop'));
+        if (!outroModalAberto) {
+          backdrops.forEach((b) => b.remove());
+          document.body.classList.remove('modal-open');
+          document.body.style.removeProperty('overflow');
+          document.body.style.removeProperty('padding-right');
+        } else if (backdrops.length > 1) {
+          backdrops.slice(1).forEach((b) => b.remove());
+        }
+      } catch (_) { /* ignore */ }
+    };
+    limparBackdropSeLivre();
+    setTimeout(limparBackdropSeLivre, 0);
+    setTimeout(limparBackdropSeLivre, 100);
   }
 
   root.PdvTefProcessamentoModal = {

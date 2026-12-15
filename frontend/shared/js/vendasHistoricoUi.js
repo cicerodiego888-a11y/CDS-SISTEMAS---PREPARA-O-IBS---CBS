@@ -512,9 +512,9 @@ function montarHtmlAcoesHistoricoVenda(venda, opcoes = {}) {
                         <button type="button" class="dropdown-item py-2 btn-estorno-tef-menu"
                             data-venda-id="${id}"
                             data-tef-id="${Number(venda.tef_transacao_id) || ''}"
-                            title="Clique para diagnóstico EST (não executa automaticamente)"
+                            title="Estorno da transação TEF aprovada"
                             onclick="event.preventDefault();event.stopPropagation();acionarEstornoTefHistorico(${id},${Number(venda.tef_transacao_id) || 'null'})">
-                            <i class="fas fa-credit-card fa-fw me-2 text-muted"></i><span class="est-menu-rotulo">Estorno TEF (EST — mock/bloqueado)</span>
+                            <i class="fas fa-credit-card fa-fw me-2 text-muted"></i><span class="est-menu-rotulo">Estorno TEF</span>
                         </button>
                     </li>` : ''}
                     ${Number(venda.nfce_id) ? `

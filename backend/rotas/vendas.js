@@ -251,6 +251,9 @@ router.get('/', async (req, res) => {
   const busca = String(req.query.busca || '').trim();
   const todas = req.query.todas === '1';
   const somenteFiscal = String(req.query.modo || '').toLowerCase() === 'fiscal';
+  // minhas=1 → sempre filtra pelo operador autenticado (não dá para ver venda de outro).
+  const somenteMinhas = req.query.minhas === '1' || req.query.somente_operador === '1';
+  const operadorAuthId = Number(req.user?.id ?? req.user?.usuario_id ?? 0);
 
   let where = '';
   const params = [];
@@ -268,6 +271,15 @@ router.get('/', async (req, res) => {
 
     const termo = `%${busca}%`;
     params.push(termo, termo, termo, termo, termo);
+  }
+
+  if (somenteMinhas) {
+    if (!(operadorAuthId > 0)) {
+      return res.status(403).json({ error: 'Operador não identificado para listar as próprias vendas.' });
+    }
+    where += (where ? ' AND ' : ' WHERE ');
+    where += ` v.operador_id = ? `;
+    params.push(operadorAuthId);
   }
 
   if (!todas) {

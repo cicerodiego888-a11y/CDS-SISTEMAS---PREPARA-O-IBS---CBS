@@ -6,6 +6,12 @@
 
 'use strict';
 
+const { withImmediateSqliteTransaction, withDeferredSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+const {
+  createLegacyTxAwareRun,
+  createLegacyTxAwareGet,
+  createLegacyTxAwareAll
+} = require('../../lib/sqliteTxCompat');
 const crypto = require('crypto');
 const { STATUS, DOC_STATUS, STATUS_PODEM_TRANSMITIR, AMBIENTE, TP_EMIS } = require('./constants');
 const moduloConfig = require('./fechamentoFiscalModuloConfig');
@@ -33,31 +39,23 @@ async function comLockTransmitir(fechamentoId, fn) {
   }
 }
 
+
+function emTx(db, work, opts = {}) {
+  if (opts.immediate === false) {
+    return withDeferredSqliteTransaction(db, work);
+  }
+  return withImmediateSqliteTransaction(db, work);
+}
+
+
 function getDb(dbOverride) {
   if (dbOverride) return dbOverride;
   return require('../../database');
 }
 
-function run(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ lastID: this.lastID, changes: this.changes });
-    });
-  });
-}
-
-function all(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
-  });
-}
-
-function get(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
-  });
-}
+const run = createLegacyTxAwareRun();
+const all = createLegacyTxAwareAll();
+const get = createLegacyTxAwareGet();
 
 function logTecnico(evento, payload = {}) {
   const safe = { ...payload };
@@ -552,31 +550,35 @@ async function _transmitirFechamentoInterno(fechamentoId, opts = {}, deps = {}) 
   }
 
   // Trava: se já EMITINDO sem documentos pendentes de envio novo, preferir recuperar
-  await run(db, 'BEGIN IMMEDIATE');
   let lock;
+  let autorizacaoAntecipada = null;
   try {
-    lock = await get(db, `SELECT status FROM fechamentos_fiscais WHERE id = ?`, [id]);
-    if (lock.status === STATUS.AUTORIZADO) {
-      await run(db, 'ROLLBACK');
-      const docs = await listarDocumentos(db, id);
-      return {
-        ok: true,
-        idempotente: true,
-        status: STATUS.AUTORIZADO,
-        documentos: docs,
-        ambiente,
-        transmissao_habilitada: true
-      };
-    }
-    await run(
-      db,
-      `UPDATE fechamentos_fiscais SET status = ?, atualizado_em = ? WHERE id = ?`,
-      [STATUS.EMITINDO, agoraLocal(), id]
-    );
-    await run(db, 'COMMIT');
+    autorizacaoAntecipada = await emTx(db, async () => {
+      lock = await get(db, `SELECT status FROM fechamentos_fiscais WHERE id = ?`, [id]);
+      if (lock.status === STATUS.AUTORIZADO) {
+        return { antecipado: true };
+      }
+      await run(
+        db,
+        `UPDATE fechamentos_fiscais SET status = ?, atualizado_em = ? WHERE id = ?`,
+        [STATUS.EMITINDO, agoraLocal(), id]
+      );
+      return { antecipado: false };
+    });
   } catch (e) {
-    try { await run(db, 'ROLLBACK'); } catch (_) { /* ignore */ }
     throw e;
+  }
+
+  if (autorizacaoAntecipada && autorizacaoAntecipada.antecipado) {
+    const docsAuth = await listarDocumentos(db, id);
+    return {
+      ok: true,
+      idempotente: true,
+      status: STATUS.AUTORIZADO,
+      documentos: docsAuth,
+      ambiente,
+      transmissao_habilitada: true
+    };
   }
 
   const docs = await listarDocumentos(db, id);

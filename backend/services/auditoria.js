@@ -1,3 +1,5 @@
+const { createLegacyTxAwareRunBound } = require('../lib/sqliteTxCompat');
+
 function obterDb() {
   return require('../database');
 }
@@ -31,37 +33,30 @@ function gravarAuditoria({
   ip_requisicao = null
 }) {
   const db = obterDb();
+  const runTx = createLegacyTxAwareRunBound(db);
 
-  return new Promise((resolve, reject) => {
-    db.run(
-      `INSERT INTO auditoria (
-        usuario_id,
-        usuario_nome,
-        modulo,
-        acao,
-        referencia_tipo,
-        referencia_id,
-        detalhes,
-        ip_requisicao
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        usuario_id,
-        usuario_nome,
-        modulo,
-        acao,
-        referencia_tipo,
-        referencia_id,
-        typeof detalhes === 'string' ? detalhes : JSON.stringify(detalhes || {}),
-        ip_requisicao || null
-      ],
-      function (err) {
-        if (err) {
-          return reject(err);
-        }
-        resolve({ id: this.lastID });
-      }
-    );
-  });
+  return runTx(
+    `INSERT INTO auditoria (
+      usuario_id,
+      usuario_nome,
+      modulo,
+      acao,
+      referencia_tipo,
+      referencia_id,
+      detalhes,
+      ip_requisicao
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      usuario_id,
+      usuario_nome,
+      modulo,
+      acao,
+      referencia_tipo,
+      referencia_id,
+      typeof detalhes === 'string' ? detalhes : JSON.stringify(detalhes || {}),
+      ip_requisicao || null
+    ]
+  ).then((out) => ({ id: out.lastID }));
 }
 
 function obterAuditoria({ modulo, acao, usuario_nome, inicio, fim, limite = 100 }) {

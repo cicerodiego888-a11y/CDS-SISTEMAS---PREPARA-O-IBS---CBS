@@ -230,8 +230,91 @@
     }
   }
 
-  function solicitarRespostaOperador(acao) {
+  function normalizarModalidadeCtx(valor) {
+    return String(valor == null ? '' : valor)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9_]/g, '');
+  }
+
+  /**
+   * Destaxa/Userede no crédito pede OPCAO "Produto"
+   * (Credito-Userede | Private Label-Userede). Operador de caixa não deve ver isso:
+   * sempre Userede da modalidade; nunca Private Label.
+   */
+  function resolverOpcaoProdutoAutomatica(acao, contexto = {}) {
     const a = normalizarAcao(acao);
+    if (a.tipo !== TIPOS.OPCAO || !Array.isArray(a.opcoes) || a.opcoes.length === 0) {
+      return null;
+    }
+    const chave = String(a.chave || '').toLowerCase();
+    const msg = String(a.mensagem || '').toLowerCase();
+    const pareceProduto = chave === 'transacao_produto'
+      || msg === 'produto'
+      || a.opcoes.some((o) => /^(credito|debito)[-_\s]/i.test(String(o))
+        || /userede/i.test(String(o))
+        || /private\s*label/i.test(String(o)));
+    if (!pareceProduto) return null;
+
+    const lista = a.opcoes.map((o) => String(o).trim()).filter(Boolean);
+    const semPrivate = lista.filter((o) => !/private\s*label/i.test(o));
+    const escolher = (predicado) => {
+      const preferida = semPrivate.find((o) => predicado(o));
+      if (preferida) return preferida;
+      return lista.find((o) => predicado(o)) || null;
+    };
+
+    const mod = normalizarModalidadeCtx(contexto.modalidade || contexto.tipo || contexto.forma);
+    if (mod.includes('credito') || mod.includes('credit')) {
+      const credito = escolher((o) => /^credito\b/i.test(o));
+      if (credito) return credito;
+    }
+    if (mod.includes('debito') || mod.includes('debit')) {
+      const debito = escolher((o) => /^debito\b/i.test(o));
+      if (debito) return debito;
+    }
+
+    const creditos = semPrivate.filter((o) => /^credito\b/i.test(o));
+    const debitos = semPrivate.filter((o) => /^debito\b/i.test(o));
+    // Caixa: se só há Credito-* (além de Private Label), fecha sozinho.
+    if (creditos.length >= 1 && debitos.length === 0) return creditos[0];
+    if (debitos.length >= 1 && creditos.length === 0) return debitos[0];
+    if (semPrivate.length === 1) return semPrivate[0];
+    // Empate crédito+débito sem modalidade: preferir Credito-Userede (homolog/rede).
+    if (creditos.length >= 1) return creditos[0];
+    return semPrivate[0] || lista[0] || null;
+  }
+
+  function solicitarRespostaOperador(acao, contexto = {}) {
+    const a = normalizarAcao(acao);
+
+    // Produto Userede: nunca abre tela para o caixa.
+    if (a.tipo === TIPOS.OPCAO) {
+      const autoProduto = resolverOpcaoProdutoAutomatica(a, contexto);
+      if (autoProduto) {
+        const validado = validarResposta(a, autoProduto);
+        if (validado.ok) {
+          try {
+            if (typeof console !== 'undefined' && console.info) {
+              console.info('[TEF-CONTINUIDADE] OPCAO produto automática (sem modal)', {
+                chave: a.chave,
+                mensagem: a.mensagem,
+                escolhida: autoProduto
+              });
+            }
+          } catch (_) { /* ignore */ }
+          return Promise.resolve({
+            ok: true,
+            resposta: validado.resposta,
+            cancelado: false,
+            automatico: true,
+            opcaoAutomatica: autoProduto
+          });
+        }
+      }
+    }
+
     // MRT-38 — sem TTY/UI: falha explícita (não descartar coleta em silêncio)
     if (ambienteSemUi()) {
       return Promise.resolve({
@@ -246,7 +329,8 @@
       const id = `tef-cont-${Date.now()}`;
       let submetido = false;
       const $overlay = $(`
-        <div id="${id}" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+        <div id="${id}" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false"
+             style="z-index:10650;">
           <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
               <div class="modal-header">
@@ -266,6 +350,13 @@
       `);
 
       $('body').append($overlay);
+      // Acima do modal "Processando pagamento TEF" (bootstrap ~1050).
+      $overlay.css('z-index', 10650);
+      $overlay.on('shown.bs.modal', () => {
+        try {
+          $('.modal-backdrop').last().css('z-index', 10640);
+        } catch (_) { /* ignore */ }
+      });
       $overlay.find('.tef-cont-msg').text(a.mensagem || 'Informação solicitada pelo TEF.');
 
       const $corpo = $overlay.find('.tef-cont-corpo');
@@ -465,7 +556,69 @@
         continue;
       }
 
-      const coleta = await solicitarFn(acao);
+      // Crédito Destaxa: OPCAO de produto alinhada à modalidade — sem esperar modal.
+      if (acao.tipo === TIPOS.OPCAO) {
+        const autoProduto = resolverOpcaoProdutoAutomatica(acao, contexto);
+        if (autoProduto) {
+          const validado = validarResposta(acao, autoProduto);
+          if (validado.ok) {
+            try {
+              if (typeof console !== 'undefined' && console.info) {
+                console.info('[TEF-CONTINUIDADE] OPCAO produto auto', {
+                  chave: acao.chave,
+                  escolhida: autoProduto,
+                  modalidade: contexto.modalidade || contexto.tipo || null
+                });
+              }
+              const ModalTefAuto = root.PdvTefProcessamentoModal;
+              if (ModalTefAuto && typeof ModalTefAuto.notificar === 'function') {
+                ModalTefAuto.notificar({
+                  tipo: 'PROCESSANDO',
+                  fonte: 'local',
+                  mensagem: `Produto TEF: ${autoProduto}`,
+                  transacaoId: atual.transacao_id || atual.transacaoId || null
+                });
+              }
+              const { response, data } = await postFn(apiUrl, token, {
+                transacao_id: atual.transacao_id || atual.transacaoId,
+                idempotency_key: idempotencyKey,
+                venda_id: vendaId,
+                resposta_continuidade: validado.resposta,
+                acao,
+                solicitadaEm: atual.solicitadaEm || atual.continuidade?.solicitadaEm
+              });
+              const payload = data && typeof data === 'object' ? data : {};
+              payload.idempotency_key = payload.idempotency_key || idempotencyKey;
+              atual = { ...payload, httpStatus: response?.status };
+              continue;
+            } catch (err) {
+              return {
+                ...atual,
+                sucesso: false,
+                status: 'pendente',
+                codigo: 'DESTAXA_PDV_FALHA_COMUNICACAO',
+                mensagem: err?.message || 'Falha de comunicação ao continuar TEF — sem nova cobrança',
+                requerContinuacao: true,
+                inconclusivo: true,
+                retryAllowed: false,
+                reconciliacaoObrigatoria: true,
+                idempotency_key: idempotencyKey
+              };
+            }
+          }
+        }
+        const ModalTefOp = root.PdvTefProcessamentoModal;
+        if (ModalTefOp && typeof ModalTefOp.notificar === 'function') {
+          ModalTefOp.notificar({
+            tipo: 'PROCESSANDO',
+            fonte: 'local',
+            mensagem: acao.mensagem || 'Selecione a opção solicitada pelo TEF…',
+            transacaoId: atual.transacao_id || atual.transacaoId || null
+          });
+        }
+      }
+
+      const coleta = await solicitarFn(acao, contexto);
       if (!coleta || coleta.ok !== true) {
         return {
           ...atual,
@@ -579,6 +732,7 @@
     obterLocalExibicaoQrPix,
     validarResposta,
     ehColetaPinPad,
+    resolverOpcaoProdutoAutomatica,
     solicitarRespostaOperador,
     conduzirContinuidade,
     postContinuar,

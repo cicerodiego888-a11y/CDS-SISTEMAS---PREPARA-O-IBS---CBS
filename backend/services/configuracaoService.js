@@ -42,6 +42,10 @@ const DEFAULT = {
   entrega_alerta_horas_parado: 3,
   // Sprint 3.8A/B/C — MIDP V1 (política única PRESERVAR DINHEIRO quando ativar_midp=true)
   ativar_midp: false,
+  // SEQ-02-S1 — Split Tender / pagamento sequencial no PDV (default OFF = legado)
+  pagamento_sequencial_pdv: false,
+  // Estorno TEF operacional (EST Destaxa no PDV sem sessão TEF-28/GO). Env CDS_ESTORNO_TEF_OPERACIONAL sobrescreve.
+  estorno_tef_operacional: true,
   // RC8.2 — MPFC (política fiscal comercial; default FIXA = comportamento atual)
   mpfc_modo: 'FIXA',
   mpfc_percentual_dinheiro_fiscal: 0,
@@ -311,6 +315,14 @@ function normalizeConfig(obj) {
       Number(obj?.entrega_alerta_horas_parado ?? DEFAULT.entrega_alerta_horas_parado) || 3
     ),
     ativar_midp: normalizeBoolFlag(obj?.ativar_midp, DEFAULT.ativar_midp),
+    pagamento_sequencial_pdv: normalizeBoolFlag(
+      obj?.pagamento_sequencial_pdv,
+      DEFAULT.pagamento_sequencial_pdv
+    ),
+    estorno_tef_operacional: normalizeBoolFlag(
+      obj?.estorno_tef_operacional,
+      DEFAULT.estorno_tef_operacional
+    ),
     mpfc_modo: String(obj?.mpfc_modo || DEFAULT.mpfc_modo).toUpperCase() === 'FLEXIVEL'
       ? 'FLEXIVEL'
       : 'FIXA',
@@ -352,6 +364,28 @@ function getModoConfirmacaoFiscal(cfg) {
 /** Sprint 3.8C — MIDP V1: quando true, Motor aplica Valor Fiscal Efetivo (política PRESERVAR DINHEIRO). */
 function isMidpAtivado(cfg) {
   return normalizeBoolFlag((cfg || readConfig()).ativar_midp, DEFAULT.ativar_midp);
+}
+
+/** SEQ-02-S1 — Pagamento sequencial (Split Tender) no PDV. */
+function isPagamentoSequencialPdvAtivado(cfg) {
+  return normalizeBoolFlag(
+    (cfg || readConfig()).pagamento_sequencial_pdv,
+    DEFAULT.pagamento_sequencial_pdv
+  );
+}
+
+/** Estorno TEF operacional no PDV (sem TEF-28/GO). Default ON; env CDS_ESTORNO_TEF_OPERACIONAL sobrescreve. */
+function isEstornoTefOperacionalAtivado(cfg) {
+  const env = process.env.CDS_ESTORNO_TEF_OPERACIONAL;
+  if (env != null && String(env).trim() !== '') {
+    const v = String(env).trim().toLowerCase();
+    if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
+    if (v === '1' || v === 'true' || v === 'on' || v === 'yes') return true;
+  }
+  return normalizeBoolFlag(
+    (cfg || readConfig()).estorno_tef_operacional,
+    DEFAULT.estorno_tef_operacional
+  );
 }
 
 function getPadraoFiscal(cfg) {
@@ -628,6 +662,8 @@ function saveConfig(obj) {
       ? validation.config.habilitar_expedicao === true
       : resolverExpedicaoComercial(current) === true,
     ativar_midp: pickBool(obj, 'ativar_midp', validation.config, current),
+    pagamento_sequencial_pdv: pickBool(obj, 'pagamento_sequencial_pdv', validation.config, current),
+    estorno_tef_operacional: pickBool(obj, 'estorno_tef_operacional', validation.config, current),
     mpfc_modo: Object.prototype.hasOwnProperty.call(obj || {}, 'mpfc_modo')
       ? validation.config.mpfc_modo
       : (current.mpfc_modo || DEFAULT.mpfc_modo),
@@ -775,6 +811,8 @@ module.exports = {
   MODOS_CONFIRMACAO_FISCAL,
   getModoConfirmacaoFiscal,
   isMidpAtivado,
+  isPagamentoSequencialPdvAtivado,
+  isEstornoTefOperacionalAtivado,
   normalizeModoConfirmacaoFiscal,
   getDbDir,
   getConfigPath,

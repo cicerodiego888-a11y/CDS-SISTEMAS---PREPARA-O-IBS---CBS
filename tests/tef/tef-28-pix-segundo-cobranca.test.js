@@ -66,10 +66,11 @@ describe('TEF-28 2º PIX consecutivo', () => {
     );
 
     const pdv = fs.readFileSync(PDV, 'utf8');
-    assert.match(pdv, /restaurar-pagamento-pre-tx/);
+    assert.match(pdv, /preparar-slot-nova-cobranca|restaurar-pagamento-pre-tx/);
     assert.match(pdv, /valor_centavos:\s*valorCentavos/);
 
     const rota = fs.readFileSync(ROTA, 'utf8');
+    assert.match(rota, /homologacao-tef28\/preparar-slot-nova-cobranca/);
     assert.match(rota, /homologacao-tef28\/restaurar-pagamento-pre-tx/);
   });
 

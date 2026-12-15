@@ -7,6 +7,9 @@
 'use strict';
 
 const db = require('../../database');
+const { withImmediateSqliteTransaction, withDeferredSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+const { createLegacyTxAwareHelpers } = require('../../lib/sqliteTxCompat');
+
 const { gravarAuditoria } = require('../auditoria');
 const {
   obterRascunhoDevolucaoCompra,
@@ -41,26 +44,20 @@ const STATUS_BLOQUEADOS = new Set([
   'denegado'
 ]);
 
-function dbRun(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ lastID: this.lastID, changes: this.changes });
-    });
-  });
+
+function emTx(db, work, opts = {}) {
+  if (opts.immediate === false) {
+    return withDeferredSqliteTransaction(db, work);
+  }
+  return withImmediateSqliteTransaction(db, work);
 }
 
-function dbGet(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
-  });
-}
 
-function dbAll(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
-  });
-}
+const {
+  run: dbRun,
+  get: dbGet,
+  all: dbAll
+} = createLegacyTxAwareHelpers(db);
 
 function onlyDigits(v) {
   return String(v || '').replace(/\D/g, '');

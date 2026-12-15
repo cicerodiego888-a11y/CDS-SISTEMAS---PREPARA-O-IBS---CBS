@@ -288,7 +288,10 @@
 
     if (tipo === 'PROCESSANDO' || tipo === 'REMOVA_CARTAO') {
       if (avancarEtapa(sessao, 'PROCESSANDO') || sessao.etapa === 'PROCESSANDO') {
-        sessao.mensagem = MENSAGENS.PROCESSANDO;
+        const msgCustom = typeof evento.mensagem === 'string' ? evento.mensagem.trim() : '';
+        sessao.mensagem = msgCustom
+          ? msgCustom.slice(0, 500)
+          : MENSAGENS.PROCESSANDO;
         sessao.indeterminado = true;
       }
       return snapshot(sessao);

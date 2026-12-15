@@ -323,7 +323,13 @@ before(async () => {
   installMockModule('../../backend/services/vendas/VendaAguardandoTefService', {
     confirmarPagamentoTef() {},
     cancelarAguardandoPorRecusa() {},
-    liberarFormaPagamentoTef() {}
+    liberarFormaPagamentoTef() {},
+    persistirAguardandoTefSequencial() {},
+    recomporComposicaoFiscalSequencial() {},
+    deveBloquearFinalizacaoUnitaria() {
+      return { bloqueado: false };
+    },
+    CODIGO_BLOQUEIO_FINALIZACAO: 'COMPOSICAO_SEQUENCIAL_PROTEGIDA'
   });
   installMockModule('../../backend/services/fechamento-fiscal/NfceSituacaoFiscalService', {
     async classificarSituacoesFiscaisPorVenda(database, ids) {

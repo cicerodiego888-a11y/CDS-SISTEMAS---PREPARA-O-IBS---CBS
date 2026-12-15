@@ -81,16 +81,30 @@ describe('TEF Tests', () => {
       expect(resultado.erros.length).toBeGreaterThan(0);
     });
     
-    test('Deve rejeitar valor por parcela abaixo do mínimo', () => {
+    test('Deve aceitar crédito parcelado em valor baixo (homolog Destaxa)', () => {
       const dados = {
-        valor: 15.00,
+        valor: 10.00,
+        tipo: 'cartao_credito',
+        parcelas: 2,
+        bandeira: 'visa'
+      };
+
+      const resultado = TefFiscalValidator.validarTransacao(dados);
+
+      expect(resultado.valido).toBe(true);
+      expect(resultado.erros).toHaveLength(0);
+    });
+
+    test('Deve rejeitar valor por parcela abaixo do mínimo (R$ 1)', () => {
+      const dados = {
+        valor: 1.50,
         tipo: 'credito',
         parcelas: 2,
         bandeira: 'visa'
       };
-      
+
       const resultado = TefFiscalValidator.validarTransacao(dados);
-      
+
       expect(resultado.valido).toBe(false);
       expect(resultado.erros.length).toBeGreaterThan(0);
     });

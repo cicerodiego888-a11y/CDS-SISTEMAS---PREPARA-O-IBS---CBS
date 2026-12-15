@@ -563,6 +563,27 @@ function validarPermitExcepcional(permit, {
     }
     return { ok: true, codigo: null, tef28: true };
   }
+  // Estorno operacional CDS (sem sessão TEF-28): EST one-shot com modalidade da TEF original.
+  if (permit.estornoOperacional === true || permit.comercialEst === true) {
+    const tipo = normalizarTipoTef(tipoPdv);
+    const permitidos = (permit.tipoPermitido || []).map((t) => normalizarTipoTef(t));
+    if (!tipo || !permitidos.includes(tipo)) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_AUTORIZACAO_EXCEPCIONAL_INVALIDA,
+        mensagem: 'Permit estorno operacional com modalidade divergente'
+      };
+    }
+    const op = String(permit.operacao || '').toUpperCase();
+    if (op !== String(OPERACOES.EST || 'EST').toUpperCase()) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_AUTORIZACAO_EXCEPCIONAL_INVALIDA,
+        mensagem: 'Permit estorno operacional exige operação EST'
+      };
+    }
+    return { ok: true, codigo: null, estornoOperacional: true };
+  }
   if (!tipoCompativel(tipoPdv, permit.tipoPermitido)) {
     return {
       ok: false,

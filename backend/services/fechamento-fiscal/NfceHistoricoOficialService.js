@@ -7,30 +7,26 @@
  */
 'use strict';
 
+const { withImmediateSqliteTransaction, withDeferredSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+const {
+  createLegacyTxAwareRun,
+  createLegacyTxAwareGet,
+  createLegacyTxAwareAll
+} = require('../../lib/sqliteTxCompat');
 const { DOC_STATUS } = require('./constants');
 
 const ORIGEM_FECHAMENTO = 'fechamento_fiscal_dia';
 
-function run(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ lastID: this.lastID, changes: this.changes });
-    });
-  });
+function emTx(db, work, opts = {}) {
+  if (opts.immediate === false) {
+    return withDeferredSqliteTransaction(db, work);
+  }
+  return withImmediateSqliteTransaction(db, work);
 }
 
-function all(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
-  });
-}
-
-function get(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
-  });
-}
+const run = createLegacyTxAwareRun();
+const all = createLegacyTxAwareAll();
+const get = createLegacyTxAwareGet();
 
 async function garantirColunasHistorico(db) {
   const cols = await all(db, 'PRAGMA table_info(nfce_notas)');
@@ -75,8 +71,7 @@ async function tornarVendaIdOpcional(db) {
   const vendaCol = cols.find((c) => c.name === 'venda_id');
   if (!vendaCol || Number(vendaCol.notnull) !== 1) return;
 
-  await run(db, 'BEGIN');
-  try {
+  await emTx(db, async () => {
     await run(db, `
       CREATE TABLE IF NOT EXISTS nfce_notas_ff_mig (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -127,11 +122,8 @@ async function tornarVendaIdOpcional(db) {
     await run(db, 'CREATE INDEX IF NOT EXISTS idx_nfce_notas_chave ON nfce_notas(chave_acesso)');
     await run(db, 'CREATE INDEX IF NOT EXISTS idx_nfce_notas_numero ON nfce_notas(numero, serie, ambiente)');
     await run(db, 'CREATE INDEX IF NOT EXISTS idx_nfce_notas_ff ON nfce_notas(fechamento_fiscal_id)');
-    await run(db, 'COMMIT');
-  } catch (err) {
-    try { await run(db, 'ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+    
+  });
 }
 
 function mapStatusOficial(statusDoc) {

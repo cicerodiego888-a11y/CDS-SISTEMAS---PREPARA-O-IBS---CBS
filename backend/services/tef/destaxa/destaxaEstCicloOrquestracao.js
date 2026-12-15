@@ -11,7 +11,7 @@
  * - "CANCELAMENTO OK" / mensagens de sucesso com 99 NÃO concluem.
  * - Timeout ≠ aprovado/recusado; bloqueia repetição automática.
  * - A0/A1 impedem início; EST anterior não resolvido impede novo EST.
- * - Não habilita estornoComercialHabilitadoNoCds; driver real recusado sem simulação.
+ * - Driver real exige flag operacional/comercial, permit TEF-28 ou simulação explícita.
  */
 
 const {
@@ -36,7 +36,7 @@ const {
   mapearCodigoEstParaEstadoPersistente
 } = require('./destaxaEstContrato');
 const {
-  CONTRATO_CANCELAMENTO_DESTAXA
+  estornoRealLiberadoNoCds
 } = require('./destaxaCancelamentoPolitica');
 
 const MAX_CONTINUES_PADRAO = 32;
@@ -119,8 +119,9 @@ async function executarCicloEst(pedido = {}, opcoes = {}) {
     ? opcoes.permitTef28
     : null;
   const liberadoViaTef28 = Boolean(permitTef28);
+  const liberadoViaOperacional = estornoRealLiberadoNoCds() === true;
 
-  if (!CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds
+  if (!liberadoViaOperacional
     && !permitirSimulacao
     && !liberadoViaTef28) {
     return {
@@ -176,14 +177,15 @@ async function executarCicloEst(pedido = {}, opcoes = {}) {
     };
   }
 
-  // TEF-26: com flag comercial off, recusar driver nativo — exceto permit TEF-28 EST consumido.
-  if (!CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds && !liberadoViaTef28) {
+  // TEF-26: sem flag operacional/comercial e sem permit TEF-28, recusar driver nativo.
+  if (!liberadoViaOperacional && !liberadoViaTef28) {
     const tipoDriver = String(driver.tipo || driver.kind || '').toLowerCase();
     const pareceNativo = tipoDriver === 'native'
       || tipoDriver === 'destaxa_real'
       || tipoDriver === 'dll'
       || tipoDriver === 'host'
       || tipoDriver.includes('nativehost')
+      || tipoDriver.includes('destaxa_tef28_est')
       || driver.nativeHost === true
       || driver.usaDll === true
       || typeof driver.getOrquestradorTransacao === 'function';
@@ -194,7 +196,7 @@ async function executarCicloEst(pedido = {}, opcoes = {}) {
         estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
         financialState: 'UNCHANGED',
         codigo: CICLO_EST_ERROS.EXECUCAO_DESABILITADA,
-        mensagem: 'Driver nativo/DLL recusado: estornoComercialHabilitadoNoCds=false.',
+        mensagem: 'Driver nativo/DLL recusado: estorno operacional/comercial desabilitado.',
         retryFinanceiroProibido: true,
         dll_chamada: false,
         passos

@@ -8,6 +8,13 @@
 
 const path = require('path');
 const dbModule = require('../../database');
+const { withImmediateSqliteTransaction, withDeferredSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+const {
+  createLegacyTxAwareDbRun,
+  createLegacyTxAwareGet,
+  createLegacyTxAwareAll
+} = require('../../lib/sqliteTxCompat');
+
 const { fazerBackupManual, obterPastaBackupPadrao } = require('../backupManual');
 const { findOrCreateMarca } = require('../MarcaService');
 const { aplicarAjusteEstoqueProduto, substituirSaldosEstoqueProduto } = require('../ajusteEstoqueService');
@@ -37,26 +44,18 @@ const { resolverFlagsObrigatoriosCategoria } = require('../categorias/categoriaP
 const { normalizarProdutoCategoriaEspecial } = require('../categorias/normalizacaoProdutosCategoriaEspecial');
 const { normalizarNomeBusca } = require('../../motores/mib/core/normalizarNomeBusca');
 
-function dbRun(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ lastID: this.lastID, changes: this.changes });
-    });
-  });
+
+function emTx(db, work, opts = {}) {
+  if (opts.immediate === false) {
+    return withDeferredSqliteTransaction(db, work);
+  }
+  return withImmediateSqliteTransaction(db, work);
 }
 
-function dbGet(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
-  });
-}
 
-function dbAll(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
-  });
-}
+const dbRun = createLegacyTxAwareDbRun();
+const dbGet = createLegacyTxAwareGet();
+const dbAll = createLegacyTxAwareAll();
 
 function aplicarAjusteAsync(db, opcoes) {
   return new Promise((resolve, reject) => {

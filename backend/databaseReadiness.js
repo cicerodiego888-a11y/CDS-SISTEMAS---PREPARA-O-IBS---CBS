@@ -206,8 +206,12 @@ function createStartupTaskTracker() {
     };
   }
 
-  function trackPromise(promise) {
-    const completeTask = beginTask({ method: 'promise', sqlKind: 'PROMISE' });
+  function trackPromise(promise, meta = {}) {
+    const completeTask = beginTask({
+      method: 'promise',
+      sqlKind: 'PROMISE',
+      stage: meta.stage || meta.name || null
+    });
     return Promise.resolve(promise).then(
       (value) => {
         completeTask();
@@ -260,8 +264,8 @@ function completeInitializationWhenIdle(readiness, taskTracker, onReady) {
   });
 }
 
-function trackRequiredInitializationTask(readiness, taskTracker, task, onFailure) {
-  return taskTracker.trackPromise(task).catch((error) => {
+function trackRequiredInitializationTask(readiness, taskTracker, task, onFailure, meta = {}) {
+  return taskTracker.trackPromise(task, meta).catch((error) => {
     if (typeof onFailure === 'function') {
       onFailure(error);
     } else if (readiness.getState() === 'opening' || readiness.getState() === 'initializing') {

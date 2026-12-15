@@ -17,6 +17,25 @@
   let fechamentoPermitido = false;
   let streamGeracao = 0;
   let streamListeners = null;
+  let autoFecharTimer = null;
+
+  function cancelarAutoFechar() {
+    if (autoFecharTimer) {
+      clearTimeout(autoFecharTimer);
+      autoFecharTimer = null;
+    }
+  }
+
+  /** Sucesso comercial: fecha sozinho — operador não precisa clicar em Fechar. */
+  function agendarAutoFecharConcluido() {
+    cancelarAutoFechar();
+    autoFecharTimer = setTimeout(() => {
+      autoFecharTimer = null;
+      try {
+        encerrar();
+      } catch (_) { /* ignore */ }
+    }, 700);
+  }
 
   function formatarValor(valor) {
     return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -177,6 +196,12 @@
       const blocoQr = el.querySelector('.tef-proc-qr');
       if (blocoQr) blocoQr.classList.add('d-none');
     }
+
+    if (snap.concluido === true) {
+      agendarAutoFecharConcluido();
+    } else {
+      cancelarAutoFechar();
+    }
   }
 
   function rotuloEtapa(nome) {
@@ -293,6 +318,7 @@
   }
 
   function iniciar(contexto = {}) {
+    cancelarAutoFechar();
     fecharStream();
     sessao = Visual.criarSessao({
       valor: contexto.valor,
@@ -400,6 +426,7 @@
       return false;
     }
     if (!fechamentoPermitido && !forcar) return false;
+    cancelarAutoFechar();
     fecharStream();
     const el = document.getElementById(modalId);
     if (el) esconderBootstrap(el);
@@ -407,6 +434,7 @@
   }
 
   function encerrar() {
+    cancelarAutoFechar();
     fecharStream();
     fechamentoPermitido = true;
     const el = document.getElementById(modalId);

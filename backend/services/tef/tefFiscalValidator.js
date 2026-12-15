@@ -19,18 +19,20 @@ class TefFiscalValidator {
       default: { credito: 12, debito: 1 }
     },
     
-    // Valor mínimo por parcela (pode variar por bandeira)
+    // Valor mínimo por parcela — alinhado ao mínimo da transação.
+    // Destaxa/homologação aceita valores baixos; mínimo artificial de R$10
+    // bloqueava crédito parcelado (ex.: R$10 em 2x) antes do CRT.
     VALOR_MINIMO_PARCELA: {
-      visa: 10.00,
-      mastercard: 10.00,
-      elo: 10.00,
-      hipercard: 10.00,
-      amex: 15.00,
-      discover: 10.00,
-      jcb: 10.00,
-      diners: 15.00,
-      aura: 10.00,
-      default: 10.00
+      visa: 1.00,
+      mastercard: 1.00,
+      elo: 1.00,
+      hipercard: 1.00,
+      amex: 1.00,
+      discover: 1.00,
+      jcb: 1.00,
+      diners: 1.00,
+      aura: 1.00,
+      default: 1.00
     },
     
     // Tipos de cartão permitidos (inclui aliases usados pelo PDV)
@@ -71,15 +73,15 @@ class TefFiscalValidator {
       },
       credito: {
         parcelas_maximas: 12,
-        valor_minimo: 10.00
+        valor_minimo: 1.00
       },
       cartao_credito: {
         parcelas_maximas: 12,
-        valor_minimo: 10.00
+        valor_minimo: 1.00
       },
       cartao: {
         parcelas_maximas: 12,
-        valor_minimo: 10.00
+        valor_minimo: 1.00
       },
       tef: {
         parcelas_maximas: 12,
@@ -95,20 +97,9 @@ class TefFiscalValidator {
       }
     },
     
-    // Limites de valor por parcelamento
-    LIMITE_VALOR_PARCELAMENTO: {
-      '2x': 20.00,
-      '3x': 30.00,
-      '4x': 40.00,
-      '5x': 50.00,
-      '6x': 60.00,
-      '7x': 70.00,
-      '8x': 80.00,
-      '9x': 90.00,
-      '10x': 100.00,
-      '11x': 110.00,
-      '12x': 120.00
-    }
+    // Sem piso artificial por quantidade de parcelas: a adquirente/CRT decide.
+    // Mantém o mapa vazio para não bloquear homologação Destaxa (ex.: R$10 em 2x).
+    LIMITE_VALOR_PARCELAMENTO: {}
   };
 
   static _normalizarTipoCartao(tipo) {

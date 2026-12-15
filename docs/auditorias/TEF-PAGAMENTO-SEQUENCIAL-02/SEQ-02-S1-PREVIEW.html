@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>SEQ-02-S1 — Preview Recebimento Sequencial</title>
+  <link href="../../../frontend/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../../../frontend/css/pdv.css" rel="stylesheet">
+  <style>
+    body { background: #e9eef5; padding: 12px; font-family: system-ui, sans-serif; overflow: hidden; }
+    .btnPagamentoPDV {
+      height: 120px; border-radius: 20px !important; border: none !important;
+      display: flex !important; flex-direction: column; justify-content: center; align-items: center; gap: 8px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.08);
+    }
+    .btnPagamentoPDV .atalho { font-size: .85rem; opacity: .7; }
+    .btnPagamentoPDV .titulo { font-size: 1.35rem; font-weight: 600; }
+    .pdv-seq-modal-content { border-radius: 24px; overflow: hidden; max-width: 1100px; margin: 0 auto; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+    .pdv-seq-layout { display: flex; flex-wrap: wrap; min-height: 520px; }
+    .pdv-seq-layout > .col-lg-5 { flex: 0 0 42%; max-width: 42%; }
+    .pdv-seq-layout > .col-lg-7 { flex: 0 0 58%; max-width: 58%; background: #fff; }
+    .pdv-seq-painel-esquerdo {
+      background: linear-gradient(165deg, #0d6efd 0%, #0a58ca 55%, #084298 100%);
+      min-height: 520px; color: #fff;
+    }
+    @media (max-width: 900px) {
+      .pdv-seq-layout > .col-lg-5, .pdv-seq-layout > .col-lg-7 { flex: 0 0 100%; max-width: 100%; }
+    }
+    .pdv-seq-titulo { font-size: 1.75rem; font-weight: 700; }
+    .pdv-seq-subtitulo { opacity: .85; }
+    .pdv-seq-metric-valor { font-size: 2.4rem; font-weight: 700; }
+    .pdv-seq-em-aberto { color: #ffe08a; }
+    .pdv-seq-lista {
+      max-height: 180px; overflow-y: auto; background: rgba(255,255,255,.08);
+      border-radius: 12px; padding: .5rem .85rem;
+    }
+    .pdv-seq-progress-bar { height: 10px; border-radius: 999px; background: rgba(255,255,255,.25); }
+    .pdv-seq-progress-bar .progress-bar { border-radius: 999px; }
+    .nota { max-width: 1100px; margin: 16px auto; color: #334; }
+  </style>
+  <script src="../../../frontend/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+</head>
+<body>
+  <p class="nota"><strong>VISUAL-01</strong> — evidência visual demonstrativa. Dados fictícios: venda R$ 150, recebido R$ 50, aberto R$ 100. Sem operação financeira.</p>
+  <div id="modal-container">
+    <div id="root"></div>
+  </div>
+  <script src="../../../frontend/pdv/js/pdvRecebimentoSequencialDemo.js"></script>
+  <script>
+    PdvRecebimentoSequencialDemo.abrir({
+      aoFechar: function () {}
+    });
+  </script>
+</body>
+</html>

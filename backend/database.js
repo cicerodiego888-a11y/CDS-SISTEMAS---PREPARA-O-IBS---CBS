@@ -7,6 +7,7 @@ const { resolverDirBanco: resolverDirBancoCompartilhado } = require('./diagnosti
 const bcrypt = require('bcryptjs');
 const { validateInsertAlignment, analisarInsertSql, tabelaMonitorada } = require('./lib/validateInsertAlignment');
 const { aplicarCertificacaoSql } = require('./lib/sqlCertification');
+const { aplicarAutoridadeTransacionalSqlite } = require('./lib/sqliteConnectionAuthority');
 const { normalizarProdutosCategoriaEspecial } = require('./services/categorias/normalizacaoProdutosCategoriaEspecial');
 const {
   STARTUP_READINESS_TIMEOUT_MS,
@@ -128,6 +129,11 @@ function sinalizarInicializacaoParcial(err) {
       databaseDurationMs: Date.now() - databaseStartedAt,
       pendingSqlOperations: startupTaskTracker.getPendingCount()
     });
+    setImmediate(() => {
+      etapaInicializacaoSql = 'F12_POLICY_POST_READY';
+      stageRecorder.start('F12_POLICY');
+      executarMigracaoF12PolicyPostReady();
+    });
   }).catch((drainError) => {
     reportarFalhaInicializacaoBanco(drainError, 'SQL_TRACKER_DRAIN');
   });
@@ -138,8 +144,28 @@ function registrarTarefaObrigatoriaInicializacao(nome, tarefa) {
     readiness,
     startupTaskTracker,
     Promise.resolve(tarefa),
-    (err) => reportarFalhaInicializacaoBanco(err, `database-${nome}`)
+    (err) => reportarFalhaInicializacaoBanco(err, `database-${nome}`),
+    { name: nome, stage: nome }
   );
+}
+
+let migracaoF12PostReadyIniciada = false;
+function executarMigracaoF12PolicyPostReady() {
+  if (migracaoF12PostReadyIniciada) return;
+  migracaoF12PostReadyIniciada = true;
+  try {
+    const { executarMigracaoF12Policy } = require('./lib/migracaoF12Policy');
+    executarMigracaoF12Policy(db).then(() => {
+      stageRecorder.end('F12_POLICY', { ok: true });
+      console.log('[F12Policy] Migração concluída com sucesso');
+    }).catch((err) => {
+      stageRecorder.end('F12_POLICY', { ok: false });
+      console.error('[F12Policy] Migração post-ready falhou:', err.message);
+    });
+  } catch (error) {
+    stageRecorder.end('F12_POLICY', { ok: false });
+    console.error('[F12Policy] Migração post-ready não pôde iniciar:', error.message);
+  }
 }
 
 console.log('======================================');
@@ -3514,19 +3540,6 @@ function inicializarBanco() {
       })
     );
 
-    etapaInicializacaoSql = 'F12_POLICY';
-    stageRecorder.start('F12_POLICY');
-    registrarTarefaObrigatoriaInicializacao(
-      'f12-policy-migration',
-      executarMigracaoF12Policy(db).then(() => {
-        stageRecorder.end('F12_POLICY', { ok: true });
-        console.log('[F12Policy] Migração concluída com sucesso');
-      }).catch((err) => {
-        stageRecorder.end('F12_POLICY', { ok: false });
-        throw err;
-      })
-    );
-
     etapaInicializacaoSql = 'DATABASE_CHECK';
     stageRecorder.start('DATABASE_CHECK');
     db.run('SELECT 1', (readyErr) => {
@@ -4650,3 +4663,6 @@ try {
 } catch (perfErr) {
   console.warn('[PERFORMANCE] Instrumentação SQLite indisponível:', perfErr.message);
 }
+
+// COR-06 — autoridade transacional da conexão singleton (outermost: intercepta BEGIN/COMMIT/ROLLBACK).
+aplicarAutoridadeTransacionalSqlite(db, { label: 'database-singleton' });

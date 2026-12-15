@@ -377,6 +377,157 @@ router.get('/venda/:vendaId/comprovantes', (req, res) => {
   });
 });
 
+/**
+ * SEQ-02-S2-COR-02/03/04 — consulta somente leitura: TEFs + stamp sequencial.
+ * Sem schema novo. Autoridade do stamp: idempotency_response_json (COR-03).
+ * Isolamento: escopo JWT (empresa/unidade/terminal/sessão/operador) — COR-04.
+ * Não confirma, não altera status financeiro/fiscal.
+ */
+router.get('/venda/:vendaId/transacoes', verificarToken, (req, res) => {
+  const vendaId = Number(req.params.vendaId);
+  if (!Number.isInteger(vendaId) || vendaId <= 0) {
+    return res.status(400).json({ error: 'vendaId inválido.', codigo: 'VENDA_ID_INVALIDO' });
+  }
+
+  const {
+    lerStampComposicaoSequencial,
+    resumirConsistenciaTef
+  } = require('../services/vendas/composicaoSequencialStamp');
+  const {
+    resolverEscopoUsuarioAutenticado,
+    avaliarEscopoLeituraVenda
+  } = require('../services/vendas/vendaEscopoAutorizacao');
+
+  // COR-04: nunca usar empresa/unidade do query/body como autoridade.
+  const escopoUsuario = resolverEscopoUsuarioAutenticado(req);
+
+  db.get(
+    `SELECT id, codigo, total, valor_fiscal, status, status_pagamento, tef_transacao_id,
+            forma_pagamento, idempotency_response_json,
+            terminal_id, caixa_sessao_id, operador_id
+     FROM vendas WHERE id = ?`,
+    [vendaId],
+    (errVenda, vendaBase) => {
+      if (errVenda) {
+        return res.status(500).json({ error: errVenda.message });
+      }
+      if (!vendaBase) {
+        return res.status(404).json({ error: 'Venda não encontrada.', codigo: 'VENDA_NAO_ENCONTRADA' });
+      }
+
+      // Colunas opcionais multiempresa (quando existirem no schema) — sem migration.
+      db.all('PRAGMA table_info(vendas)', [], (errPragma, cols) => {
+        if (errPragma) {
+          return res.status(500).json({ error: errPragma.message });
+        }
+        const nomes = new Set((cols || []).map((c) => String(c.name || '')));
+        const extras = [];
+        if (nomes.has('empresa_id')) extras.push('empresa_id');
+        if (nomes.has('unidade_id')) extras.push('unidade_id');
+        if (nomes.has('filial_id')) extras.push('filial_id');
+
+        const finalizarComVenda = (venda) => {
+          const autorizacao = avaliarEscopoLeituraVenda(venda, escopoUsuario);
+          if (!autorizacao.ok) {
+            // Sem vazamento de TEF/NSU/stamp/status detalhado.
+            return res.status(403).json({
+              sucesso: false,
+              codigo: autorizacao.codigo || 'VENDA_ESCOPO_NEGADO',
+              error: 'Acesso negado à venda informada.'
+            });
+          }
+
+          db.all(
+            `SELECT id, venda_id, status, tipo, valor, parcelas, nsu, autorizacao,
+                    bandeira, adquirente, criado_em, atualizado_em, idempotency_key
+             FROM tef_transacoes
+             WHERE venda_id = ?
+             ORDER BY id ASC`,
+            [vendaId],
+            (errTx, rows) => {
+              if (errTx) {
+                return res.status(500).json({ error: errTx.message });
+              }
+              const transacoes = Array.isArray(rows) ? rows : [];
+              const aprovados = transacoes.filter((t) => String(t.status || '').toLowerCase() === 'aprovado');
+              const statusPag = String(venda.status_pagamento || '').toLowerCase();
+              const statusVenda = String(venda.status || '').toLowerCase();
+              const aguardandoPagamento = statusPag === 'aguardando_pagamento'
+                || statusVenda === 'aguardando_pagamento';
+              const stamp = lerStampComposicaoSequencial(venda.idempotency_response_json);
+              const consistencia = resumirConsistenciaTef(aprovados, venda.valor_fiscal);
+              const temTefAprovadoNaoConfirmado = aguardandoPagamento
+                && consistencia.quantidade_aprovados > 0;
+
+              let estadoConfirmacao = 'desconhecido';
+              if (statusPag === 'cancelada' || statusVenda === 'cancelada') {
+                estadoConfirmacao = 'cancelada';
+              } else if (stamp.protecao_encerrada) {
+                estadoConfirmacao = 'protecao_encerrada';
+              } else if (aguardandoPagamento && stamp.composicao_sequencial) {
+                estadoConfirmacao = 'aguarda_confirmacao_multi_tef';
+              } else if (aguardandoPagamento) {
+                estadoConfirmacao = 'aguarda_confirmacao_unitaria';
+              } else if (statusPag === 'quitada' || statusVenda === 'concluida') {
+                estadoConfirmacao = 'confirmada';
+              } else if (statusPag === 'aguardando_nao_fiscal') {
+                estadoConfirmacao = 'aguarda_recebimento_b';
+              }
+
+              res.json({
+                sucesso: true,
+                venda_id: venda.id,
+                codigo: venda.codigo,
+                total: venda.total,
+                valor_fiscal: venda.valor_fiscal,
+                status: venda.status,
+                status_pagamento: venda.status_pagamento,
+                forma_pagamento: venda.forma_pagamento,
+                tef_transacao_id: venda.tef_transacao_id,
+                terminal_id: venda.terminal_id != null ? Number(venda.terminal_id) : null,
+                caixa_sessao_id: venda.caixa_sessao_id != null ? Number(venda.caixa_sessao_id) : null,
+                operador_id: venda.operador_id != null ? Number(venda.operador_id) : null,
+                aguardando_pagamento: aguardandoPagamento,
+                // COR-03 — autoridade server-side (não substituível por COUNT/SUM).
+                composicao_sequencial: stamp.composicao_sequencial === true,
+                protecao_ativa: stamp.protecao_ativa === true,
+                protecao_encerrada: stamp.protecao_encerrada === true,
+                contrato_recebimento: stamp.contrato_recebimento,
+                composicao_sequencial_stamp_em: stamp.stamp_em,
+                estado_confirmacao: estadoConfirmacao,
+                quantidade_tef: transacoes.length,
+                quantidade_aprovados: consistencia.quantidade_aprovados,
+                soma_aprovados: consistencia.soma_aprovados,
+                soma_coincide_valor_fiscal: consistencia.soma_coincide_valor_fiscal,
+                tem_tef_aprovado_nao_confirmado: temTefAprovadoNaoConfirmado,
+                // Heurística informativa — NÃO substitui o stamp.
+                eh_multi_tef_aprovado: consistencia.eh_multi_tef_aprovado,
+                transacoes,
+                aprovados
+              });
+            }
+          );
+        };
+
+        if (!extras.length) {
+          return finalizarComVenda(vendaBase);
+        }
+
+        db.get(
+          `SELECT ${extras.join(', ')} FROM vendas WHERE id = ?`,
+          [vendaId],
+          (errExtra, rowExtra) => {
+            if (errExtra) {
+              return res.status(500).json({ error: errExtra.message });
+            }
+            finalizarComVenda({ ...vendaBase, ...(rowExtra || {}) });
+          }
+        );
+      });
+    }
+  );
+});
+
 router.get('/venda/:vendaId/resumo', (req, res) => {
   const vendaId = Number(req.params.vendaId);
 
@@ -876,10 +1027,7 @@ router.post('/homologacao-tef28/liberar-pix-tef60', autorizarCancelamentoTef, as
  * Evidências são lidas na conexão oficial dentro de transação; lease não é alterada.
  */
 router.post('/homologacao-tef28/reconciliar-credito-tef65', autorizarCancelamentoTef, async (req, res) => {
-  let transacaoAberta = false;
-  const executar = (sql, params = []) => new Promise((resolve, reject) => {
-    db.run(sql, params, (error) => (error ? reject(error) : resolve()));
-  });
+  const { withImmediateSqliteTransaction } = require('../lib/sqliteConnectionAuthority');
   const obter = (sql, params = []) => new Promise((resolve, reject) => {
     db.get(sql, params, (error, row) => (error ? reject(error) : resolve(row)));
   });
@@ -893,68 +1041,59 @@ router.post('/homologacao-tef28/reconciliar-credito-tef65', autorizarCancelament
       VENDA_ALVO,
       TEF_ALVO
     } = require('../services/tef/destaxa/destaxaHomologacaoTef65Reconciliacao');
-    await executar('BEGIN');
-    transacaoAberta = true;
 
-    const evidencias = {
-      tef: await obter(`
-        SELECT id, venda_id, tipo, valor, status, provedor, nsu, autorizacao,
-               comprovante_cliente, comprovante_estabelecimento
-        FROM tef_transacoes WHERE id = ?
-      `, [TEF_ALVO]),
-      venda: await obter(`
-        SELECT id, status, status_pagamento, cancelada, tef_transacao_id,
-               total, valor_fiscal
-        FROM vendas WHERE id = ?
-      `, [VENDA_ALVO]),
-      transacoesVenda: await listar(`
-        SELECT id, venda_id FROM tef_transacoes WHERE venda_id = ? ORDER BY id
-      `, [VENDA_ALVO]),
-      pagamentos: await listar(`
-        SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, tef_nsu,
-               tef_autorizacao, tef_comprovante_cliente,
-               tef_comprovante_estabelecimento
-        FROM venda_pagamentos WHERE venda_id = ?
-      `, [VENDA_ALVO]),
-      recebimentos: await listar(`
-        SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, nsu,
-               autorizacao, status
-        FROM venda_recebimentos WHERE venda_id = ?
-      `, [VENDA_ALVO]),
-      logs: await listar(`
-        SELECT id, tipo FROM tef_logs WHERE transacao_id = ? ORDER BY id
-      `, [TEF_ALVO])
-    };
+    const out = await withImmediateSqliteTransaction(db, async () => {
+      const evidencias = {
+        tef: await obter(`
+          SELECT id, venda_id, tipo, valor, status, provedor, nsu, autorizacao,
+                 comprovante_cliente, comprovante_estabelecimento
+          FROM tef_transacoes WHERE id = ?
+        `, [TEF_ALVO]),
+        venda: await obter(`
+          SELECT id, status, status_pagamento, cancelada, tef_transacao_id,
+                 total, valor_fiscal
+          FROM vendas WHERE id = ?
+        `, [VENDA_ALVO]),
+        transacoesVenda: await listar(`
+          SELECT id, venda_id FROM tef_transacoes WHERE venda_id = ? ORDER BY id
+        `, [VENDA_ALVO]),
+        pagamentos: await listar(`
+          SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, tef_nsu,
+                 tef_autorizacao, tef_comprovante_cliente,
+                 tef_comprovante_estabelecimento
+          FROM venda_pagamentos WHERE venda_id = ?
+        `, [VENDA_ALVO]),
+        recebimentos: await listar(`
+          SELECT id, venda_id, forma_pagamento, valor, tef_transacao_id, nsu,
+                 autorizacao, status
+          FROM venda_recebimentos WHERE venda_id = ?
+        `, [VENDA_ALVO]),
+        logs: await listar(`
+          SELECT id, tipo FROM tef_logs WHERE transacao_id = ? ORDER BY id
+        `, [TEF_ALVO])
+      };
 
-    const body = req.body || {};
-    const operador = {
-      usuarioId: req.usuario?.id || req.user?.id || req.user?.usuario_id || null,
-      usuarioNome: req.usuario?.nome
-        || req.usuario?.usuario
-        || req.user?.username
-        || req.user?.nome
-        || null
-    };
-    const out = executarReconciliacaoAdministrativaTef65({
-      venda_id: body.venda_id,
-      transacao_id: body.transacao_id,
-      confirmacao_explicita_operador: body.confirmacao_explicita_operador === true,
-      confirmacao_reconciliacao: body.confirmacao_reconciliacao,
-      operador
-    }, { evidencias });
+      const body = req.body || {};
+      const operador = {
+        usuarioId: req.usuario?.id || req.user?.id || req.user?.usuario_id || null,
+        usuarioNome: req.usuario?.nome
+          || req.usuario?.usuario
+          || req.user?.username
+          || req.user?.nome
+          || null
+      };
+      return executarReconciliacaoAdministrativaTef65({
+        venda_id: body.venda_id,
+        transacao_id: body.transacao_id,
+        confirmacao_explicita_operador: body.confirmacao_explicita_operador === true,
+        confirmacao_reconciliacao: body.confirmacao_reconciliacao,
+        operador
+      }, { evidencias });
+    });
 
-    await executar('COMMIT');
-    transacaoAberta = false;
     if (!out.ok) return res.status(400).json({ sucesso: false, ...out });
     return res.json({ sucesso: true, ...out });
   } catch (error) {
-    if (transacaoAberta) {
-      try {
-        await executar('ROLLBACK');
-      } catch (rollbackError) {
-        console.error('Falha ao reverter transação de leitura TEF-65:', rollbackError);
-      }
-    }
     return res.status(500).json({
       sucesso: false,
       error: error.message,
@@ -1229,6 +1368,63 @@ router.post('/homologacao-tef28/pix07/recuperar-venda-14', verificarToken, async
  * TEF-28 — rearme de cobrança após quitação confirmada (permit novo).
  * Não reutiliza CONSUMED. Não chama DLL/TX_START.
  */
+/**
+ * TEF-28 — prepara slot (débito/crédito/PIX) para nova cobrança:
+ * rearme pós-quitação, restaura+libera pré-TX abandonado, libera vínculo de outra venda.
+ * Sem DLL/TX_START. Usado pelo PDV antes de cada pagamento eletrônico.
+ */
+router.post('/homologacao-tef28/preparar-slot-nova-cobranca', verificarToken, (req, res) => {
+  try {
+    const {
+      prepararSlotParaNovaCobrancaTef28
+    } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
+    const body = req.body || {};
+    const out = prepararSlotParaNovaCobrancaTef28({
+      slot_id: body.slot_id || body.tef28_slot_id,
+      venda_id: body.venda_id,
+      confirmacao_manual_operador: body.confirmacao_manual_operador === true,
+      motivo: body.motivo || 'PDV_PREPARA_SLOT_NOVA_COBRANCA'
+    });
+    gravarAuditoria({
+      usuario_id: req.user?.id || req.user?.usuario_id || null,
+      usuario_nome: req.user?.username || req.user?.nome || null,
+      modulo: 'tef',
+      acao: 'homologacao_tef28_preparar_slot_nova_cobranca',
+      referencia_tipo: 'tef28_slot',
+      referencia_id: null,
+      detalhes: {
+        ok: out.ok === true,
+        codigo: out.codigo || null,
+        acao_slot: out.acao || null,
+        slot_id: body.slot_id || body.tef28_slot_id || null,
+        venda_id: body.venda_id != null ? Number(body.venda_id) : null,
+        dll_chamada: false
+      },
+      ip_requisicao: req.ip || null
+    }).catch(() => {});
+    if (!out.ok) {
+      return res.status(409).json({
+        sucesso: false,
+        ...out,
+        dll_chamada: false,
+        tx_start: false
+      });
+    }
+    return res.json({
+      sucesso: true,
+      ...out
+    });
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      error: error.message,
+      codigo: error.codigo || 'TEF28_PREPARAR_SLOT_ERRO',
+      dll_chamada: false,
+      tx_start: false
+    });
+  }
+});
+
 /**
  * TEF-28 — libera vínculo pré-TX abandonado (PRONTO_PAGAMENTO + ISSUED, sem tef no ledger).
  * Permite religar outra venda sem “já vinculado”. Sem DLL/TX_START.
@@ -1654,6 +1850,7 @@ router.post('/homologacao-tef28/go-est-real', autorizarCancelamentoTef, (req, re
   try {
     const {
       emitirGoEstRealTef37,
+      fraseGoParaAlvo,
       FRASE_GO_EST_REAL
     } = require('../services/tef/destaxa/destaxaHomologacaoTef37GoEst');
     const body = req.body || {};
@@ -1668,7 +1865,10 @@ router.post('/homologacao-tef28/go-est-real', autorizarCancelamentoTef, (req, re
       return res.status(400).json({
         sucesso: false,
         ...out,
-        fraseEsperada: FRASE_GO_EST_REAL,
+        fraseEsperada: out.fraseEsperada
+          || (out.alvo && typeof fraseGoParaAlvo === 'function'
+            ? fraseGoParaAlvo(out.alvo)
+            : FRASE_GO_EST_REAL),
         dll_chamada_financeira: false,
         est_executado: false,
         crt_chamada: false
@@ -1695,7 +1895,12 @@ router.get('/homologacao-tef28/go-est-real', verificarToken, (req, res) => {
     const {
       inspecionarGoEstRealTef37
     } = require('../services/tef/destaxa/destaxaHomologacaoTef37GoEst');
-    const out = inspecionarGoEstRealTef37();
+    const q = req.query || {};
+    const out = inspecionarGoEstRealTef37({
+      slot_id: q.slot_id || q.slotId,
+      venda_id: q.venda_id != null ? q.venda_id : q.vendaId,
+      tef_transacao_id: q.tef_transacao_id != null ? q.tef_transacao_id : q.tefTransacaoId
+    });
     res.json({ sucesso: true, ...out });
   } catch (error) {
     res.status(500).json({ sucesso: false, error: error.message });

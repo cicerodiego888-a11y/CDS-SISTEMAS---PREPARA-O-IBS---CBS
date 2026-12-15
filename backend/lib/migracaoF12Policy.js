@@ -115,11 +115,56 @@ function promisifyAll(db, sql, params = []) {
 }
 
 function migrarModeloControleF12ComoPromise(db) {
-  return new Promise((resolve, reject) => {
-    migrarModeloControleF12(db, (error, result) => (
-      error ? reject(error) : resolve(result)
-    ));
-  });
+  return (async () => {
+    const marcador = await promisifyGet(
+      db,
+      `SELECT valor FROM configuracoes WHERE chave = 'migracao_f12_controle_v1'`
+    );
+    if (marcador && String(marcador.valor) === '1') {
+      return { jaMigrado: true };
+    }
+
+    const polRow = await promisifyGet(
+      db,
+      `SELECT valor FROM configuracoes WHERE chave = 'f12_politica'`
+    );
+    const modelo = mapearPoliticaLegadaParaModelo(polRow && polRow.valor);
+    const escopoValor = modelo.escopo || '';
+
+    await promisifyRun(
+      db,
+      `INSERT INTO configuracoes (chave, valor, tipo, descricao, updated_at)
+       VALUES ('f12_controle', ?, 'string', 'Controle F12: OPERADOR | ADMINISTRADOR', datetime('now', 'localtime'))
+       ON CONFLICT(chave) DO UPDATE SET
+         valor = excluded.valor,
+         updated_at = datetime('now', 'localtime')`,
+      [modelo.controle]
+    );
+    await promisifyRun(
+      db,
+      `INSERT INTO configuracoes (chave, valor, tipo, descricao, updated_at)
+       VALUES ('f12_escopo_admin', ?, 'string', 'Escopo admin F12: TODOS | INDIVIDUAL (válido se controle=ADMINISTRADOR)', datetime('now', 'localtime'))
+       ON CONFLICT(chave) DO UPDATE SET
+         valor = excluded.valor,
+         updated_at = datetime('now', 'localtime')`,
+      [escopoValor]
+    );
+    await promisifyRun(
+      db,
+      `INSERT INTO configuracoes (chave, valor, tipo, descricao, updated_at)
+       VALUES ('migracao_f12_controle_v1', '1', 'boolean', 'Migração F12 controle/escopo v1', datetime('now', 'localtime'))
+       ON CONFLICT(chave) DO UPDATE SET
+         valor = excluded.valor,
+         updated_at = datetime('now', 'localtime')`
+    );
+
+    return {
+      jaMigrado: false,
+      controle: modelo.controle,
+      escopo: modelo.escopo,
+      politicaLegada: polRow && polRow.valor ? String(polRow.valor).toUpperCase() : 'POR_CAIXA'
+    };
+  })();
 }
 
 async function aplicarAlteracaoF12(db, tabela, coluna, sql, descricao) {

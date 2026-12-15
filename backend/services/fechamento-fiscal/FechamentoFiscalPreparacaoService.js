@@ -6,6 +6,12 @@
 
 'use strict';
 
+const { withImmediateSqliteTransaction, withDeferredSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+const {
+  createLegacyTxAwareRun,
+  createLegacyTxAwareGet,
+  createLegacyTxAwareAll
+} = require('../../lib/sqliteTxCompat');
 const crypto = require('crypto');
 const { arredondarMoeda, toCentavos } = require('../fiscal/modeloTotais');
 const { STATUS, DOC_STATUS, STATUS_PODEM_PREPARAR, TP_EMIS } = require('./constants');
@@ -23,31 +29,23 @@ const {
 } = require('./FechamentoFiscalValidacaoService');
 const { snapshotComercial } = require('./FechamentoFiscalElegibilidadeService');
 
+
+function emTx(db, work, opts = {}) {
+  if (opts.immediate === false) {
+    return withDeferredSqliteTransaction(db, work);
+  }
+  return withImmediateSqliteTransaction(db, work);
+}
+
+
 function getDb(dbOverride) {
   if (dbOverride) return dbOverride;
   return require('../../database');
 }
 
-function run(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ lastID: this.lastID, changes: this.changes });
-    });
-  });
-}
-
-function all(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
-  });
-}
-
-function get(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
-  });
-}
+const run = createLegacyTxAwareRun();
+const all = createLegacyTxAwareAll();
+const get = createLegacyTxAwareGet();
 
 function normalizarModoRecebimento(modo) {
   return ['por_maquina', 'por_comprovante', 'por_venda'].includes(String(modo || ''))

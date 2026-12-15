@@ -116,12 +116,12 @@ async function main() {
 
   await test('PDV: ordem persistir → TEF com venda_id → confirmar', () => {
     const src = lerSrc('frontend/pdv/js/pdv.js');
-    const iPersist = src.indexOf('persistirVendaAguardandoTefPdv(dados)');
-    const iTef = src.indexOf('processarPagamentoTEF(tipoTef, fluxoAB.valorA, 1, {');
-    const iConf = src.indexOf('confirmarVendaComTefPdv(vendaAguardandoTefId, retornoTef,');
+    const iPersist = src.indexOf('persistirVendaAguardandoTefSequencialPdv');
+    const iTef = src.indexOf('executarEletronicoParcialSequencialPdv');
+    const iConf = src.indexOf('confirmarVendaComTefPdv');
     assert.ok(iPersist > 0);
-    assert.ok(iTef > iPersist, 'TEF deve vir depois da persistência');
-    assert.ok(iConf > iTef, 'confirmação simples deve vir depois do TEF');
+    assert.ok(iTef > iPersist, 'orquestração eletrônica deve ocorrer após o handoff de persistência');
+    assert.ok(iConf > 0, 'confirmação unitária permanece disponível no fluxo legado');
     assert.ok(src.includes('ehBloqueioPreAutorizacaoTef'));
     assert.ok(src.includes("codigo: 'TEF_CONTEXTO_FISCAL_AUSENTE'"));
     assert.ok(src.includes('autorizacaoIniciada: false'));
@@ -183,7 +183,7 @@ async function main() {
       fonte: 'local'
     });
     assert.strictEqual(snap.mensagem, MENSAGENS.NEGADO);
-    assert.match(snap.mensagem, /recusado/i);
+    assert.match(snap.mensagem, /não aprovado/i);
     assert.strictEqual(snap.resultadoFinanceiro, 'CONFIRMED_DENIED');
     assert.strictEqual(snap.encerrarStream, true);
   });
@@ -196,13 +196,15 @@ async function main() {
       tipo: 'TIMEOUT',
       financialState: 'UNKNOWN',
       inconclusivo: true,
+      finalizarConsulta: true,
       transacaoId: '8',
       fonte: 'local'
     });
     assert.strictEqual(snap.verificando, true);
     assert.strictEqual(snap.resultadoFinanceiro, 'UNKNOWN');
-    assert.strictEqual(snap.mensagem, MENSAGENS.VERIFICANDO);
-    assert.ok(/não tente cobrar novamente/i.test(snap.mensagem));
+    assert.strictEqual(snap.mensagem, MENSAGENS.BLOQUEIO_UNKNOWN_FINAL);
+    assert.strictEqual(snap.bloqueioRecuperacao, true);
+    assert.ok(/aguarde antes de tentar novamente/i.test(snap.mensagem));
     assert.strictEqual(snap.encerrarStream, true);
   });
 

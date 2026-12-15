@@ -55,6 +55,25 @@ function limparChaveIdempotenciaVenda() {
     pdvAssinaturaIdempotenciaVenda = null;
 }
 
+function resetarContextoNovaVendaPdv() {
+    limparChaveIdempotenciaVenda();
+    window.__pdvVendaAguardandoTefId = null;
+    window.__pdvSeqAguardaConfirmacaoMultiTef = null;
+    if (typeof limparMarcaComposicaoSequencialEletronicaPdv === 'function') {
+        limparMarcaComposicaoSequencialEletronicaPdv();
+    }
+    if (window.PdvSeqMultiTefProtecao
+        && typeof window.PdvSeqMultiTefProtecao.limparHint === 'function') {
+        window.PdvSeqMultiTefProtecao.limparHint();
+    }
+    if (window.PdvPix07RecuperacaoVenda
+        && typeof window.PdvPix07RecuperacaoVenda.limparRecuperacao === 'function') {
+        window.PdvPix07RecuperacaoVenda.limparRecuperacao();
+    } else {
+        window.__pdvPix07Recuperacao = null;
+    }
+}
+
 /** Expõe o carrinho para módulos PDV (entrega, widgets) — `let` não cria window.carrinho. */
 function sincronizarCarrinhoGlobalPdv() {
     window.carrinho = carrinho;
@@ -357,12 +376,46 @@ function registrarValorRecebidoDinheiroPdv(valor, totalVenda) {
     return { valor_recebido: recebido, troco };
 }
 
-function getTerminalRequestData(body = {}) {
-    const id = obterTerminalIdPdv();
-    if (id) {
+function getTerminalRequestData(body = {}, fallback = {}) {
+    const id = obterTerminalIdPdv()
+        || Number(fallback.terminal_id || fallback.terminalId || 0)
+        || null;
+    if (Number.isInteger(id) && id > 0) {
         body.terminal_id = id;
+        if (!Number.isInteger(terminalId) || terminalId <= 0) {
+            terminalId = id;
+            sincronizarTerminalGlobalsPdv();
+        }
+    }
+    const sessaoId = Number(
+        body.caixa_sessao_id
+        || fallback.caixa_sessao_id
+        || fallback.caixaSessaoId
+        || 0
+    );
+    if (Number.isInteger(sessaoId) && sessaoId > 0 && body.caixa_sessao_id == null) {
+        body.caixa_sessao_id = sessaoId;
+    }
+    const operadorId = Number(
+        body.operador_id
+        || fallback.operador_id
+        || fallback.operadorId
+        || 0
+    );
+    if (Number.isInteger(operadorId) && operadorId > 0 && body.operador_id == null) {
+        body.operador_id = operadorId;
     }
     return body;
+}
+
+/** Garante terminal registrado antes de rotas PDV multi-caixa; aceita fallback da venda. */
+async function garantirPayloadCaixaPdv(body = {}, fallback = {}) {
+    if (!obterTerminalIdPdv() && typeof autoRegistrarTerminal === 'function') {
+        try {
+            await autoRegistrarTerminal();
+        } catch (_) { /* fallback abaixo */ }
+    }
+    return getTerminalRequestData({ ...body }, fallback || {});
 }
 
 function getTerminalRequestQuery(params = {}) {
@@ -1495,6 +1548,7 @@ function respostaTefBloqueioPreAuth(data = {}, idempotencyKey = null) {
 async function persistirVendaAguardandoTefPdv(dadosVenda) {
     // Preserva intenção fiscal (emitir_fiscal / fluxo_venda). Persistência aguardando
     // TEF não emite NFC-e; a emissão ocorre só após confirmar-tef.
+    // Endpoint legado unitário — sem contrato sequencial (COR-03).
     const payload = anexarChaveIdempotenciaVenda({
         ...dadosVenda,
         aguardar_autorizacao_tef: true,
@@ -1525,13 +1579,114 @@ async function persistirVendaAguardandoTefPdv(dadosVenda) {
     return data;
 }
 
+/** COR-03 — persistência sequencial via contrato/entrada explícita (stamp server-side). */
+async function persistirVendaAguardandoTefSequencialPdv(dadosVenda) {
+    // COR-07: não inventar valor_fiscal = total. Exige composição (PDV/Motor) no payload;
+    // o backend recalcula com o Motor oficial e rejeita divergência.
+    const valorFiscalInformado = Number(dadosVenda && dadosVenda.valor_fiscal);
+    const valorNaoFiscalInformado = Number(dadosVenda && dadosVenda.valor_nao_fiscal);
+    const temFiscal = Number.isFinite(valorFiscalInformado) && valorFiscalInformado >= 0;
+    const temNaoFiscal = Number.isFinite(valorNaoFiscalInformado) && valorNaoFiscalInformado >= 0;
+    const payload = anexarChaveIdempotenciaVenda({
+        ...dadosVenda,
+        aguardar_autorizacao_tef: true,
+        contrato_recebimento: 'SEQ_02_PAGAMENTO_SEQUENCIAL_PDV',
+        forma_pagamento: (dadosVenda && dadosVenda.forma_pagamento) || 'misto',
+        valor_fiscal: temFiscal ? valorFiscalInformado : undefined,
+        valor_nao_fiscal: temNaoFiscal ? valorNaoFiscalInformado : undefined,
+        emitir_fiscal: dadosVenda && dadosVenda.emitir_fiscal === true,
+        fluxo_venda: dadosVenda && dadosVenda.emitir_fiscal === true
+            ? 'fiscal'
+            : (dadosVenda && dadosVenda.fluxo_venda) || 'nao_fiscal',
+        origem: 'PDV',
+        pagamentos: Array.isArray(dadosVenda && dadosVenda.pagamentos) ? dadosVenda.pagamentos : []
+    });
+    const terminalPayload = typeof getTerminalRequestData === 'function'
+        ? getTerminalRequestData(payload)
+        : payload;
+    const response = await fetch(`${API_URL}/vendas/aguardando-tef-sequencial`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+        },
+        body: JSON.stringify(terminalPayload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const erro = new Error(data.error || data.mensagem || 'Falha ao persistir venda sequencial antes do TEF.');
+        erro.codigo = data.codigo || 'VENDA_AGUARDANDO_TEF_SEQUENCIAL_FALHA';
+        erro.payload = data;
+        throw erro;
+    }
+    return data;
+}
+
+async function recomporComposicaoFiscalSequencialPdv(vendaId, opcoes = {}) {
+    const id = Number(vendaId);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new Error('venda_id inválido para recomposição sequencial.');
+    }
+    const pagamentos = pdvSessaoPagamentoSequencial
+        && typeof pdvSessaoPagamentoSequencial.exportarPagamentosParaPrecalculoFiscal === 'function'
+        ? pdvSessaoPagamentoSequencial.exportarPagamentosParaPrecalculoFiscal()
+        : [];
+    const payload = await garantirPayloadCaixaPdv({
+        origem: 'PDV',
+        recebimentos_dinheiro: pagamentos,
+        operacao_inconclusiva_idempotency_key: opcoes.idempotency_key || null
+    }, opcoes);
+    if (!payload.terminal_id && !payload.caixa_sessao_id) {
+        const erro = new Error(
+            'terminal_id é obrigatório no modo multi-caixa. Aguarde o registro do terminal ou reinicie o PDV.'
+        );
+        erro.codigo = 'TERMINAL_ID_OBRIGATORIO';
+        throw erro;
+    }
+    const response = await fetch(`${API_URL}/vendas/${id}/recompor-composicao-sequencial`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+        },
+        body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const erro = new Error(data.error || data.mensagem || 'Falha ao recompor composição fiscal sequencial.');
+        erro.codigo = data.codigo || 'RECOMPOSICAO_SEQUENCIAL_FALHOU';
+        erro.payload = data;
+        throw erro;
+    }
+    return data;
+}
+
 async function confirmarVendaComTefPdv(vendaId, retornoTef, opcoes = {}) {
+    // COR-01/COR-02: composição sequencial multi-TEF pendente — bloqueia legado.
+    // COR-02: rehidrata proteção a partir do backend se o window foi perdido (F5).
+    if (opcoes.sequencial !== true) {
+        await garantirProtecaoSequencialMultiTefPdv(vendaId);
+        const bloqueioSeq = obterBloqueioConfirmacaoLegadoSequencialPdv(vendaId);
+        if (bloqueioSeq && bloqueioSeq.bloqueado) {
+            const erro = new Error(
+                bloqueioSeq.mensagem
+                || 'Composição sequencial com TEF parcial aguarda confirmação multi-TEF (S3). Finalização legada bloqueada.'
+            );
+            erro.codigo = bloqueioSeq.codigo || 'SEQ_AGUARDA_CONFIRMACAO_MULTI_TEF';
+            if (typeof showNotification === 'function') {
+                showNotification(erro.message, 'warning');
+            }
+            throw erro;
+        }
+    }
     const tefObj = montarObjetoTEF(retornoTef || {});
     const emitirFiscal = opcoes.emitir_fiscal === true
         || opcoes.emitirFiscal === true
         || String(opcoes.fluxo_venda || '').toLowerCase() === 'fiscal';
     let body = {
         origem: 'PDV',
+        sequencial: opcoes.sequencial === true,
+        confirmacao_multi_tef: opcoes.sequencial === true,
         tef_transacao_id: tefObj.transacao_id,
         nsu: tefObj.nsu,
         autorizacao: tefObj.autorizacao,
@@ -1564,6 +1719,7 @@ async function confirmarVendaComTefPdv(vendaId, retornoTef, opcoes = {}) {
 
 async function cancelarVendaAguardandoTefPdv(vendaId) {
     if (!vendaId) return null;
+    // COR-02: cancelamento explícito de aguardando TEF é legítimo — não bloqueado pela marca.
     try {
         let body = { origem: 'PDV', motivo: 'recusa_tef_confirmada' };
         if (typeof getTerminalRequestData === 'function') {
@@ -1577,23 +1733,24 @@ async function cancelarVendaAguardandoTefPdv(vendaId) {
             },
             body: JSON.stringify(body)
         });
-        return await response.json().catch(() => ({}));
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+            limparProtecaoSequencialMultiTefAposCancelamentoPdv(vendaId);
+        }
+        return data;
     } catch (_) {
         return null;
     }
 }
 
-async function liberarFormaPagamentoTefPdv(vendaId, tefTransacaoId = null) {
+async function liberarFormaPagamentoTefPdv(vendaId, tefTransacaoId = null, opcoes = {}) {
     if (!vendaId) return { sucesso: false, podeNovaCobranca: false, httpStatus: 0 };
     try {
-        let body = {
+        const body = await garantirPayloadCaixaPdv({
             origem: 'PDV',
             tef_transacao_id: tefTransacaoId,
             cancelar_venda: false
-        };
-        if (typeof getTerminalRequestData === 'function') {
-            body = getTerminalRequestData(body);
-        }
+        }, opcoes);
         const response = await fetch(`${API_URL}/vendas/${Number(vendaId)}/liberar-forma-tef`, {
             method: 'POST',
             headers: {
@@ -1608,7 +1765,8 @@ async function liberarFormaPagamentoTefPdv(vendaId, tefTransacaoId = null) {
             sucesso: data.sucesso === true || response.ok,
             podeNovaCobranca: data.podeNovaCobranca === true,
             httpStatus: response.status,
-            codigo: data.codigo || null
+            codigo: data.codigo || null,
+            error: data.error || null
         };
     } catch (_) {
         return { sucesso: false, podeNovaCobranca: false, httpStatus: 0, codigo: 'TEF_NETWORK' };
@@ -1954,6 +2112,16 @@ window.__pdvCancelarTentativaTef = async function __pdvCancelarTentativaTef() {
                 });
             }
             liberarFormaPagamentoLocalPdv();
+            // Débito/crédito/PIX: limpa vínculo TEF-28 da tentativa cancelada.
+            try {
+                const Hom28 = window.PdvTef28Homologacao;
+                const slotCancel = Hom28 && typeof Hom28.slotIdParaTipo === 'function'
+                    ? Hom28.slotIdParaTipo(modalidadeSnap || formaPagamentoSelecionadaPDV)
+                    : null;
+                if (slotCancel && Hom28 && typeof Hom28.prepararSlotNovaCobrancaTef28 === 'function') {
+                    Hom28.prepararSlotNovaCobrancaTef28(slotCancel, Number(vendaId) + 1).catch(() => {});
+                }
+            } catch (_) { /* ignore */ }
             if (ModalTef && typeof ModalTef.fechar === 'function') {
                 ModalTef.fechar(true);
             }
@@ -2075,14 +2243,17 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
                 vendaId
             });
             if (!prep28.ok) {
+                const msgOperador = (typeof Hom28.mensagemOperadorBloqueioTef28 === 'function')
+                    ? Hom28.mensagemOperadorBloqueioTef28(prep28.codigo, prep28.mensagem)
+                    : (prep28.mensagem || 'Não foi possível iniciar o pagamento eletrônico.');
                 notificarAutorizacaoTefNaoIniciada(ModalTef, {
                     codigo: prep28.codigo,
-                    mensagem: prep28.mensagem
+                    mensagem: msgOperador
                 });
-                showNotification(prep28.mensagem || 'Homologação TEF-28 não liberada.', 'warning');
+                showNotification(msgOperador, 'warning');
                 return respostaTefBloqueioPreAuth({
                     codigo: prep28.codigo || 'TEF28_BLOQUEADO',
-                    error: prep28.mensagem
+                    error: msgOperador
                 }, null);
             }
             if (prep28.usarTef28) {
@@ -2251,6 +2422,8 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
                 idempotencyKey,
                 vendaId,
                 valor: valorTef,
+                modalidade: tipoTef,
+                tipo: tipoTef,
                 vendaCodigo: opcoes.vendaCodigo
                     || opcoes.venda_codigo
                     || (vendaIdValido ? String(vendaId) : null),
@@ -2322,6 +2495,27 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
                     'warning'
                 );
                 return respostaTefBloqueioPreAuth(data, idempotencyKey);
+            }
+            const codigoHttp = String(data.codigo || '').toUpperCase();
+            if (codigoHttp === 'VALIDACAO_FISCAL_FALHOU') {
+                liberarIdentidadeTentativaTefPdv();
+                notificarAutorizacaoTefNaoIniciada(ModalTef, data);
+                const detalheErros = Array.isArray(data.erros) && data.erros.length
+                    ? ` ${data.erros.join(' · ')}`
+                    : '';
+                showNotification(
+                    (data.mensagem || 'Validação fiscal falhou.') + detalheErros,
+                    'warning'
+                );
+                return {
+                    ...data,
+                    sucesso: false,
+                    aprovado: false,
+                    autorizacaoIniciada: false,
+                    podeNovaCobranca: true,
+                    retryAllowed: false,
+                    idempotency_key: idempotencyKey
+                };
             }
             const classificacao = Idem && typeof Idem.classificarResposta === 'function'
                 ? Idem.classificarResposta(data, { httpStatus: data.httpStatus || response.status })
@@ -2816,7 +3010,8 @@ async function obterModoConfirmacaoFiscal() {
     }
 }
 
-async function obterTefHabilitadoConfig() {
+async function obterTefHabilitadoConfig(opcoes) {
+    const propagarErro = opcoes && opcoes.propagarErro === true;
     try {
         const response = await fetch(`${API_URL}/tef/fluxo-pdv`, {
             method: 'GET',
@@ -2824,11 +3019,17 @@ async function obterTefHabilitadoConfig() {
                 Authorization: `Bearer ${localStorage.getItem('token')}`
             }
         });
-        if (!response.ok) return false;
+        if (!response.ok) {
+            if (propagarErro) {
+                throw new Error(`Consulta de configuração TEF falhou (HTTP ${response.status}).`);
+            }
+            return false;
+        }
         const fluxo = await response.json();
         return fluxo.tefHabilitado === true;
     } catch (error) {
         console.error('Erro ao verificar configuração TEF:', error);
+        if (propagarErro) throw error;
         return false;
     }
 }
@@ -3281,6 +3482,21 @@ function normalizarPagamentosSemTef(pagamentos) {
 async function concluirPagamentoNaoFiscalVenda(vendaId, pagamentoOuLista, emitirFiscal = false) {
     if (!obterTerminalIdPdv()) {
         throw new Error('Terminal não registrado. Aguarde o registro do PDV ou reinicie a aplicação.');
+    }
+
+    // COR-02: pagamento não fiscal não pode concluir composição multi-TEF pendente.
+    await garantirProtecaoSequencialMultiTefPdv(vendaId);
+    const bloqueioNf = obterBloqueioConfirmacaoLegadoSequencialPdv(vendaId);
+    if (bloqueioNf && bloqueioNf.bloqueado) {
+        const erro = new Error(
+            bloqueioNf.mensagem
+            || 'Composição sequencial multi-TEF pendente — pagamento não fiscal bloqueado até S3.'
+        );
+        erro.codigo = bloqueioNf.codigo || 'SEQ_AGUARDA_CONFIRMACAO_MULTI_TEF';
+        if (typeof showNotification === 'function') {
+            showNotification(erro.message, 'warning');
+        }
+        throw erro;
     }
 
     const pagamentos = Array.isArray(pagamentoOuLista)
@@ -3853,6 +4069,12 @@ function inicializarPDV() {
         aplicarUiVendaRestauradaPdv();
         atualizarCarrinho();
     }
+    // COR-02: rehidrata proteção multi-TEF após F5/reentrada (hint + backend).
+    Promise.resolve()
+        .then(() => rehidratarProtecaoSequencialMultiTefPdv())
+        .catch((err) => {
+            console.warn('SEQ-02-COR-02: falha ao rehidratar proteção multi-TEF', err);
+        });
     hidratarUltimoProdutoCatalogoPdv();
 
     if (window.PdvAppearancePanel && typeof PdvAppearancePanel.mountOnPdv === 'function') {
@@ -5016,6 +5238,56 @@ function atualizarDataHora() {
     atualizarDataHoraPdv();
 }
 
+/** Modal de recebimento/TEF ativo: atalhos 1–5 da venda têm prioridade sobre o shell PDV/ERP. */
+function pdvModalRecebimentoOuTefAberto() {
+    if (window.__pdvRecebimentoAtalhosAtivos === true) return true;
+    if (document.getElementById('modalValorSeqPDV')) return true;
+    const ids = [
+        'modalPagamentoPDV',
+        'pdv-tef-processamento-modal',
+        'pagamentoModal'
+    ];
+    for (let i = 0; i < ids.length; i += 1) {
+        const el = document.getElementById(ids[i]);
+        if (el && (el.classList.contains('show') || el.classList.contains('showing'))) return true;
+    }
+    try {
+        if (document.querySelector('.modal.show[id^="tef-cont-"]')) return true;
+    } catch (_) { /* ignore */ }
+    return false;
+}
+
+/** Só fecha o recebimento quando a ação é deliberada (cancelar / concluir / delegar). */
+function autorizarFechamentoModalRecebimentoPdv() {
+    window.__pdvSeqFechamentoAutorizado = true;
+}
+
+function instalarGuardFechamentoRecebimentoPdv(modalElement) {
+    if (!modalElement) return;
+    window.__pdvSeqFechamentoAutorizado = false;
+    $(modalElement).off('hide.bs.modal.pdvSeqGuard').on('hide.bs.modal.pdvSeqGuard', function (e) {
+        if (window.__pdvSeqFechamentoAutorizado === true) {
+            window.__pdvSeqFechamentoAutorizado = false;
+            return;
+        }
+        // Hide fantasma com sessão sequencial ativa (1ª ação / overlay) — bloqueia.
+        if (pdvSessaoPagamentoSequencial) {
+            e.preventDefault();
+            return false;
+        }
+    });
+}
+
+/** Normaliza tecla do teclado principal e do numérico (4 / Numpad4). */
+function pdvTeclaRecebimentoNormalizada(e) {
+    if (!e) return '';
+    const key = String(e.key || '');
+    if (/^[1-5]$/.test(key)) return key;
+    const code = String(e.code || '');
+    const m = /^(?:Digit|Numpad)([1-5])$/.exec(code);
+    return m ? m[1] : '';
+}
+
 function bindEventosPDV() {
     $(document).off('keydown.pdvAtalhos').on('keydown.pdvAtalhos', function(e) {
         if (e.key === 'F1') {
@@ -5037,12 +5309,15 @@ function bindEventosPDV() {
                 showNotification('Nenhum item para alterar quantidade.', 'warning');
             }
         }
+        // Com modal de recebimento aberto, F7/F8 do shell não devem disparar.
         if (e.key === 'F7') {
+            if (pdvModalRecebimentoOuTefAberto()) return;
             e.preventDefault();
             e.stopPropagation();
             abrirFechamentoCaixa();
         }
         if (e.key === 'F8') {
+            if (pdvModalRecebimentoOuTefAberto()) return;
             e.preventDefault();
             e.stopPropagation();
             garantirAutorizacaoDesconto(
@@ -5078,6 +5353,10 @@ function bindEventosPDV() {
                 e.preventDefault();
                 e.stopPropagation();
                 PdvBuscaProduto.fechar();
+                return;
+            }
+            // Recebimento ativo: atalho em capture trata ESC — não fechar por aqui.
+            if (pdvModalRecebimentoOuTefAberto()) {
                 return;
             }
             const modalAberto = $('.modal.show').last();
@@ -7218,6 +7497,7 @@ function removerItemCarrinho(index) {
 
 function limparCarrinho() {
     if (carrinho.length === 0) {
+        resetarContextoNovaVendaPdv();
         if (window.PdvVendaEntrega && typeof PdvVendaEntrega.limparEstadoEntregaUi === 'function') {
             PdvVendaEntrega.limparEstadoEntregaUi();
         }
@@ -7230,12 +7510,7 @@ function limparCarrinho() {
     formaPagamentoSelecionada = null;
     vendaPrazoInfo = null;
     clienteSelecionado = null;
-    if (window.PdvPix07RecuperacaoVenda
-        && typeof window.PdvPix07RecuperacaoVenda.limparRecuperacao === 'function') {
-        window.PdvPix07RecuperacaoVenda.limparRecuperacao();
-    } else {
-        window.__pdvPix07Recuperacao = null;
-    }
+    resetarContextoNovaVendaPdv();
     if (window.TefIdempotencia && typeof window.TefIdempotencia.marcarNovaVenda === 'function') {
         window.TefIdempotencia.marcarNovaVenda();
     }
@@ -8957,6 +9232,7 @@ function finalizarPosVenda() {
     formaPagamentoSelecionada = null;
     clienteSelecionado = null;
     vendaPrazoInfo = null;
+    resetarContextoNovaVendaPdv();
     pagamentosMistos = [];
     supervisorAuthToken = null;
     pdvEmitirFiscalNaVenda = null;
@@ -8990,6 +9266,7 @@ function finalizarPosVenda() {
 
 async function cancelarVendaAtual() {
     if (carrinho.length === 0) {
+        resetarContextoNovaVendaPdv();
         if (window.PdvVendaEntrega && typeof PdvVendaEntrega.estaConfigurada === 'function'
             && PdvVendaEntrega.estaConfigurada()
             && typeof PdvVendaEntrega.limparEstadoEntregaUi === 'function') {
@@ -9095,6 +9372,7 @@ async function cancelarVendaAtual() {
     formaPagamentoSelecionada = null;
     clienteSelecionado = null;
     vendaPrazoInfo = null;
+    resetarContextoNovaVendaPdv();
     if (window.TefIdempotencia && typeof window.TefIdempotencia.marcarNovaVenda === 'function') {
         window.TefIdempotencia.marcarNovaVenda();
     }
@@ -9550,7 +9828,386 @@ function abrirTelaPagamento() {
     return abrirTelaPagamentoBalcao();
 }
 
-function abrirTelaPagamentoBalcao() {
+let pdvPagamentoSequencialAtivoCache = null;
+let pdvSessaoPagamentoSequencial = null;
+/** COR-01 — disponibilidade PIX TEF na tela sequencial (cache por abertura). */
+let pdvSeqPixDisponibilidadeCache = null;
+let pdvSeqPixConsultaId = 0;
+
+/**
+ * COR-01/COR-02 — marca venda sequencial com eletrônico aprovado aguardando S3.
+ * COR-02: também persiste hint não-autoritativo para rehidratação pós-F5.
+ */
+function marcarComposicaoSequencialEletronicaPendentePdv(vendaId) {
+    const id = Number(vendaId);
+    if (!Number.isInteger(id) || id <= 0) return;
+    window.__pdvSeqAguardaConfirmacaoMultiTef = {
+        ativo: true,
+        vendaId: id,
+        marcadoEm: new Date().toISOString(),
+        fonte: 'runtime'
+    };
+    window.__pdvVendaAguardandoTefId = id;
+    const Prot = window.PdvSeqMultiTefProtecao;
+    if (Prot && typeof Prot.salvarHint === 'function') {
+        Prot.salvarHint({ vendaId: id, origem: 'pagamento_sequencial_pdv' });
+    }
+}
+
+/** Liberação da marca em memória — S3 após confirmação; COR-02 após cancelamento legítimo. */
+function limparMarcaComposicaoSequencialEletronicaPdv() {
+    window.__pdvSeqAguardaConfirmacaoMultiTef = null;
+}
+
+function limparProtecaoSequencialMultiTefAposCancelamentoPdv(vendaId) {
+    const id = Number(vendaId);
+    const marca = window.__pdvSeqAguardaConfirmacaoMultiTef;
+    if (marca && marca.ativo && (!id || Number(marca.vendaId) === id)) {
+        limparMarcaComposicaoSequencialEletronicaPdv();
+    }
+    const Prot = window.PdvSeqMultiTefProtecao;
+    if (Prot && typeof Prot.limparHint === 'function') {
+        const hint = Prot.lerHint && Prot.lerHint();
+        if (!id || (hint && Number(hint.vendaId) === id) || !hint) {
+            Prot.limparHint();
+        }
+    }
+}
+
+function obterBloqueioConfirmacaoLegadoSequencialPdv(vendaId) {
+    const marca = window.__pdvSeqAguardaConfirmacaoMultiTef;
+    const id = Number(vendaId);
+    const sessaoEletronica = pdvSessaoPagamentoSequencial
+        && typeof pdvSessaoPagamentoSequencial.temEletronicoConfirmado === 'function'
+        && pdvSessaoPagamentoSequencial.temEletronicoConfirmado();
+    if (sessaoEletronica) {
+        const sessaoVid = pdvSessaoPagamentoSequencial.obterVendaId
+            ? Number(pdvSessaoPagamentoSequencial.obterVendaId())
+            : null;
+        if (!id || !sessaoVid || id === sessaoVid) {
+            return {
+                bloqueado: true,
+                codigo: 'SEQ_AGUARDA_CONFIRMACAO_MULTI_TEF',
+                mensagem: 'Há pagamentos eletrônicos na composição sequencial. Confirmação multi-TEF será tratada na Sprint S3 — finalização legada bloqueada.'
+            };
+        }
+    }
+    const Prot = window.PdvSeqMultiTefProtecao;
+    if (Prot && typeof Prot.deveBloquearFinalizacaoLegada === 'function') {
+        const viaModulo = Prot.deveBloquearFinalizacaoLegada(marca, id);
+        if (viaModulo && viaModulo.bloqueado) return viaModulo;
+    } else if (marca && marca.ativo === true) {
+        if (!id || Number(marca.vendaId) === id) {
+            return {
+                bloqueado: true,
+                codigo: 'SEQ_AGUARDA_CONFIRMACAO_MULTI_TEF',
+                mensagem: 'Venda sequencial com TEF parcial aguarda confirmação multi-TEF (S3). Não finalize pelo fluxo legado.'
+            };
+        }
+    }
+    return { bloqueado: false };
+}
+
+async function consultarEstadoTefVendaSequencialPdv(vendaId) {
+    const id = Number(vendaId);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const response = await fetch(`${API_URL}/tef/venda/${id}/transacoes`, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: {
+            Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+        }
+    });
+    if (!response.ok) return null;
+    return response.json().catch(() => null);
+}
+
+/**
+ * COR-02 — rehidrata marca a partir de hint + comprovação backend.
+ * Não presume que toda venda aguardando_pagamento seja multi-TEF.
+ */
+async function rehidratarProtecaoSequencialMultiTefPdv() {
+    const Prot = window.PdvSeqMultiTefProtecao;
+    if (!Prot || typeof Prot.lerHint !== 'function') {
+        return { ok: false, codigo: 'MODULO_AUSENTE' };
+    }
+    const marcaAtual = window.__pdvSeqAguardaConfirmacaoMultiTef;
+    if (marcaAtual && marcaAtual.ativo === true) {
+        return { ok: true, codigo: 'JA_ATIVA', vendaId: marcaAtual.vendaId };
+    }
+    const hint = Prot.lerHint();
+    if (!hint) {
+        return { ok: true, codigo: 'SEM_HINT' };
+    }
+    const estado = await consultarEstadoTefVendaSequencialPdv(hint.vendaId);
+    const aval = Prot.avaliarRehidratacao(hint, estado);
+    if (aval.limparHint) {
+        Prot.limparHint();
+    }
+    if (!aval.proteger) {
+        return { ok: true, codigo: aval.codigo, proteger: false };
+    }
+    try {
+        await recomporComposicaoFiscalSequencialPdv(aval.vendaId, {});
+    } catch (error) {
+        console.error('SEQ_UI_RECUPERACAO_RECOMPOSICAO_FALHOU', error);
+    }
+    window.__pdvSeqAguardaConfirmacaoMultiTef = {
+        ativo: true,
+        vendaId: aval.vendaId,
+        marcadoEm: new Date().toISOString(),
+        fonte: 'rehidratacao_cor02',
+        quantidadeAprovados: aval.quantidadeAprovados,
+        ehMultiTefAprovado: aval.ehMultiTefAprovado === true
+    };
+    window.__pdvVendaAguardandoTefId = aval.vendaId;
+    return { ok: true, codigo: 'REHIDRATADA', vendaId: aval.vendaId, proteger: true };
+}
+
+async function garantirProtecaoSequencialMultiTefPdv(vendaId) {
+    const marca = window.__pdvSeqAguardaConfirmacaoMultiTef;
+    const id = Number(vendaId);
+    if (marca && marca.ativo === true) {
+        if (!id || Number(marca.vendaId) === id) return marca;
+    }
+    const Prot = window.PdvSeqMultiTefProtecao;
+    const hint = Prot && Prot.lerHint ? Prot.lerHint() : null;
+    if (hint && (!id || Number(hint.vendaId) === id)) {
+        await rehidratarProtecaoSequencialMultiTefPdv();
+    }
+    return window.__pdvSeqAguardaConfirmacaoMultiTef;
+}
+
+function criarDisponibilidadePixBloqueadaPdv(motivo) {
+    const Orq = window.PdvPagamentoSequencialEletronico;
+    const disponibilidade = Orq.resolverDisponibilidadePixSequencial({ tefHabilitado: false });
+    return {
+        ...disponibilidade,
+        pixTef: {
+            ...disponibilidade.pixTef,
+            disponivel: false,
+            motivo
+        }
+    };
+}
+
+async function obterDisponibilidadePixSequencialPdv() {
+    const Orq = window.PdvPagamentoSequencialEletronico;
+    const tefHabilitado = await obterTefHabilitadoConfig({ propagarErro: true });
+    return Orq.resolverDisponibilidadePixSequencial({ tefHabilitado });
+}
+
+function atualizarCartaoPixSequencialPdv(disponibilidade, consultaId) {
+    if (consultaId !== pdvSeqPixConsultaId) return;
+    pdvSeqPixDisponibilidadeCache = disponibilidade;
+    const cartaoPix = document.querySelector('#modalPagamentoPDV [data-seq-forma="pix_tef"]');
+    if (cartaoPix) {
+        cartaoPix.outerHTML = window.PdvRecebimentoSequencialUi.montarBotaoPixTef(disponibilidade);
+    }
+}
+
+async function consultarDisponibilidadePixAposAberturaPdv(consultaId) {
+    try {
+        const disponibilidade = await obterDisponibilidadePixSequencialPdv();
+        atualizarCartaoPixSequencialPdv(disponibilidade, consultaId);
+        console.info('SEQ_UI_PIX_CONFIG_RESOLVED', {
+            ok: true,
+            disponivel: disponibilidade.pixTef.disponivel === true
+        });
+    } catch (error) {
+        console.error('SEQ_UI_PIX_CONFIG_ERROR', error);
+        const disponibilidade = criarDisponibilidadePixBloqueadaPdv(
+            'Não foi possível confirmar a configuração TEF. PIX bloqueado; verifique a conexão e tente novamente.'
+        );
+        atualizarCartaoPixSequencialPdv(disponibilidade, consultaId);
+        console.info('SEQ_UI_PIX_CONFIG_RESOLVED', { ok: false, disponivel: false });
+    }
+}
+
+async function obterPagamentoSequencialPdvAtivo(opcoes) {
+    const forcar = opcoes && opcoes.forcarLeitura === true;
+    if (!forcar && pdvPagamentoSequencialAtivoCache !== null) {
+        return pdvPagamentoSequencialAtivoCache === true;
+    }
+    try {
+        const response = await fetch(`${API_URL}/configuracoes/pagamento_sequencial_pdv`, {
+            method: 'GET',
+            cache: 'no-store',
+            headers: {
+                Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+            }
+        });
+        if (!response.ok) {
+            pdvPagamentoSequencialAtivoCache = false;
+            return false;
+        }
+        const data = await response.json().catch(() => ({}));
+        pdvPagamentoSequencialAtivoCache = data.ativo === true || data.valor === 'ATIVADO';
+        return pdvPagamentoSequencialAtivoCache === true;
+    } catch (err) {
+        console.warn('SEQ-02-S1: falha ao ler flag pagamento_sequencial_pdv', err);
+        pdvPagamentoSequencialAtivoCache = false;
+        return false;
+    }
+}
+
+function invalidarCachePagamentoSequencialPdv() {
+    pdvPagamentoSequencialAtivoCache = null;
+}
+
+function limparSessaoPagamentoSequencialPdv() {
+    // COR-01: se havia eletrônico confirmado, preserva marca de bloqueio legado (S3).
+    if (pdvSessaoPagamentoSequencial
+        && typeof pdvSessaoPagamentoSequencial.temEletronicoConfirmado === 'function'
+        && pdvSessaoPagamentoSequencial.temEletronicoConfirmado()) {
+        const vid = pdvSessaoPagamentoSequencial.obterVendaId
+            ? pdvSessaoPagamentoSequencial.obterVendaId()
+            : (window.__pdvVendaAguardandoTefId || null);
+        marcarComposicaoSequencialEletronicaPendentePdv(vid);
+    }
+    pdvSessaoPagamentoSequencial = null;
+    pdvSeqPixDisponibilidadeCache = null;
+    removerAtalhosModalRecebimentoPdv();
+    fecharPainelValorPagamentoSequencialPdv();
+}
+
+function abrirVisualizacaoRecebimentoSequencialPdv() {
+    const Demo = window.PdvRecebimentoSequencialDemo;
+    if (!Demo || typeof Demo.abrir !== 'function') {
+        const scripts = Array.from(document.querySelectorAll('script[src*="pdvRecebimentoSequencialDemo"]'));
+        scripts.forEach((script) => {
+            if (!script.src.includes('visual-cor01')) {
+                const novo = document.createElement('script');
+                novo.src = '/pdv/js/pdvRecebimentoSequencialDemo.js?v=visual-cor01';
+                novo.onload = () => abrirVisualizacaoRecebimentoSequencialPdv();
+                document.head.appendChild(novo);
+            }
+        });
+        if (typeof showNotification === 'function') {
+            showNotification('Visualização demonstrativa indisponível.', 'warning');
+        }
+        return;
+    }
+    return Demo.abrir({
+        aoFechar: function () {
+            abrirTelaPagamentoBalcao();
+        }
+    });
+}
+
+async function abrirTelaPagamentoBalcao() {
+    // Abre na hora com cache; revalida em paralelo. Evita modal “travado” aguardando GET.
+    if (pdvPagamentoSequencialAtivoCache === true) {
+        obterPagamentoSequencialPdvAtivo({ forcarLeitura: true }).catch(() => {});
+        return abrirTelaPagamentoSequencialPdv();
+    }
+    if (pdvPagamentoSequencialAtivoCache === false) {
+        obterPagamentoSequencialPdvAtivo({ forcarLeitura: true }).catch(() => {});
+        limparSessaoPagamentoSequencialPdv();
+        return abrirTelaPagamentoBalcaoLegado();
+    }
+    const seqOn = await obterPagamentoSequencialPdvAtivo({ forcarLeitura: true });
+    if (seqOn) {
+        return abrirTelaPagamentoSequencialPdv();
+    }
+    limparSessaoPagamentoSequencialPdv();
+    return abrirTelaPagamentoBalcaoLegado();
+}
+
+/**
+ * Atalhos numéricos do recebimento (captura):
+ * 1 Dinheiro · 2 PIX · 3 Débito · 4 Crédito · 5 Prazo
+ *
+ * Usa flag (não só .show): na 1ª abertura o Bootstrap ainda anima e a tecla 4
+ * escapava para o shell — em alguns casos o PDV ia para o ERP.
+ */
+function anexarAtalhosModalRecebimentoPdv(opcoes) {
+    const opts = opcoes || {};
+    const sequencial = opts.sequencial === true;
+    removerAtalhosModalRecebimentoPdv();
+    window.__pdvRecebimentoAtalhosAtivos = true;
+    window.__pdvRecebimentoAtalhosSequencial = sequencial === true;
+
+    try {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        const busca = document.getElementById('buscaProdutoPdv');
+        if (busca) busca.blur();
+    } catch (_) { /* ignore */ }
+
+    const handler = function (e) {
+        if (window.__pdvRecebimentoAtalhosAtivos !== true) return;
+        // Painel de valor aberto (overlay interno): não dispara atalho 1–5.
+        if (document.getElementById('modalValorSeqPDV')) return;
+
+        const mapa = {
+            1: 'dinheiro',
+            2: window.__pdvRecebimentoAtalhosSequencial ? 'pix_tef' : 'pix',
+            3: 'cartao_debito',
+            4: 'cartao_credito',
+            5: 'prazo'
+        };
+        const tecla = pdvTeclaRecebimentoNormalizada(e);
+        const ativo = document.activeElement;
+        const digitandoNoRecebimento = !!(ativo
+            && /^(INPUT|TEXTAREA|SELECT)$/i.test(ativo.tagName)
+            && ativo.closest('#modalPagamentoPDV'));
+
+        // Digitando valor/parcelas dentro do recebimento: não interceptar.
+        if (digitandoNoRecebimento) return;
+
+        // Busca de produto (ou outro campo) ainda com foco na 1ª abertura:
+        // tira o foco e usa 1–5 como atalho de forma (não digita no campo / não foge ao ERP).
+        if (ativo && /^(INPUT|TEXTAREA|SELECT)$/i.test(ativo.tagName) && (tecla || e.key === 'Escape')) {
+            try { ativo.blur(); } catch (_) { /* ignore */ }
+        }
+
+        if (tecla && mapa[tecla]) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (window.__pdvRecebimentoAtalhosSequencial) {
+                escolherFormaPagamentoSequencialPdv(mapa[tecla]);
+            } else {
+                selecionarPagamentoPDV(mapa[tecla]);
+            }
+            return;
+        }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (document.activeElement) document.activeElement.blur();
+            if (typeof opts.aoCancelar === 'function') opts.aoCancelar();
+            else {
+                autorizarFechamentoModalRecebimentoPdv();
+                $('#modalPagamentoPDV').modal('hide');
+            }
+        }
+    };
+
+    window.__pdvAtalhosRecebimentoHandler = handler;
+    document.addEventListener('keydown', handler, true);
+    const modalEl = document.getElementById('modalPagamentoPDV');
+    if (modalEl) {
+        $(modalEl).off('hidden.bs.modal.pdvAtalhosRec').one('hidden.bs.modal.pdvAtalhosRec', function () {
+            removerAtalhosModalRecebimentoPdv();
+        });
+    }
+}
+
+function removerAtalhosModalRecebimentoPdv() {
+    window.__pdvRecebimentoAtalhosAtivos = false;
+    window.__pdvRecebimentoAtalhosSequencial = false;
+    if (window.__pdvAtalhosRecebimentoHandler) {
+        document.removeEventListener('keydown', window.__pdvAtalhosRecebimentoHandler, true);
+        window.__pdvAtalhosRecebimentoHandler = null;
+    }
+    $(document).off('keydown.pagamentoPDV');
+    $('#modalPagamentoPDV').off('hidden.bs.modal.pdvAtalhosRec');
+}
+
+function abrirTelaPagamentoBalcaoLegado() {
+    limparSessaoPagamentoSequencialPdv();
     const totalVenda = obterTotalVendaPDV();
 
     $('#modal-container').html(`
@@ -9625,10 +10282,21 @@ function abrirTelaPagamentoBalcao() {
                                         </button>
                                     </div>
                                     <div class="col-md-6">
+                                        <button class="btnPagamentoPDV btn btn-light w-100"
+                                            onclick="selecionarPagamentoPDV('prazo')">
+                                            <div class="atalho">
+                                                5
+                                            </div>
+                                            <div class="titulo">
+                                                A Prazo
+                                            </div>
+                                        </button>
+                                    </div>
+                                    <div class="col-md-6">
                                         <button class="btnPagamentoPDV btn btn-warning w-100"
                                             onclick="abrirPagamentoMisto()">
                                             <div class="atalho">
-                                                5
+                                                —
                                             </div>
                                             <div class="titulo">
                                                 Pagamento Misto
@@ -9636,14 +10304,11 @@ function abrirTelaPagamentoBalcao() {
                                         </button>
                                     </div>
                                     <div class="col-md-6">
-                                        <button class="btnPagamentoPDV btn btn-light w-100"
-                                            onclick="selecionarPagamentoPDV('prazo')">
-                                            <div class="atalho">
-                                                6
-                                            </div>
-                                            <div class="titulo">
-                                                A Prazo
-                                            </div>
+                                        <button class="btnPagamentoPDV btn btn-primary w-100"
+                                            onclick="abrirVisualizacaoRecebimentoSequencialPdv()">
+                                            <div class="atalho">VISUAL</div>
+                                            <div class="titulo">VISUALIZAR NOVO RECEBIMENTO</div>
+                                            <small class="d-block">Modo demonstrativo</small>
                                         </button>
                                     </div>
                                     <div class="col-md-6">
@@ -9670,63 +10335,1011 @@ function abrirTelaPagamentoBalcao() {
         document.getElementById('modalPagamentoPDV')
     );
 
-    modal.show();
-
-    $(document).off('keydown.pagamentoPDV');
-
-    $(document).on('keydown.pagamentoPDV', function(e) {
-        const modalAberto = $('#modalPagamentoPDV').hasClass('show');
-
-        if (!modalAberto) {
-            return;
-        }
-
-        if (
-            $('input:focus, textarea:focus, select:focus').length > 0
-        ) {
-            return;
-        }
-
-        switch (e.key) {
-            case '1':
-                e.preventDefault();
-                selecionarPagamentoPDV('dinheiro');
-                break;
-
-            case '2':
-                e.preventDefault();
-                selecionarPagamentoPDV('pix');
-                break;
-
-            case '3':
-                e.preventDefault();
-                selecionarPagamentoPDV('cartao_debito');
-                break;
-
-            case '4':
-                e.preventDefault();
-                selecionarPagamentoPDV('cartao_credito');
-                break;
-
-            case '5':
-                e.preventDefault();
-                abrirPagamentoMisto();
-                break;
-
-            case '6':
-                e.preventDefault();
-                selecionarPagamentoPDV('prazo');
-                break;
-
-            case 'Escape':
-                e.preventDefault();
-                if (document.activeElement) {
-                    document.activeElement.blur();
-                }
-                $('#modalPagamentoPDV').modal('hide');
-                break;
+    // Flag/atalhos ANTES do show — evita tecla 4 escapar na 1ª abertura.
+    const modalElLegado = document.getElementById('modalPagamentoPDV');
+    if (modalElLegado && modalElLegado.parentElement !== document.body) {
+        document.body.appendChild(modalElLegado);
+    }
+    instalarGuardFechamentoRecebimentoPdv(modalElLegado);
+    anexarAtalhosModalRecebimentoPdv({
+        sequencial: false,
+        aoCancelar: function () {
+            autorizarFechamentoModalRecebimentoPdv();
+            $('#modalPagamentoPDV').modal('hide');
         }
     });
+    modal.show();
+}
+
+/**
+ * Mesma regra do unitário (F12): ativo → fiscal; desativado → não fiscal.
+ * Sequencial não abria o fluxo de decisão e gravava sempre nao_fiscal.
+ */
+function aplicarIntencaoFiscalPagamentoSequencialPdv(estadoVenda) {
+    if (estadoVenda && (estadoVenda.emitir_fiscal === true
+        || String(estadoVenda.fluxo_venda || '').toLowerCase() === 'fiscal')) {
+        pdvEmitirFiscalNaVenda = true;
+        return true;
+    }
+    if (estadoVenda && (estadoVenda.emitir_fiscal === false
+        || String(estadoVenda.fluxo_venda || '').toLowerCase() === 'nao_fiscal'
+        || String(estadoVenda.fluxo_venda || '').toLowerCase() === 'nao-fiscal')) {
+        pdvEmitirFiscalNaVenda = false;
+        return false;
+    }
+    if (typeof implantacaoPermiteFiscal === 'function' && !implantacaoPermiteFiscal()) {
+        pdvEmitirFiscalNaVenda = false;
+        return false;
+    }
+    if (typeof pdvModoFiscalAtivo === 'function' && pdvModoFiscalAtivo()) {
+        pdvEmitirFiscalNaVenda = true;
+        return true;
+    }
+    pdvEmitirFiscalNaVenda = false;
+    return false;
+}
+
+async function abrirTelaPagamentoSequencialPdv() {
+    console.info('SEQ_UI_OPEN_START');
+    aplicarIntencaoFiscalPagamentoSequencialPdv();
+    const SeqApi = window.PdvPagamentoSequencial;
+    const Ui = window.PdvRecebimentoSequencialUi;
+    const Orq = window.PdvPagamentoSequencialEletronico;
+    const modulosAusentes = [];
+    if (!SeqApi || typeof SeqApi.criar !== 'function') modulosAusentes.push('PdvPagamentoSequencial.criar');
+    if (!Ui || typeof Ui.montarHtmlModalRecebimento !== 'function'
+        || typeof Ui.montarBotaoPixTef !== 'function'
+        || typeof Ui.atualizarPainel !== 'function') {
+        modulosAusentes.push('PdvRecebimentoSequencialUi');
+    }
+    if (!Orq || typeof Orq.resolverDisponibilidadePixSequencial !== 'function'
+        || typeof Orq.executarParcial !== 'function') {
+        modulosAusentes.push('PdvPagamentoSequencialEletronico');
+    }
+    if (modulosAusentes.length) {
+        const erro = new Error(`Módulos essenciais ausentes: ${modulosAusentes.join(', ')}.`);
+        console.error('SEQ_UI_OPEN_ERROR', erro);
+        if (typeof showNotification === 'function') {
+            showNotification(`Não foi possível abrir o pagamento sequencial. ${erro.message} Acione o suporte.`, 'danger');
+        } else {
+            window.alert(`Não foi possível abrir o pagamento sequencial. ${erro.message} Acione o suporte.`);
+        }
+        return;
+    }
+
+    try {
+        // Retomada só bloqueia a abertura se o hint local já indicar composição
+        // parcial pendente — evita ~1s de GET em toda Finalizar venda.
+        const Prot = window.PdvSeqMultiTefProtecao;
+        const hint = Prot && typeof Prot.lerHint === 'function' ? Prot.lerHint() : null;
+        const hintSugereRetomada = !!(hint
+            && Number(hint.vendaId || 0) > 0
+            && (hint.aguardandoPagamento === true
+                || hint.composicaoSequencial === true
+                || Number(hint.quantidadeAprovados || 0) > 0));
+        const vendaPendente = Number(
+            (hintSugereRetomada && hint.vendaId)
+            || window.__pdvVendaAguardandoTefId
+            || 0
+        );
+        const sessaoVazia = !pdvSessaoPagamentoSequencial
+            || !pdvSessaoPagamentoSequencial.obterVendaId
+            || !pdvSessaoPagamentoSequencial.obterVendaId();
+        if (hintSugereRetomada && vendaPendente > 0 && sessaoVazia) {
+            const estadoPend = await consultarEstadoTefVendaSequencialPdv(vendaPendente);
+            if (estadoPend
+                && estadoPend.composicao_sequencial === true
+                && estadoPend.aguardando_pagamento === true
+                && Number(estadoPend.quantidade_aprovados || 0) > 0
+                && Number(estadoPend.soma_aprovados || 0) + 0.009 < Number(estadoPend.total || 0)) {
+                return retomarPagamentoSequencialVendaPdv(vendaPendente);
+            }
+        }
+
+        const totalVenda = obterTotalVendaPDV();
+        if (!pdvSessaoPagamentoSequencial
+            || Math.abs(Number(pdvSessaoPagamentoSequencial.visao().totalVenda) - totalVenda) > 0.009) {
+            pdvSessaoPagamentoSequencial = SeqApi.criar({ totalVenda });
+            pdvSessaoPagamentoSequencial.iniciar();
+        }
+        const sessao = pdvSessaoPagamentoSequencial;
+        const consultaId = ++pdvSeqPixConsultaId;
+        pdvSeqPixDisponibilidadeCache = criarDisponibilidadePixBloqueadaPdv(
+            'Verificando a configuração TEF; PIX permanece bloqueado até confirmação.'
+        );
+        console.info('SEQ_UI_SESSION_READY', { totalVenda });
+
+        const visao = sessao.visao();
+        $('#modal-container').html(Ui.montarHtmlModalRecebimento(visao, {
+            pix: pdvSeqPixDisponibilidadeCache
+        }));
+        console.info('SEQ_UI_HTML_RENDERED');
+
+        Ui.escolherForma = function (forma) {
+            escolherFormaPagamentoSequencialPdv(forma);
+        };
+        Ui.cancelarTela = function () {
+            limparSessaoPagamentoSequencialPdv();
+            fecharModalPagamentoPdvSeAberto();
+        };
+        Ui.cancelarValor = function () {
+            fecharPainelValorPagamentoSequencialPdv();
+            if (pdvSessaoPagamentoSequencial) {
+                pdvSessaoPagamentoSequencial.cancelarTentativa();
+                Ui.atualizarPainel(pdvSessaoPagamentoSequencial.visao());
+            }
+        };
+        Ui.confirmarValor = function () {
+            confirmarValorPagamentoSequencialPdv();
+        };
+        Ui.recuperarInconclusivo = function () {
+            recuperarInconclusivoSequencialPdv();
+        };
+
+        const modalElement = document.getElementById('modalPagamentoPDV');
+        if (modalElement && modalElement.parentElement !== document.body) {
+            document.body.appendChild(modalElement);
+        }
+        instalarGuardFechamentoRecebimentoPdv(modalElement);
+        const modal = bootstrap.Modal.getOrCreateInstance
+            ? bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: 'static', keyboard: false })
+            : new bootstrap.Modal(modalElement, { backdrop: 'static', keyboard: false });
+        $(modalElement).one('shown.bs.modal', function () {
+            console.info('SEQ_UI_MODAL_SHOWN');
+        });
+        // Atalhos ativos antes da animação .show — tecla 4 não foge ao ERP na 1ª venda.
+        anexarAtalhosModalRecebimentoPdv({
+            sequencial: true,
+            aoCancelar: function () {
+                Ui.cancelarTela();
+            }
+        });
+        modal.show();
+
+        console.info('SEQ_UI_PIX_CONFIG_PENDING');
+        consultarDisponibilidadePixAposAberturaPdv(consultaId);
+    } catch (error) {
+        console.error('SEQ_UI_OPEN_ERROR', error);
+        const mensagem = `Falha ao abrir o pagamento sequencial: ${error.message || 'erro inesperado'}. A tela legado não será aberta automaticamente.`;
+        if (typeof showNotification === 'function') {
+            showNotification(mensagem, 'danger');
+        } else {
+            window.alert(mensagem);
+        }
+    }
+}
+
+function fecharModalPagamentoPdvSeAberto() {
+    const modalEl = document.getElementById('modalPagamentoPDV');
+    if (!modalEl) return;
+    if (document.activeElement) document.activeElement.blur();
+    autorizarFechamentoModalRecebimentoPdv();
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+    else $(modalEl).modal('hide');
+}
+
+function escolherFormaPagamentoSequencialPdv(forma) {
+    if (!pdvSessaoPagamentoSequencial) return;
+    const Ui = window.PdvRecebimentoSequencialUi;
+    const nome = String(forma || '').toLowerCase().trim();
+
+    // COR-01: PIX TEF só se configuração TEF permitir; MP sempre bloqueado na UI/máquina.
+    if (nome === 'pix_tef') {
+        const pix = pdvSeqPixDisponibilidadeCache
+            || (window.PdvPagamentoSequencialEletronico
+                && window.PdvPagamentoSequencialEletronico.resolverDisponibilidadePixSequencial
+                && window.PdvPagamentoSequencialEletronico.resolverDisponibilidadePixSequencial({ tefHabilitado: false }));
+        if (!pix || !pix.pixTef || pix.pixTef.disponivel !== true) {
+            if (typeof showNotification === 'function') {
+                showNotification(
+                    (pix && pix.pixTef && pix.pixTef.motivo)
+                        || 'PIX TEF indisponível na composição sequencial.',
+                    'warning'
+                );
+            }
+            return;
+        }
+    }
+
+    const resultado = pdvSessaoPagamentoSequencial.escolherForma(forma);
+
+    if (resultado.delegarPrazo) {
+        fecharModalPagamentoPdvSeAberto();
+        $(document).off('keydown.pagamentoPDV');
+        selecionarPagamentoPDV('prazo');
+        return;
+    }
+
+    if (!resultado.ok) {
+        if (typeof showNotification === 'function') {
+            showNotification(resultado.mensagem || 'Não foi possível selecionar a forma.', 'warning');
+        }
+        if (Ui && resultado.exigeRecuperacaoInconclusiva) {
+            Ui.atualizarPainel(resultado);
+        }
+        return;
+    }
+
+    abrirModalValorPagamentoSequencialPdv(forma, resultado);
+}
+
+function fecharPainelValorPagamentoSequencialPdv() {
+    const overlay = document.getElementById('modalValorSeqPDV');
+    if (overlay) overlay.remove();
+    const host = document.getElementById('pdv-seq-valor-host');
+    if (host) host.innerHTML = '';
+}
+
+function abrirModalValorPagamentoSequencialPdv(forma, visao) {
+    const Ui = window.PdvRecebimentoSequencialUi;
+    if (!Ui) return;
+
+    const htmlValor = Ui.montarHtmlModalValor(visao, forma);
+    const modalPag = document.getElementById('modalPagamentoPDV');
+    const corpo = modalPag && modalPag.querySelector('.modal-body');
+    // Overlay DENTRO do mesmo modal — sem 2º Bootstrap Modal (causava escape na 1ª ação).
+    fecharPainelValorPagamentoSequencialPdv();
+    if (corpo) {
+        corpo.insertAdjacentHTML('beforeend', htmlValor);
+    } else {
+        let host = document.getElementById('pdv-seq-valor-host');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'pdv-seq-valor-host';
+            document.body.appendChild(host);
+        }
+        host.innerHTML = htmlValor;
+    }
+
+    const painelEl = document.getElementById('modalValorSeqPDV');
+    const input = document.getElementById('pdvSeqValorInput');
+    if (input) {
+        const aberto = Number(visao.valorEmAberto || 0);
+        input.value = aberto > 0 ? aberto.toFixed(2) : '';
+        setTimeout(() => {
+            input.focus();
+            input.select();
+            atualizarResumoParcelasCreditoSequencialPdv();
+        }, 50);
+    } else {
+        atualizarResumoParcelasCreditoSequencialPdv();
+    }
+
+    if (painelEl) {
+        $(painelEl).off('keydown.pdvSeqValor').on('keydown.pdvSeqValor', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                confirmarValorPagamentoSequencialPdv();
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                if (Ui.cancelarValor) Ui.cancelarValor();
+                else fecharPainelValorPagamentoSequencialPdv();
+            }
+        });
+        $(painelEl).off('change.pdvSeqParcelas input.pdvSeqParcelas')
+            .on('change.pdvSeqParcelas input.pdvSeqParcelas', '#pdvSeqParcelasCredito, #pdvSeqValorInput', function () {
+                atualizarResumoParcelasCreditoSequencialPdv();
+            });
+    }
+}
+
+/** Resumo ao vivo no único modal de crédito (evita segunda tela de parcelas). */
+function atualizarResumoParcelasCreditoSequencialPdv() {
+    const resumo = document.getElementById('pdvSeqParcelasResumo');
+    const sel = document.getElementById('pdvSeqParcelasCredito');
+    const input = document.getElementById('pdvSeqValorInput');
+    if (!resumo || !sel) return;
+    const n = Math.max(1, Math.min(12, Math.trunc(Number(sel.value) || 1)));
+    const valor = input
+        ? Number(String(input.value || '').replace(',', '.'))
+        : NaN;
+    const total = Number.isFinite(valor) && valor > 0 ? valor : 0;
+    if (!(total > 0)) {
+        resumo.textContent = `${n}x`;
+        return;
+    }
+    const parcela = Math.round((total / n) * 100) / 100;
+    resumo.textContent = `${n}x de R$ ${parcela.toFixed(2).replace('.', ',')}`;
+}
+
+/**
+ * COR-07 — payload sequencial com a mesma composição fiscal do unitário
+ * (`precalcularDistribuicaoFiscalVenda` + parcelas nos itens).
+ * Não atribui valor_fiscal = total operacional.
+ */
+async function montarPayloadVendaAguardandoTefSequencialPdv() {
+    const desconto = parseFloat($('#descontoPdv').val()) || 0;
+    const acrescimo = parseFloat($('#acrescimoPdv').val()) || 0;
+    const subtotal = typeof calcularSubtotal === 'function' ? calcularSubtotal() : 0;
+    const total = Math.round((Math.max(0, subtotal - desconto + acrescimo)) * 100) / 100;
+    const clienteId = clienteSelecionado?.id || vendaPrazoInfo?.cliente_id || null;
+    // Garante intenção alinhada ao F12 mesmo se a sessão foi retomada sem abrir a tela.
+    if (pdvEmitirFiscalNaVenda == null) {
+        aplicarIntencaoFiscalPagamentoSequencialPdv();
+    }
+    const emitirFiscal = pdvEmitirFiscalNaVenda === true;
+    const pagamentosParaPrecalculo = pdvSessaoPagamentoSequencial
+        && typeof pdvSessaoPagamentoSequencial.exportarPagamentosParaPrecalculoFiscal === 'function'
+        ? pdvSessaoPagamentoSequencial.exportarPagamentosParaPrecalculoFiscal()
+        : [];
+
+    const itensComerciais = (Array.isArray(carrinho) ? carrinho : []).map((item) => {
+        const produto = (typeof produtosDisponiveis !== 'undefined' ? produtosDisponiveis : [])
+            .find((p) => Number(p.id) === Number(item.id));
+        const tipoVenda = typeof normalizarTipoVendaItem === 'function'
+            ? normalizarTipoVendaItem(item)
+            : null;
+        const quantidade = (typeof tipoVendaEhUnidade === 'function' && tipoVendaEhUnidade(tipoVenda))
+            ? Math.max(0, Math.round(Number(item.quantidade || 0)))
+            : (typeof normalizarQuantidadePdv === 'function'
+                ? normalizarQuantidadePdv(item.quantidade, produto)
+                : Number(item.quantidade || 0));
+        const payloadItem = {
+            produto_id: Number(item.id),
+            quantidade,
+            preco_unitario: Number(item.preco_unitario),
+            desconto_percentual: Number(item.desconto_percentual || 0),
+            desconto_valor: Number(item.desconto_valor || 0)
+        };
+        if (item.quantidade_estoque != null) {
+            payloadItem.quantidade_estoque = Number(item.quantidade_estoque);
+        }
+        return payloadItem;
+    });
+
+    const distribuicao = await precalcularDistribuicaoFiscalVenda(
+        itensComerciais,
+        emitirFiscal,
+        pagamentosParaPrecalculo,
+        desconto,
+        acrescimo
+    );
+    if (!distribuicao || distribuicao.sucesso === false) {
+        const erro = new Error(
+            (distribuicao && distribuicao.error) || 'Erro ao calcular distribuição fiscal sequencial.'
+        );
+        erro.codigo = 'DISTRIBUICAO_FISCAL_SEQUENCIAL';
+        throw erro;
+    }
+
+    let totalFiscal;
+    let totalNaoFiscal;
+    if (distribuicao.liquido_aplicado_backend) {
+        totalFiscal = Number(distribuicao.valor_fiscal || 0);
+        totalNaoFiscal = Number(distribuicao.valor_nao_fiscal || 0);
+    } else {
+        const valoresDistribuidos = aplicarDescontoProporcionalDistribuicao(
+            distribuicao,
+            subtotal,
+            desconto,
+            acrescimo
+        );
+        totalFiscal = Number(valoresDistribuidos.valor_fiscal || 0);
+        totalNaoFiscal = Number(valoresDistribuidos.valor_nao_fiscal || 0);
+    }
+
+    const centavos = (v) => Math.round((Number(v || 0) + Number.EPSILON) * 100);
+    if (totalFiscal < 0 || totalNaoFiscal < 0
+        || centavos(totalFiscal) + centavos(totalNaoFiscal) !== centavos(total)) {
+        const erro = new Error('Distribuição fiscal divergente do total da venda sequencial.');
+        erro.codigo = 'VENDA_DISTRIBUICAO_DIVERGENTE';
+        throw erro;
+    }
+
+    const itens = typeof aplicarDistribuicaoFiscalNosItensPdv === 'function'
+        ? aplicarDistribuicaoFiscalNosItensPdv(itensComerciais, distribuicao.itens)
+        : itensComerciais;
+
+    return {
+        cliente_id: clienteId,
+        cliente_nome: clienteSelecionado?.nome || null,
+        forma_pagamento: 'misto',
+        desconto,
+        acrescimo,
+        total,
+        valor_fiscal: Number(totalFiscal.toFixed(2)),
+        valor_nao_fiscal: Number(totalNaoFiscal.toFixed(2)),
+        emitir_fiscal: emitirFiscal === true && totalFiscal > 0,
+        fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal',
+        origem: 'PDV',
+        contrato_recebimento: 'SEQ_02_PAGAMENTO_SEQUENCIAL_PDV',
+        pagamentos: pagamentosParaPrecalculo,
+        itens
+    };
+}
+
+async function confirmarValorPagamentoSequencialPdv() {
+    if (!pdvSessaoPagamentoSequencial) return;
+    const Ui = window.PdvRecebimentoSequencialUi;
+    const input = document.getElementById('pdvSeqValorInput');
+    const erroEl = document.getElementById('pdvSeqValorErro');
+    const valor = input ? Number(String(input.value || '').replace(',', '.')) : NaN;
+    const selParcelas = document.getElementById('pdvSeqParcelasCredito');
+    const parcelas = selParcelas ? Math.trunc(Number(selParcelas.value) || 1) : 1;
+
+    const resultado = pdvSessaoPagamentoSequencial.informarValor(valor, { parcelas });
+
+    if (!resultado.ok) {
+        if (erroEl) {
+            erroEl.textContent = resultado.mensagem || 'Valor inválido.';
+            erroEl.classList.remove('d-none');
+        }
+        return;
+    }
+
+    // Crédito: parcelas já vieram do modal "Valor — Crédito" — não reabrir segunda tela.
+    const formaConfirmada = String(resultado.forma || '').toLowerCase();
+    if (formaConfirmada.includes('credito') || selParcelas) {
+        parcelasCreditoSelecionadasPDV = Math.max(
+            1,
+            Math.trunc(Number(resultado.parcelas != null ? resultado.parcelas : parcelas) || 1)
+        );
+    }
+
+    fecharPainelValorPagamentoSequencialPdv();
+
+    if (resultado.delegarUnitario) {
+        fecharModalPagamentoPdvSeAberto();
+        removerAtalhosModalRecebimentoPdv();
+        pdvSessaoPagamentoSequencial = null;
+        // Crédito integral: parcelas já definidas — vai direto à decisão fiscal/TEF.
+        if (formaConfirmada.includes('credito')) {
+            formaPagamentoSelecionadaPDV = 'cartao_credito';
+            setTimeout(() => mostrarModalDecisaoFiscal(), 200);
+            return;
+        }
+        selecionarPagamentoPDV(resultado.forma);
+        return;
+    }
+
+    if (resultado.autorizarEletronico) {
+        await executarEletronicoParcialSequencialPdv(resultado);
+        return;
+    }
+
+    if (Ui) Ui.atualizarPainel(resultado);
+
+    if (resultado.podeFinalizar) {
+        finalizarComposicaoSequencialDinheiroPdv();
+    }
+}
+
+async function executarEletronicoParcialSequencialPdv(pedido) {
+    const Ui = window.PdvRecebimentoSequencialUi;
+    const Orq = window.PdvPagamentoSequencialEletronico;
+    if (!pdvSessaoPagamentoSequencial || !Orq || typeof Orq.executarParcial !== 'function') {
+        if (pdvSessaoPagamentoSequencial && pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar) {
+            pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar();
+        }
+        if (typeof showNotification === 'function') {
+            showNotification('Orquestração eletrônica sequencial indisponível.', 'danger');
+        }
+        return;
+    }
+
+    // Após crédito/débito/PIX, dá um respiro curto ao Native Host — sem bloquear a UI
+    // por segundos longos (antes: 1800ms com tela “travada”).
+    try {
+        const visaoPre = typeof pdvSessaoPagamentoSequencial.visao === 'function'
+            ? pdvSessaoPagamentoSequencial.visao()
+            : null;
+        const ops = Array.isArray(visaoPre && visaoPre.operacoesConfirmadas)
+            ? visaoPre.operacoesConfirmadas
+            : (Array.isArray(visaoPre && visaoPre.pagamentos) ? visaoPre.pagamentos : []);
+        const jaTeveEletronico = ops.some((p) => {
+            const f = String((p && (p.forma || p.forma_pagamento || p.tipo)) || '').toLowerCase();
+            return f.includes('credito') || f.includes('debito') || f.includes('pix') || f.includes('cartao');
+        });
+        if (jaTeveEletronico) {
+            if (typeof showNotification === 'function') {
+                showNotification('Preparando terminal para a próxima cobrança…', 'info');
+            }
+            await new Promise((r) => setTimeout(r, 400));
+        }
+    } catch (_) { /* ignore */ }
+
+    const TefFluxo = window.TefFluxoPagamento || {};
+    const pedidoOrq = {
+        forma: pedido.forma,
+        valor: pedido.valor,
+        parcelas: pedido.parcelas,
+        novaOperacao: pedido.novaOperacao === true
+    };
+    // COR-01: handoff explícito da chave na recuperação (nunca nova cobrança automática).
+    if (pedido.idempotency_key) {
+        pedidoOrq.idempotency_key = pedido.idempotency_key;
+        pedidoOrq.novaOperacao = false;
+        pedidoOrq.recuperacao = true;
+    }
+    if (pedido.recuperacao === true) {
+        pedidoOrq.recuperacao = true;
+        pedidoOrq.novaOperacao = false;
+    }
+
+    const resultado = await Orq.executarParcial(pdvSessaoPagamentoSequencial, pedidoOrq, {
+        processarPagamentoTEF,
+        // COR-03: entrada explícita sequencial (stamp server-side).
+        persistirVendaAguardandoTef: persistirVendaAguardandoTefSequencialPdv,
+        montarPayloadVenda: montarPayloadVendaAguardandoTefSequencialPdv,
+        recomporComposicaoFiscal: recomporComposicaoFiscalSequencialPdv,
+        confirmarVendaSequencial: (vendaId, retornoTef, opcoes) => confirmarVendaComTefPdv(
+            vendaId,
+            retornoTef,
+            {
+                ...(opcoes || {}),
+                emitir_fiscal: pdvEmitirFiscalNaVenda === true
+                    || (opcoes && opcoes.emitir_fiscal === true),
+                fluxo_venda: (pdvEmitirFiscalNaVenda === true
+                    || (opcoes && opcoes.emitir_fiscal === true))
+                    ? 'fiscal'
+                    : 'nao_fiscal'
+            }
+        ),
+        normalizarTipoTef: TefFluxo.normalizarTipoTef
+            ? (t) => TefFluxo.normalizarTipoTef(t)
+            : null
+    });
+
+    if (resultado.vendaId) {
+        window.__pdvVendaAguardandoTefId = resultado.vendaId;
+    }
+
+    const visao = (resultado.sessao && resultado.sessao.valorEmAberto != null)
+        ? resultado.sessao
+        : pdvSessaoPagamentoSequencial.visao();
+
+    if (Ui) Ui.atualizarPainel(visao);
+
+    if (resultado.aprovado) {
+        const ModalTef = window.PdvTefProcessamentoModal;
+        // Após quitação confirmada, rearma o canal (débito/crédito/PIX) para a próxima venda.
+        try {
+            const Hom28 = window.PdvTef28Homologacao;
+            const tipoRearme = resultado.tipo || resultado.modalidade || formaPagamentoSelecionadaPDV;
+            const slotRearme = Hom28 && typeof Hom28.slotIdParaTipo === 'function'
+                ? Hom28.slotIdParaTipo(tipoRearme)
+                : null;
+            if (slotRearme && Hom28 && typeof Hom28.rearmarCobrancaSlotTef28 === 'function') {
+                Hom28.rearmarCobrancaSlotTef28(slotRearme).catch(() => {});
+            }
+        } catch (_) { /* ignore */ }
+        const encerrarModalTefParcial = () => {
+            // SEQ-02: parcial com saldo (ou falha de fechamento) não envia VENDA_CONCLUIDA;
+            // sem encerrar(), o modal fica preso em “Vínculo TEF ↔ venda” e bloqueia a 2ª cobrança.
+            try {
+                if (ModalTef && typeof ModalTef.encerrar === 'function') {
+                    ModalTef.encerrar();
+                } else if (ModalTef && typeof ModalTef.fechar === 'function') {
+                    ModalTef.fechar(true);
+                }
+            } catch (_) { /* ignore */ }
+        };
+        if (resultado.composicaoFiscalSincronizada === true
+            && resultado.composicaoFiscalValida === true
+            && ModalTef && typeof ModalTef.notificar === 'function') {
+            ModalTef.notificar({
+                tipo: 'PERSISTINDO_VENDA',
+                vendaId: resultado.vendaId,
+                tefVinculada: true,
+                fonte: 'local'
+            });
+        }
+        marcarComposicaoSequencialEletronicaPendentePdv(resultado.vendaId);
+        if (resultado.composicaoFiscalSincronizada !== true
+            || resultado.composicaoFiscalValida !== true) {
+            encerrarModalTefParcial();
+            if (typeof showNotification === 'function') {
+                showNotification(
+                    'Pagamento aprovado, mas a composição fiscal não foi revalidada. Nenhuma nova cobrança será iniciada até a sincronização.',
+                    'warning'
+                );
+            }
+            return;
+        }
+        if (ModalTef && typeof ModalTef.notificar === 'function') {
+            ModalTef.notificar({
+                tipo: 'TEF_VINCULADO',
+                vendaId: resultado.vendaId,
+                tefVinculada: true,
+                fonte: 'local'
+            });
+        }
+        if (resultado.aguardandoConfirmacaoMultiTef) {
+            if (resultado.confirmacaoMultiTefExecutada && resultado.confirmacaoMultiTef) {
+                if (resultado.confirmacaoMultiTef.sucesso !== false
+                    && resultado.confirmacaoMultiTef.status === 'concluida') {
+                    if (ModalTef && typeof ModalTef.notificar === 'function') {
+                        ModalTef.notificar({
+                            tipo: 'VENDA_CONCLUIDA',
+                            vendaId: resultado.vendaId,
+                            tefVinculada: true,
+                            fonte: 'local'
+                        });
+                    }
+                    encerrarModalTefParcial();
+                    if (typeof showNotification === 'function') {
+                        showNotification(
+                            'Venda sequencial concluída. Todas as operações confirmadas foram fechadas uma única vez.',
+                            'success'
+                        );
+                    }
+                    const confMulti = resultado.confirmacaoMultiTef;
+                    const vendaIdMulti = Number(resultado.vendaId || confMulti.venda_id || confMulti.id || 0);
+                    const emitirFiscalMulti = pdvEmitirFiscalNaVenda === true
+                        || confMulti.emitir_fiscal === true
+                        || String(confMulti.fluxo_venda || '').toLowerCase() === 'fiscal'
+                        || Number(confMulti.valor_fiscal || 0) > 0;
+                    // Sucesso S3: não preservar marca de “aguarda multi-TEF”.
+                    pdvSessaoPagamentoSequencial = null;
+                    limparProtecaoSequencialMultiTefAposCancelamentoPdv(vendaIdMulti);
+                    limparSessaoPagamentoSequencialPdv();
+                    autorizarFechamentoModalRecebimentoPdv();
+                    $('#modalPagamentoPDV').modal('hide');
+                    if (emitirFiscalMulti && vendaIdMulti > 0) {
+                        processarFiscalPosPagamentoPosVenda(vendaIdMulti, confMulti);
+                    }
+                    finalizarPosVenda();
+                    return;
+                }
+            }
+            encerrarModalTefParcial();
+            if (typeof showNotification === 'function') {
+                showNotification(
+                    (resultado.confirmacaoMultiTef && resultado.confirmacaoMultiTef.error)
+                        || 'Saldo zerado, mas a confirmação multi-TEF não pôde ser concluída. Venda permanece pendente.',
+                    'warning'
+                );
+            }
+            return;
+        }
+        // Há saldo: fecha o modal da 1ª cobrança e devolve o painel sequencial.
+        encerrarModalTefParcial();
+        if (typeof showNotification === 'function') {
+            showNotification(
+                resultado.recuperacao
+                    ? 'Recuperação concluída. Pagamento eletrônico confirmado.'
+                    : 'Pagamento eletrônico confirmado. Continue o recebimento do saldo.',
+                'success'
+            );
+        }
+        return;
+    }
+
+    const liberarCanalAposFalhaTef = async () => {
+        try {
+            const ModalTefFail = window.PdvTefProcessamentoModal;
+            if (ModalTefFail && typeof ModalTefFail.encerrar === 'function') {
+                ModalTefFail.encerrar();
+            } else if (ModalTefFail && typeof ModalTefFail.fechar === 'function') {
+                ModalTefFail.fechar(true);
+            }
+        } catch (_) { /* ignore */ }
+        const vendaFail = Number(resultado.vendaId || window.__pdvVendaAguardandoTefId || 0);
+        const tefFail = Number(
+            resultado.tef_transacao_id
+            || resultado.transacao_id
+            || (resultado.retorno && (resultado.retorno.transacao_id || resultado.retorno.tef_transacao_id))
+            || 0
+        );
+        // Timeout/abandono sem NSU: encerra pendente e libera nova cobrança (não trava “comunicação”).
+        if (vendaFail > 0 && typeof liberarFormaPagamentoTefPdv === 'function') {
+            try {
+                const escopoFail = window.__pdvEscopoVendaSequencial
+                    && Number(window.__pdvEscopoVendaSequencial.vendaId) === vendaFail
+                    ? window.__pdvEscopoVendaSequencial
+                    : {};
+                const libera = await liberarFormaPagamentoTefPdv(
+                    vendaFail,
+                    tefFail > 0 ? tefFail : null,
+                    escopoFail
+                );
+                if (libera && libera.sucesso === true
+                    && typeof pdvSessaoPagamentoSequencial?.liberarProcessamentoSemRegistrar === 'function') {
+                    pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar();
+                }
+            } catch (_) { /* ignore */ }
+        }
+        try {
+            const Hom28 = window.PdvTef28Homologacao;
+            const tipoFail = resultado.tipo || resultado.modalidade || pedido?.forma
+                || formaPagamentoSelecionadaPDV;
+            const slotFail = Hom28 && typeof Hom28.slotIdParaTipo === 'function'
+                ? Hom28.slotIdParaTipo(tipoFail)
+                : null;
+            if (slotFail && Hom28 && typeof Hom28.prepararSlotNovaCobrancaTef28 === 'function') {
+                await Hom28.prepararSlotNovaCobrancaTef28(slotFail, vendaFail > 0 ? vendaFail : 0)
+                    .catch(() => {});
+            }
+        } catch (_) { /* ignore */ }
+    };
+
+    if (resultado.inconclusivo) {
+        await liberarCanalAposFalhaTef();
+        const msgTimeout = /timeout/i.test(String(resultado.mensagem || resultado.codigo || ''));
+        if (typeof showNotification === 'function') {
+            showNotification(
+                msgTimeout
+                    ? 'TEF sem resposta do pinpad (timeout). Tentativa liberada — pode cobrar de novo o saldo.'
+                    : 'Resultado inconclusivo. Tentativa liberada se não houve NSU; use Recuperar só se a operação puder ter sido autorizada.',
+                'warning'
+            );
+        }
+        return;
+    }
+
+    if (resultado.recusado || resultado.codigo === 'TEF_RECUSADO') {
+        await liberarCanalAposFalhaTef();
+        if (typeof showNotification === 'function') {
+            showNotification(
+                resultado.composicaoFiscalValida === true
+                    ? 'Pagamento recusado. Saldo em aberto preservado e composição fiscal recalculada.'
+                    : 'Pagamento recusado. Saldo em aberto preservado, mas a composição fiscal não foi revalidada.',
+                'warning'
+            );
+        }
+        return;
+    }
+
+    await liberarCanalAposFalhaTef();
+    if (typeof showNotification === 'function') {
+        showNotification(resultado.mensagem || 'Não foi possível concluir o pagamento eletrônico.', 'warning');
+    }
+}
+
+/** COR-01 — recuperação explícita via UI (mesma idempotency_key). */
+async function recuperarInconclusivoSequencialPdv() {
+    const Ui = window.PdvRecebimentoSequencialUi;
+    if (!pdvSessaoPagamentoSequencial
+        || typeof pdvSessaoPagamentoSequencial.prepararRecuperacaoInconclusiva !== 'function') {
+        // Sem sessão em memória: tenta retomar venda sequencial pendente (hint / aguardando).
+        const Prot = window.PdvSeqMultiTefProtecao;
+        const hint = Prot && typeof Prot.lerHint === 'function' ? Prot.lerHint() : null;
+        const vendaHint = Number(
+            (hint && hint.vendaId)
+            || window.__pdvVendaAguardandoTefId
+            || 0
+        );
+        if (vendaHint > 0) {
+            await retomarPagamentoSequencialVendaPdv(vendaHint);
+            return;
+        }
+        if (typeof showNotification === 'function') {
+            showNotification(
+                'Sessão sequencial indisponível. Use retomarPagamentoSequencialVendaPdv(vendaId) ou abra a venda pendente.',
+                'warning'
+            );
+        }
+        return;
+    }
+    const prep = pdvSessaoPagamentoSequencial.prepararRecuperacaoInconclusiva();
+    if (!prep.ok) {
+        if (typeof showNotification === 'function') {
+            showNotification(prep.mensagem || 'Recuperação não disponível.', 'warning');
+        }
+        if (Ui) Ui.atualizarPainel(prep);
+        return;
+    }
+    await executarEletronicoParcialSequencialPdv(prep);
+}
+
+/**
+ * SEQ-02 — retoma venda sequencial já persistida (ex.: #98 com 1º TEF ok e saldo aberto).
+ * Não cria venda nova. Não inicia cobrança TEF sozinha — só reabre o painel com o que já foi pago.
+ */
+async function retomarPagamentoSequencialVendaPdv(vendaId) {
+    const SeqApi = window.PdvPagamentoSequencial;
+    const Ui = window.PdvRecebimentoSequencialUi;
+    const Orq = window.PdvPagamentoSequencialEletronico;
+    const id = Number(vendaId);
+    if (!Number.isInteger(id) || id <= 0) {
+        if (typeof showNotification === 'function') {
+            showNotification('Informe o id da venda sequencial para retomar.', 'warning');
+        }
+        return { ok: false, codigo: 'VENDA_ID_INVALIDO' };
+    }
+    if (!SeqApi || !Ui || !Orq) {
+        if (typeof showNotification === 'function') {
+            showNotification('Módulos do pagamento sequencial indisponíveis.', 'danger');
+        }
+        return { ok: false, codigo: 'MODULOS_AUSENTES' };
+    }
+
+    const estado = await consultarEstadoTefVendaSequencialPdv(id);
+    if (!estado || estado.sucesso === false) {
+        if (typeof showNotification === 'function') {
+            showNotification(`Não foi possível consultar a venda #${id}.`, 'danger');
+        }
+        return { ok: false, codigo: 'CONSULTA_FALHOU', estado };
+    }
+    if (estado.composicao_sequencial !== true) {
+        if (typeof showNotification === 'function') {
+            showNotification(`Venda #${id} não é composição sequencial.`, 'warning');
+        }
+        return { ok: false, codigo: 'NAO_SEQUENCIAL', estado };
+    }
+    if (String(estado.status_pagamento || '').toLowerCase() === 'quitada'
+        || String(estado.status || '').toLowerCase() === 'concluida') {
+        if (typeof showNotification === 'function') {
+            showNotification(`Venda #${id} já está concluída/quitada — nada a retomar.`, 'info');
+        }
+        return { ok: false, codigo: 'JA_QUITADA', estado };
+    }
+    if (String(estado.status_pagamento || '').toLowerCase() === 'cancelada'
+        || String(estado.status || '').toLowerCase() === 'cancelada') {
+        if (typeof showNotification === 'function') {
+            showNotification(`Venda #${id} está cancelada.`, 'warning');
+        }
+        return { ok: false, codigo: 'CANCELADA', estado };
+    }
+
+    const totalVenda = Number(estado.total);
+    if (!(totalVenda > 0)) {
+        if (typeof showNotification === 'function') {
+            showNotification(`Total inválido na venda #${id}.`, 'danger');
+        }
+        return { ok: false, codigo: 'TOTAL_INVALIDO', estado };
+    }
+
+    aplicarIntencaoFiscalPagamentoSequencialPdv(estado);
+
+    const escopoVenda = {
+        terminal_id: Number(estado.terminal_id || 0) || null,
+        caixa_sessao_id: Number(estado.caixa_sessao_id || 0) || null,
+        operador_id: Number(estado.operador_id || 0) || null
+    };
+    window.__pdvEscopoVendaSequencial = { vendaId: id, ...escopoVenda };
+
+    try {
+        await recomporComposicaoFiscalSequencialPdv(id, escopoVenda);
+    } catch (error) {
+        console.error('SEQ_RETOMADA_RECOMPOSICAO_FALHOU', error);
+        if (typeof showNotification === 'function') {
+            showNotification(
+                error.message || 'Falha ao revalidar composição. Verifique o terminal/caixa e tente de novo.',
+                'warning'
+            );
+        }
+    }
+
+    pdvSessaoPagamentoSequencial = SeqApi.criar({ totalVenda });
+    pdvSessaoPagamentoSequencial.iniciar();
+    const vinculo = pdvSessaoPagamentoSequencial.definirVendaId(id);
+    if (!vinculo.ok) {
+        if (typeof showNotification === 'function') {
+            showNotification(vinculo.mensagem || 'Falha ao vincular a venda na sessão.', 'danger');
+        }
+        return { ok: false, codigo: vinculo.codigo || 'VINCULO_FALHOU', vinculo };
+    }
+
+    const aprovados = Array.isArray(estado.aprovados) && estado.aprovados.length
+        ? estado.aprovados
+        : (Array.isArray(estado.transacoes)
+            ? estado.transacoes.filter((t) => String(t.status || '').toLowerCase() === 'aprovado')
+            : []);
+    for (const tef of aprovados) {
+        pdvSessaoPagamentoSequencial.registrarEletronicoAprovado({
+            forma: tef.tipo || 'cartao_debito',
+            valor: Number(tef.valor),
+            parcelas: Math.max(1, Number(tef.parcelas) || 1),
+            tef_transacao_id: tef.id,
+            nsu: tef.nsu || null,
+            autorizacao: tef.autorizacao || null,
+            idempotency_key: tef.idempotency_key || null,
+            bandeira: tef.bandeira || null,
+            adquirente: tef.adquirente || null
+        });
+    }
+
+    marcarComposicaoSequencialEletronicaPendentePdv(id);
+
+    const consultaId = ++pdvSeqPixConsultaId;
+    pdvSeqPixDisponibilidadeCache = criarDisponibilidadePixBloqueadaPdv(
+        'Verificando a configuração TEF; PIX permanece bloqueado até confirmação.'
+    );
+    const visao = pdvSessaoPagamentoSequencial.visao();
+    $('#modal-container').html(Ui.montarHtmlModalRecebimento(visao, {
+        pix: pdvSeqPixDisponibilidadeCache
+    }));
+    Ui.escolherForma = function (forma) {
+        escolherFormaPagamentoSequencialPdv(forma);
+    };
+    Ui.cancelarTela = function () {
+        limparSessaoPagamentoSequencialPdv();
+        fecharModalPagamentoPdvSeAberto();
+    };
+    Ui.cancelarValor = function () {
+        fecharPainelValorPagamentoSequencialPdv();
+        if (pdvSessaoPagamentoSequencial) {
+            pdvSessaoPagamentoSequencial.cancelarTentativa();
+            Ui.atualizarPainel(pdvSessaoPagamentoSequencial.visao());
+        }
+    };
+    Ui.confirmarValor = function () {
+        confirmarValorPagamentoSequencialPdv();
+    };
+    Ui.recuperarInconclusivo = function () {
+        recuperarInconclusivoSequencialPdv();
+    };
+
+    const modalElement = document.getElementById('modalPagamentoPDV');
+    if (modalElement) {
+        if (modalElement.parentElement !== document.body) {
+            document.body.appendChild(modalElement);
+        }
+        instalarGuardFechamentoRecebimentoPdv(modalElement);
+        const modal = bootstrap.Modal.getOrCreateInstance
+            ? bootstrap.Modal.getOrCreateInstance(modalElement, { backdrop: 'static', keyboard: false })
+            : new bootstrap.Modal(modalElement, { backdrop: 'static', keyboard: false });
+        anexarAtalhosModalRecebimentoPdv({
+            sequencial: true,
+            aoCancelar: function () {
+                Ui.cancelarTela();
+            }
+        });
+        modal.show();
+    }
+    consultarDisponibilidadePixAposAberturaPdv(consultaId);
+
+    const aberto = Number(visao.valorEmAberto || 0).toFixed(2).replace('.', ',');
+    if (typeof showNotification === 'function') {
+        showNotification(
+            `Venda #${id} retomada. Já pago R$ ${Number(visao.totalConfirmado || 0).toFixed(2).replace('.', ',')}. `
+            + `Em aberto R$ ${aberto}. Continue a 2ª cobrança.`,
+            'success',
+            12000
+        );
+    }
+    return { ok: true, vendaId: id, visao, estado };
+}
+
+window.retomarPagamentoSequencialVendaPdv = retomarPagamentoSequencialVendaPdv;
+
+function finalizarComposicaoSequencialDinheiroPdv() {
+    if (!pdvSessaoPagamentoSequencial) return;
+    if (!pdvSessaoPagamentoSequencial.podeFinalizarDinheiroNoLegado()) {
+        if (typeof showNotification === 'function') {
+            showNotification(
+                pdvSessaoPagamentoSequencial.obterVendaId()
+                    ? 'A venda sequencial já está persistida. O fluxo unitário foi bloqueado para evitar duplicidade; resolva a pendência TEF antes de iniciar outra venda.'
+                    : 'Há saldo pendente. Continue o recebimento.',
+                'warning'
+            );
+        }
+        return;
+    }
+    // S2: composição com eletrônico NÃO fecha por saldo zero (S3).
+    if (pdvSessaoPagamentoSequencial.temEletronicoConfirmado
+        && pdvSessaoPagamentoSequencial.temEletronicoConfirmado()) {
+        if (typeof showNotification === 'function') {
+            showNotification(
+                'Há pagamentos eletrônicos na composição. Confirmação multi-TEF será tratada na Sprint S3.',
+                'info'
+            );
+        }
+        return;
+    }
+    if (!pdvSessaoPagamentoSequencial.podeFinalizar()) {
+        if (typeof showNotification === 'function') {
+            showNotification('Há saldo pendente. Continue o recebimento.', 'warning');
+        }
+        return;
+    }
+    const exportados = pdvSessaoPagamentoSequencial.exportarPagamentosConfirmados();
+    pagamentosMistos = exportados.map((p) => ({
+        forma_pagamento: p.forma_pagamento,
+        valor: p.valor,
+        parcelas: p.parcelas || 1
+    }));
+    formaPagamentoSelecionadaPDV = pagamentosMistos.length > 1 ? 'misto' : 'dinheiro';
+    fecharModalPagamentoPdvSeAberto();
+    $(document).off('keydown.pagamentoPDV');
+    pdvSessaoPagamentoSequencial = null;
+    setTimeout(() => {
+        mostrarModalDecisaoFiscal();
+    }, 250);
 }
 
 function selecionarPagamentoPDV(forma) {
@@ -10836,6 +12449,11 @@ document.addEventListener("DOMContentLoaded", () => {
             }).catch(() => {});
         }).catch(() => {});
     }
+
+    // Cache da flag sequencial: Finalizar abre o modal sem esperar o GET.
+    if (typeof obterPagamentoSequencialPdvAtivo === 'function') {
+        obterPagamentoSequencialPdvAtivo({ forcarLeitura: true }).catch(() => {});
+    }
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "F2") {
@@ -10844,6 +12462,9 @@ document.addEventListener("keydown", (e) => {
   }
 
   if (e.key === "F7") {
+    if (typeof pdvModalRecebimentoOuTefAberto === 'function' && pdvModalRecebimentoOuTefAberto()) {
+      return;
+    }
     e.preventDefault();
     abrirFechamentoCaixa();
   }

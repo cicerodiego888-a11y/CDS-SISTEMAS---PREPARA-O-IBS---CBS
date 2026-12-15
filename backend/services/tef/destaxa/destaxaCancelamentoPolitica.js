@@ -86,6 +86,32 @@ function textoPresente(valor) {
 }
 
 /**
+ * Flag de produção para EST operacional no PDV (sem sessão TEF-28 / GO TEF-37).
+ * Independente de estornoComercialHabilitadoNoCds (constante do contrato, permanece false
+ * para não quebrar gates de homologação TEF-28).
+ * Fonte: env CDS_ESTORNO_TEF_OPERACIONAL ou configuracoes.estorno_tef_operacional.
+ */
+function isEstornoTefOperacionalAtivo() {
+  try {
+    const cfg = require('../../configuracaoService');
+    if (typeof cfg.isEstornoTefOperacionalAtivado === 'function') {
+      return cfg.isEstornoTefOperacionalAtivado() === true;
+    }
+  } catch (_) { /* ignore */ }
+  const env = process.env.CDS_ESTORNO_TEF_OPERACIONAL;
+  if (env == null || String(env).trim() === '') return true;
+  const v = String(env).trim().toLowerCase();
+  if (v === '0' || v === 'false' || v === 'off' || v === 'no') return false;
+  return v === '1' || v === 'true' || v === 'on' || v === 'yes';
+}
+
+/** EST real liberado no CDS: flag operacional OU constante comercial do contrato. */
+function estornoRealLiberadoNoCds() {
+  return CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds === true
+    || isEstornoTefOperacionalAtivo();
+}
+
+/**
  * Dados tipicamente necessários para localizar uma tx a estornar.
  * Sem lista oficial Destaxa de chaves EST — usados só para diagnóstico CDS.
  */
@@ -126,7 +152,7 @@ function avaliarPedidoCancelamento(dados = {}, opcoes = {}) {
   const avaliacaoDados = avaliarDadosPedido(dados);
   const forcarExecucaoTeste = opcoes.permitirSimulacaoProvedor === true;
 
-  if (!CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds && !forcarExecucaoTeste) {
+  if (!estornoRealLiberadoNoCds() && !forcarExecucaoTeste) {
     return {
       podeExecutarNoProvedor: false,
       outcome: OUTCOMES.NAO_SUPORTADO,
@@ -307,6 +333,8 @@ module.exports = {
   OUTCOMES,
   CODIGOS,
   CONTRATO_CANCELAMENTO_DESTAXA,
+  isEstornoTefOperacionalAtivo,
+  estornoRealLiberadoNoCds,
   avaliarDadosPedido,
   avaliarPedidoCancelamento,
   mapearResultadoProvedor,

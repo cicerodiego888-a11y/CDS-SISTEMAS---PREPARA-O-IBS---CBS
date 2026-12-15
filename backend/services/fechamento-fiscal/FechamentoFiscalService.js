@@ -4,6 +4,12 @@
 
 'use strict';
 
+const { withImmediateSqliteTransaction, withDeferredSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+const {
+  createLegacyTxAwareRun,
+  createLegacyTxAwareGet,
+  createLegacyTxAwareAll
+} = require('../../lib/sqliteTxCompat');
 const crypto = require('crypto');
 const { arredondarMoeda, toCentavos, somarMoeda } = require('../fiscal/modeloTotais');
 const { STATUS, STATUS_ATIVOS, DEFAULTS_DISTRIBUICAO } = require('./constants');
@@ -32,31 +38,23 @@ const previewsEmAndamento = new Map();
 const dbIdentidades = new WeakMap();
 let proximaIdentidadeDb = 0;
 
+
+function emTx(db, work, opts = {}) {
+  if (opts.immediate === false) {
+    return withDeferredSqliteTransaction(db, work);
+  }
+  return withImmediateSqliteTransaction(db, work);
+}
+
+
 function getDb(dbOverride) {
   if (dbOverride) return dbOverride;
   return require('../../database');
 }
 
-function run(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function onRun(err) {
-      if (err) return reject(err);
-      resolve({ lastID: this.lastID, changes: this.changes });
-    });
-  });
-}
-
-function all(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
-  });
-}
-
-function get(db, sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
-  });
-}
+const run = createLegacyTxAwareRun();
+const all = createLegacyTxAwareAll();
+const get = createLegacyTxAwareGet();
 
 function agoraLocal() {
   return new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -469,8 +467,7 @@ async function salvarComprovantesRecebimento(dbOverride, fechamentoId, comprovan
     });
   }
 
-  await run(db, 'BEGIN IMMEDIATE');
-  try {
+  await emTx(db, async () => {
     await run(
       db,
       `DELETE FROM fechamentos_fiscais_recebimentos_comprovantes WHERE fechamento_fiscal_id = ?`,
@@ -500,11 +497,7 @@ async function salvarComprovantesRecebimento(dbOverride, fechamentoId, comprovan
        WHERE id = ?`,
       [totalCentavos / 100, valores.length, agoraLocal(), Number(fechamentoId)]
     );
-    await run(db, 'COMMIT');
-  } catch (err) {
-    await run(db, 'ROLLBACK').catch(() => {});
-    throw err;
-  }
+    });
 
   const resultado = await listarComprovantesRecebimento(db, fechamentoId);
   return {
@@ -628,8 +621,7 @@ async function salvarRecebimentosVendas(dbOverride, fechamentoId, recebimentos =
     });
   }
 
-  await run(db, 'BEGIN IMMEDIATE');
-  try {
+  await emTx(db, async () => {
     for (const operacao of operacoes) {
       if (operacao.limpar) {
         await run(
@@ -659,11 +651,7 @@ async function salvarRecebimentosVendas(dbOverride, fechamentoId, recebimentos =
         ]
       );
     }
-    await run(db, 'COMMIT');
-  } catch (err) {
-    await run(db, 'ROLLBACK').catch(() => {});
-    throw err;
-  }
+    });
 
   return listarVendasElegiveisRecebimento(db, fechamentoId, fechamento.data_fechamento);
 }
@@ -808,11 +796,9 @@ async function criarRascunho(payload = {}, deps = {}) {
   const data = normalizarData(payload.data_fechamento || payload.data);
   const cnpj = await resolverCnpjEmpresa(db, payload.cnpj);
 
-  await run(db, 'BEGIN IMMEDIATE');
-  try {
+  return emTx(db, async () => {
     const existente = await buscarAtivoPorDia(db, { data_fechamento: data, cnpj });
     if (existente) {
-      await run(db, 'ROLLBACK');
       const err = new Error('Já existe um fechamento fiscal para esta data.');
       err.statusCode = 409;
       err.code = 'FECHAMENTO_DUPLICADO';
@@ -849,14 +835,10 @@ async function criarRascunho(payload = {}, deps = {}) {
         now
       ]
     );
-    await run(db, 'COMMIT');
     const row = await get(db, `SELECT * FROM fechamentos_fiscais WHERE id = ?`, [r.lastID]);
     logTecnico('rascunho_criado', { id: r.lastID, data, cnpj, usuario_id: usuarioId });
     return montarDetalhe(db, row);
-  } catch (err) {
-    try { await run(db, 'ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+  });
 }
 
 async function listarFechamentos(filtros = {}, deps = {}) {
@@ -983,8 +965,7 @@ async function substituirRecebimentos(fechamentoId, lista = [], deps = {}) {
   const itens = Array.isArray(lista) ? lista : [];
   const id = Number(fechamentoId);
 
-  await run(db, 'BEGIN IMMEDIATE');
-  try {
+  await emTx(db, async () => {
     await run(db, `DELETE FROM fechamentos_fiscais_recebimentos WHERE fechamento_fiscal_id = ?`, [id]);
     for (const payload of itens) {
       const operadora = String(payload.operadora || payload.descricao || '').trim();
@@ -1017,18 +998,13 @@ async function substituirRecebimentos(fechamentoId, lista = [], deps = {}) {
       );
     }
     await recalcularTotaisRecebimentos(db, id);
-    await run(db, 'COMMIT');
-  } catch (err) {
-    try { await run(db, 'ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+  });
   await atualizarComplementacaoDoFechamento(db, id);
   return obterPorId(id, { db });
 }
 
 async function persistirPrevia(db, fechamento, previa, produtos, opts, metricasPersistencia = null) {
-  await run(db, 'BEGIN IMMEDIATE');
-  try {
+  await emTx(db, async () => {
     const estadoAtual = await get(
       db,
       `SELECT status FROM fechamentos_fiscais WHERE id = ?`,
@@ -1155,11 +1131,7 @@ async function persistirPrevia(db, fechamento, previa, produtos, opts, metricasP
     );
     if (metricasPersistencia) metricasPersistencia.updates += 1;
 
-    await run(db, 'COMMIT');
-  } catch (err) {
-    try { await run(db, 'ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+    });
 }
 
 function gerarPreviaPorComprovante(comprovantes, lotes, opts = {}) {
@@ -1758,8 +1730,7 @@ async function gerarPreviaInterna(params = {}, deps = {}, rastreio = {}) {
     }
     // valor zero: limpa prévia anterior sem criar vendas
     if (!(valorInformado > 0)) {
-      await run(db, 'BEGIN IMMEDIATE');
-      try {
+      await emTx(db, async () => {
         await run(db, `DELETE FROM fechamentos_fiscais_previa_itens WHERE fechamento_fiscal_id = ?`, [fechamento.id]);
         persistencia.deletes += 1;
         await run(db, `DELETE FROM fechamentos_fiscais_previa_vendas WHERE fechamento_fiscal_id = ?`, [fechamento.id]);
@@ -1772,11 +1743,7 @@ async function gerarPreviaInterna(params = {}, deps = {}, rastreio = {}) {
           [STATUS.RASCUNHO, agoraLocal(), fechamento.id]
         );
         persistencia.updates += 1;
-        await run(db, 'COMMIT');
-      } catch (err) {
-        try { await run(db, 'ROLLBACK'); } catch (_) { /* ignore */ }
-        throw err;
-      }
+        });
     } else {
       await medirEtapaRastreada('T9-persistence', () =>
         persistirPrevia(db, fechamento, previa, produtos, opts, persistencia), {
@@ -1977,8 +1944,7 @@ async function limparTudoDoDia(data, deps = {}) {
   let fechamentosLimpos = 0;
   let fechamentosPreservados = 0;
 
-  await run(db, 'BEGIN IMMEDIATE');
-  try {
+  await emTx(db, async () => {
     const fechamentos = await all(
       db,
       `SELECT id, status FROM fechamentos_fiscais
@@ -2038,11 +2004,7 @@ async function limparTudoDoDia(data, deps = {}) {
       fechamentosLimpos += 1;
     }
 
-    await run(db, 'COMMIT');
-  } catch (err) {
-    await run(db, 'ROLLBACK').catch(() => {});
-    throw err;
-  }
+    });
 
   logTecnico('dados_dia_limpos', {
     data: dataNorm,

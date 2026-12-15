@@ -1,5 +1,5 @@
 {
-  "registradoEm": "2026-12-09T11:58:13.308Z",
+  "registradoEm": "2026-12-14T16:44:19.691Z",
   "sprint": "TEF-HML-DEBITO-01",
   "objetivo": "Preparar 5 CRT débito à vista reais (sem executar TX nesta sprint)",
   "dll_chamada": false,
@@ -14,14 +14,14 @@
   "ledgerPath": "C:\\Users\\User\\AppData\\Local\\CDS-SISTEMAS\\tef\\destaxa-homologacao-tef28.json",
   "frase": "CONFIRMO HOMOLOGACAO TEF28 TRES VENDAS REAIS",
   "antes": {
-    "sessaoId": "sessao_bf125bd9462d996a4808641b",
+    "sessaoId": "sessao_6cca1fddb75d38c53a5e7bc7",
     "status": "EXPIRADA",
     "ativa": false,
     "debito": {
       "estado": "PRONTO_REVERSAO",
-      "vendaId": 49,
-      "tefTransacaoId": 26,
-      "permitId": "permit_4dae9b9688d8734bbf2ab178",
+      "vendaId": 91,
+      "tefTransacaoId": 48,
+      "permitId": "permit_1f00baa682e4f1d76f3ced45",
       "permitStatus": "CONSUMED"
     }
   },
@@ -29,9 +29,9 @@
     "ok": true,
     "codigo": null,
     "mensagem": "Sessão TEF-28 ativada — 3 slots liberados via permits; gates globais OFF.",
-    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "sessaoId": "sessao_2d3cc69d6d85fd8d51abb04b",
     "status": "ATIVA",
-    "expiraEm": "2026-12-09T19:58:13.315Z",
+    "expiraEm": "2026-12-15T00:44:19.698Z",
     "gates": {
       "destaxaRealTransactionEnabled": false,
       "destaxaRealRaw": "0",
@@ -42,15 +42,15 @@
     }
   },
   "depois": {
-    "sessaoId": "sessao_657875f387b807c06c0a76dc",
+    "sessaoId": "sessao_2d3cc69d6d85fd8d51abb04b",
     "status": "ATIVA",
     "ativa": true,
-    "expiraEm": "2026-12-09T19:58:13.315Z",
+    "expiraEm": "2026-12-15T00:44:19.698Z",
     "debito": {
       "estado": "AGUARDANDO_VINCULO",
       "vendaId": null,
       "tefTransacaoId": null,
-      "permitId": "permit_857129be7f2c2625ac53bc0c",
+      "permitId": "permit_21ea8af7fc3b09e80f630d44",
       "permitStatus": "ISSUED"
     },
     "credito": {

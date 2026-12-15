@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../../database');
+const { withImmediateSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
 
 const SUBQUERY_VENDAS_CANCELADAS = `
   SELECT id FROM vendas
@@ -161,20 +162,9 @@ async function cancelarFinanceiroVenda(vendaId, opcoes = {}) {
     return executarCancelamentoFinanceiro(vendaId, observacao);
   }
 
-  await dbRun('BEGIN IMMEDIATE');
-
-  try {
-    const resultado = await executarCancelamentoFinanceiro(vendaId, observacao);
-    await dbRun('COMMIT');
-    return resultado;
-  } catch (err) {
-    try {
-      await dbRun('ROLLBACK');
-    } catch (rollbackErr) {
-      console.error('Erro ao reverter cancelamento financeiro da venda:', rollbackErr.message);
-    }
-    throw err;
-  }
+  return withImmediateSqliteTransaction(db, async () => (
+    executarCancelamentoFinanceiro(vendaId, observacao)
+  ));
 }
 
 /**

@@ -1,10 +1,10 @@
 {
   "sprint": "KEY-RECOVERY-03",
   "mode": "probe",
-  "scenario": "sealed-local-state",
-  "geradoEm": "2026-12-07T19:41:21.998Z",
+  "scenario": "perfil-pdv-userdata",
+  "geradoEm": "2026-12-11T22:40:20.728Z",
   "electron": "22.3.27",
-  "userDataPath": "E:\\PROJETOS CDS\\CDS-SISTEMAS-OFICIAL-IBS E CBS - TEF\\docs\\homologacao\\tef\\KEY-RECOVERY-03\\_tmp-userdata-sealed",
+  "userDataPath": "C:\\Users\\User\\AppData\\Roaming\\cds-sistemas-pdv",
   "expectFingerprint": "1c6d56245ac4e501",
   "encryptionAvailable": true,
   "tentativas": [
@@ -17,7 +17,7 @@
       "fingerprint": null,
       "matchHistorico": false,
       "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString.",
-      "storeSha256": "875ecf8addf7a0addcca778a7fadc157a275d8f81c66b68805a2dced95459167",
+      "storeSha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060",
       "algoritmo": "electron-safeStorage",
       "versao": 1
     },
@@ -30,14 +30,12 @@
       "fingerprint": null,
       "matchHistorico": false,
       "causeMessage": "Error while decrypting the ciphertext provided to safeStorage.decryptString.",
-      "storeSha256": "ceb5fe40fb4ae1647d1c6f5b24c1bf8958a68401fef1d5a8ad9fe0618588c8d6",
+      "storeSha256": "f7565c7feae1254238c8b78fcc2c45656e1b5d122dd1df1badf16b3a1f8b6060",
       "algoritmo": "electron-safeStorage",
       "versao": 1
     }
   ],
   "rewrap": null,
-  "sealedSha256": "26052081177ae4a83bd43fe0ab2c435330d8a252d03ef7595bd3c66c1ac86040",
-  "sealedMatchExpected": true,
   "ok": false,
   "code": "NENHUMA_DECRYPT_OK"
 }

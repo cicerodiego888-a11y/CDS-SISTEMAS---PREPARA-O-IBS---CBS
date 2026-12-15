@@ -150,6 +150,7 @@
       || config.habilitar_expedicao === true
       || config.habilitar_faturamento === true;
     const midpOn = config.ativar_midp === true;
+    const seqPdvOn = config.pagamento_sequencial_pdv === true;
     const rec = config.recursos || {};
     const pdvOn = rec.pdv !== false && config.modulo_pdv !== false;
     const pedidosOn = rec.pedidos === true || (config.modulo_pedidos === true) || (config.modulo_pedidos == null && faturamentoOn);
@@ -698,6 +699,18 @@
           </div>
           <small class="cds-cfg-hint d-block mt-2">Desativado = algoritmo 100% legado (Valor Fiscal Máximo).</small>
         `, 'midp motor distribuição pagamentos ativar')}
+        ${card('<i class="fas fa-layer-group"></i> PDV — Pagamento Sequencial (Split Tender)', `
+          <p class="cds-cfg-hint mb-3">
+            SEQ-02-S1 — nova tela de recebimento com total, valor em aberto e lista de operações.
+            Com a flag <strong>desligada</strong>, o PDV preserva o fluxo legado (incluindo Pagamento Misto).
+            Não inicia multi-TEF real nesta etapa.
+          </p>
+          <div class="form-check" data-cfg-search="pagamento sequencial split tender pdv">
+            <input class="form-check-input" type="checkbox" id="cfgPagamentoSequencialPdv" ${seqPdvOn ? 'checked' : ''}>
+            <label class="form-check-label" for="cfgPagamentoSequencialPdv">Ativar pagamento sequencial no PDV</label>
+          </div>
+          <small class="cds-cfg-hint d-block mt-2">Desativado = tela e atalhos legados (1–6 + Misto).</small>
+        `, 'pagamento sequencial split tender pdv misto')}
         ${card('<i class="fas fa-search"></i> MIB — Motor Cognitivo de Busca', `
           <p class="cds-cfg-hint mb-3">
             MIB-RC2.0 — aprendizado contínuo, fuzzy, sinônimos, ranking adaptativo e SearchAI.

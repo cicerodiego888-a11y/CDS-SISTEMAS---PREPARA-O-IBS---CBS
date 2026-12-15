@@ -49,15 +49,24 @@ const PARES_PROIBIDOS = Object.freeze([
 ]);
 
 const IDS_PROIBIDOS = Object.freeze({
-  // Legado (documentação / testes); checagem operacional usa ehVendaProibida / ehTefProibida.
+  // Catálogo histórico (documentação / testes). Checagem operacional NÃO usa esta
+  // lista inteira: o autoincrement do SQLite reaproveita IDs (ex.: venda 97 nova ≠
+  // par histórico TEF 17+97). Operacional = VENDAS_ABANDONO_VIGENTE + pares.
   tefTransacaoIds: Object.freeze([14, 15, 17, 19]),
   vendaIds: Object.freeze([86, 87, 97, 99, 105]),
   pares: PARES_PROIBIDOS
 });
 
+/**
+ * Abandonos ainda vigentes no banco oficial que não devem receber nova cobrança.
+ * 97/105 saíram desta lista operacional: o ID foi reutilizado por vendas novas;
+ * o par histórico continua bloqueado via ehTefProibida / PARES_PROIBIDOS.
+ */
+const VENDAS_ABANDONO_VIGENTE = Object.freeze([86, 87, 99]);
+
 function ehVendaProibida(vendaId) {
   const v = Number(vendaId);
-  return Number.isSafeInteger(v) && v > 0 && IDS_PROIBIDOS.vendaIds.includes(v);
+  return Number.isSafeInteger(v) && v > 0 && VENDAS_ABANDONO_VIGENTE.includes(v);
 }
 
 /**
@@ -300,6 +309,7 @@ module.exports = {
   LIBERACAO_OPERACIONAL_ATIVA,
   IDS_PROIBIDOS,
   PARES_PROIBIDOS,
+  VENDAS_ABANDONO_VIGENTE,
   ehVendaProibida,
   ehTefProibida,
   SLOTS,

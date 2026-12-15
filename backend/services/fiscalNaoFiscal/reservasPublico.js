@@ -39,7 +39,7 @@ function dbRun(db, sql, params = []) {
   });
 }
 
-/** sqlite3 não expõe inTransaction; nested BEGIN falha com esta mensagem. */
+/** sqlite3 não expõe inTransaction; nested BEGIN falha com esta mensagem (COR-06: mesma msg + código). */
 const RE_TX_JA_ATIVA = /cannot start a transaction within a transaction/i;
 
 /**
@@ -48,30 +48,12 @@ const RE_TX_JA_ATIVA = /cannot start a transaction within a transaction/i;
  * @param {() => Promise<*>} work
  */
 async function executarComTxOuReutilizar(db, work) {
-  let propria = false;
-  try {
-    await dbRun(db, 'BEGIN IMMEDIATE');
-    propria = true;
-  } catch (err) {
-    if (!RE_TX_JA_ATIVA.test(String(err && err.message || ''))) {
-      throw err;
-    }
+  const { withImmediateSqliteTransaction, obterAutoridade } = require('../../lib/sqliteConnectionAuthority');
+  const auth = obterAutoridade(db);
+  if (auth && auth.isTxHeld() && auth.isOwner()) {
+    return work();
   }
-
-  try {
-    const result = await work();
-    if (propria) {
-      await dbRun(db, 'COMMIT');
-    }
-    return result;
-  } catch (err) {
-    if (propria) {
-      try {
-        await dbRun(db, 'ROLLBACK');
-      } catch (_) { /* ignore */ }
-    }
-    throw err;
-  }
+  return withImmediateSqliteTransaction(db, async () => work());
 }
 
 const SQL_RESERVAS_PEDIDO = `

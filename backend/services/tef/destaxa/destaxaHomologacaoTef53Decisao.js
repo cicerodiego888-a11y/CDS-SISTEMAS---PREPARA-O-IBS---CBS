@@ -230,7 +230,9 @@ function avaliarDecisaoLiberacaoGateHomologacaoTef53(pedido = {}) {
       mensagem: 'venda_id inválida.'
     });
   }
-  if (tef28.IDS_PROIBIDOS.vendaIds.includes(vendaId)) {
+  // Operacional: ehVendaProibida (abandonos vigentes). Catálogo IDS_PROIBIDOS.vendaIds
+  // inclui IDs históricos já reutilizados pelo autoincrement (ex.: 97) — não bloquear.
+  if (typeof tef28.ehVendaProibida === 'function' && tef28.ehVendaProibida(vendaId)) {
     return baseResposta({
       ok: false,
       autorizarFluxoRestrito: false,

@@ -5,6 +5,7 @@
 'use strict';
 
 const db = require('../../database');
+const { withImmediateSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
 
 function run(sql, params = []) {
   return new Promise((resolve, reject) => {
@@ -167,8 +168,7 @@ async function criarPedido({
   operadorId,
   itens
 }) {
-  await run('BEGIN IMMEDIATE');
-  try {
+  return withImmediateSqliteTransaction(db, async () => {
     const ins = await run(`
       INSERT INTO pedidos (
         codigo, data_pedido, cliente_id, total, desconto, frete, status,
@@ -204,12 +204,8 @@ async function criarPedido({
         item.tipo_venda || 'PESO'
       ]);
     }
-    await run('COMMIT');
     return pedidoId;
-  } catch (err) {
-    try { await run('ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+  });
 }
 
 async function substituirPedido({
@@ -223,8 +219,7 @@ async function substituirPedido({
   observacao,
   itens
 }) {
-  await run('BEGIN IMMEDIATE');
-  try {
+  return withImmediateSqliteTransaction(db, async () => {
     const upd = await run(`
       UPDATE pedidos SET
         cliente_id = ?,
@@ -269,12 +264,8 @@ async function substituirPedido({
         item.tipo_venda || 'PESO'
       ]);
     }
-    await run('COMMIT');
     return true;
-  } catch (err) {
-    try { await run('ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+  });
 }
 
 async function atualizarStatus(pedidoId, status, statusPermitidos = null) {
@@ -295,8 +286,7 @@ async function atualizarStatus(pedidoId, status, statusPermitidos = null) {
 
 /** Exclusão física — somente Orçamento (Sprint 3.14). */
 async function excluirOrcamento(pedidoId) {
-  await run('BEGIN IMMEDIATE');
-  try {
+  return withImmediateSqliteTransaction(db, async () => {
     const row = await get('SELECT id, status FROM pedidos WHERE id = ?', [pedidoId]);
     if (!row) {
       const err = new Error('Pedido não encontrado.');
@@ -318,12 +308,8 @@ async function excluirOrcamento(pedidoId) {
       err.statusCode = 400;
       throw err;
     }
-    await run('COMMIT');
     return true;
-  } catch (err) {
-    try { await run('ROLLBACK'); } catch (_) { /* ignore */ }
-    throw err;
-  }
+  });
 }
 
 async function marcarFaturado(pedidoId, vendaId, operadorId) {

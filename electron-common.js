@@ -773,21 +773,58 @@ function abrirJanelaApp(url, tituloErro, mensagemErro, tituloJanela, opcoes = {}
     });
 }
 
+async function testarBackendNaPorta(porta) {
+  const portaValida = Number.parseInt(porta, 10);
+  if (!Number.isSafeInteger(portaValida) || portaValida <= 0) return false;
+  return new Promise((resolve) => {
+    const request = http.get(
+      `http://127.0.0.1:${portaValida}/ping`,
+      { timeout: 1000 },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode >= 200 && response.statusCode < 300);
+      }
+    );
+    request.once('timeout', () => {
+      request.destroy();
+      resolve(false);
+    });
+    request.once('error', () => resolve(false));
+  });
+}
+
+async function resolverPortaBackendCarregavel(portaPreferida) {
+  if (await testarBackendNaPorta(portaPreferida)) return portaPreferida;
+  for (let porta = 3001; porta <= 3020; porta += 1) {
+    if (porta === portaPreferida) continue;
+    if (await testarBackendNaPorta(porta)) return porta;
+  }
+  return portaPreferida;
+}
+
 function createWindow(serverPort, tituloJanela) {
   definirSessaoClienteRemoto(null);
-  const url = montarUrlLogin(`http://127.0.0.1:${serverPort}`);
-  return abrirJanelaApp(
-    url,
-    'Erro ao carregar a página de entrada',
-    (error) => {
-      if (error.code === 'ELECTRON_LOAD_TIMEOUT') {
-        const timeoutSeconds = Math.round((error.timeoutMs || 20000) / 1000);
-        return `O backend foi confirmado pronto, mas a página não carregou em ${timeoutSeconds} segundos.\nURL: ${sanitizeStartupUrl(url)}\nErro: ${error.message}`;
-      }
-      return `O backend foi confirmado pronto, mas o Chromium falhou ao carregar a página.\nURL: ${sanitizeStartupUrl(error.url || url)}\nCódigo: ${error.errorCode !== undefined ? error.errorCode : error.code || 'desconhecido'}\nDescrição: ${error.errorDescription || error.message}`;
-    },
-    tituloJanela
-  );
+  return resolverPortaBackendCarregavel(serverPort).then((portaCarregavel) => {
+    const url = montarUrlLogin(`http://127.0.0.1:${portaCarregavel}`);
+    logStartupEvent('WINDOW_BACKEND_PORT_RESOLVED', {
+      stage: 'page-load',
+      requestedPort: Number(serverPort),
+      resolvedPort: Number(portaCarregavel),
+      url: sanitizeStartupUrl(url)
+    });
+    return abrirJanelaApp(
+      url,
+      'Erro ao carregar a página de entrada',
+      (error) => {
+        if (error.code === 'ELECTRON_LOAD_TIMEOUT') {
+          const timeoutSeconds = Math.round((error.timeoutMs || 20000) / 1000);
+          return `O backend foi confirmado pronto, mas a página não carregou em ${timeoutSeconds} segundos.\nURL: ${sanitizeStartupUrl(url)}\nErro: ${error.message}`;
+        }
+        return `O backend foi confirmado pronto, mas o Chromium falhou ao carregar a página.\nURL: ${sanitizeStartupUrl(error.url || url)}\nCódigo: ${error.errorCode !== undefined ? error.errorCode : error.code || 'desconhecido'}\nDescrição: ${error.errorDescription || error.message}`;
+      },
+      tituloJanela
+    );
+  });
 }
 
 function monitorarEncerramentoBackend(server) {

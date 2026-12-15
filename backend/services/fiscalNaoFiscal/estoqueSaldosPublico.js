@@ -238,17 +238,8 @@ async function transferirSaldoEntreTipos(params = {}, opts = {}) {
  */
 async function executarEmTransacao(work, opts = {}) {
   const db = getDb(opts.db);
-  await dbRun(db, 'BEGIN IMMEDIATE');
-  try {
-    const result = await work(db);
-    await dbRun(db, 'COMMIT');
-    return result;
-  } catch (err) {
-    try {
-      await dbRun(db, 'ROLLBACK');
-    } catch (_) { /* ignore */ }
-    throw err;
-  }
+  const { withImmediateSqliteTransaction } = require('../../lib/sqliteConnectionAuthority');
+  return withImmediateSqliteTransaction(db, async () => work(db));
 }
 
 module.exports = {

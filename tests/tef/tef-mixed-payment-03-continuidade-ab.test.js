@@ -33,9 +33,10 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
     assert.match(liberacao, /tituloPreparacaoModalidade\(modalidade\)/);
   });
 
-  it('L — um window.confirm por cobrança (2ª confirmação reutiliza a liberação)', () => {
+  it('L — liberação automática sem diálogo; 2ª confirmação reutiliza a liberação', () => {
     assert.match(HOMOLOG, /_liberacaoGateConfirmada/);
     assert.match(HOMOLOG, /mesmaCobranca/);
+    assert.match(HOMOLOG, /liberação automática \(sem confirm\)/);
     const apiSrc = HOMOLOG;
     // Ambas as funções existem (flags backend preservados)
     assert.match(apiSrc, /function pedirLiberacaoGateHomologacao/);
@@ -43,7 +44,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
     assert.match(apiSrc, /confirmacao_manual_operador:\s*true/);
   });
 
-  it('runtime: débito não exibe PIX; só 1 confirm na sequência liberação→confirmação', async () => {
+  it('runtime: débito/crédito/PIX liberam sem window.confirm; confirmação reutiliza a liberação', async () => {
     const sandbox = {
       console: { info() {}, warn() {}, error() {} },
       confirms: [],
@@ -93,9 +94,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
       permitStatus: 'DISPONIVEL'
     });
     assert.equal(okLib, true);
-    assert.equal(sandbox.confirms.length, 1);
-    assert.match(sandbox.confirms[0], /DÉBITO/);
-    assert.doesNotMatch(sandbox.confirms[0], /Preparando pagamento PIX/);
+    assert.equal(sandbox.confirms.length, 0, 'PDV não deve pedir OK/Cancelar após forma+valor');
 
     const okConf = api.pedirConfirmacaoOperador({
       modalidade: 'cartao_debito',
@@ -104,7 +103,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
       slotId: 'TEF27-DEBITO'
     });
     assert.equal(okConf, true);
-    assert.equal(sandbox.confirms.length, 1, 'não deve abrir 2º confirm na mesma cobrança');
+    assert.equal(sandbox.confirms.length, 0, 'não deve abrir 2º confirm na mesma cobrança');
 
     const okCred = await api.pedirLiberacaoGateHomologacao({
       modalidade: 'cartao_credito',
@@ -113,8 +112,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
       slotId: 'TEF27-CREDITO'
     });
     assert.equal(okCred, true);
-    assert.match(sandbox.confirms[1], /CRÉDITO/);
-    assert.doesNotMatch(sandbox.confirms[1], /Preparando pagamento PIX/);
+    assert.equal(api.tituloPreparacaoModalidade('cartao_credito'), 'Preparando pagamento CRÉDITO...');
 
     api.pedirConfirmacaoOperador({
       modalidade: 'cartao_credito',
@@ -122,7 +120,7 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
       vendaId: 40,
       slotId: 'TEF27-CREDITO'
     });
-    assert.equal(sandbox.confirms.length, 2);
+    assert.equal(sandbox.confirms.length, 0);
 
     const okPix = await api.pedirLiberacaoGateHomologacao({
       modalidade: 'pix',
@@ -131,7 +129,8 @@ describe('TEF-MIXED-03 A/B — confirmação única e modalidade', () => {
       slotId: 'TEF27-PIX'
     });
     assert.equal(okPix, true);
-    assert.match(sandbox.confirms[2], /Preparando pagamento PIX/);
+    assert.equal(api.tituloPreparacaoModalidade('pix'), 'Preparando pagamento PIX...');
+    assert.equal(sandbox.confirms.length, 0);
   });
 });
 

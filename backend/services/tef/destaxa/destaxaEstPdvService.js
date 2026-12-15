@@ -1,16 +1,21 @@
 'use strict';
 
 /**
- * TEF-25 — Entrada PDV do EST (modo bloqueado + ciclo mockado).
+ * TEF-25 — Entrada PDV do EST.
  *
- * Gate obrigatório: estornoComercialHabilitadoNoCds === false
- * → nunca carrega DLL/Client, nunca chama inicia/continua/finaliza reais.
- * Tentativas de contorno por payload/UI são ignoradas.
+ * - Mock: quando estorno operacional/comercial OFF.
+ * - Operacional: flag `estorno_tef_operacional` / CDS_ESTORNO_TEF_OPERACIONAL ON
+ *   → EST Destaxa real via `/tef/estorno/iniciar` (sem sessão TEF-28 / GO).
+ * - Homologação TEF-28: rota dedicada com permits/GO (isolada).
+ * Tentativas de contorno por payload/UI (forcar_real etc.) são ignoradas.
  */
 
 const db = require('../../../database');
 const {
-  CONTRATO_CANCELAMENTO_DESTAXA
+  CONTRATO_CANCELAMENTO_DESTAXA,
+  isEstornoTefOperacionalAtivo,
+  estornoRealLiberadoNoCds,
+  avaliarPedidoCancelamento
 } = require('./destaxaCancelamentoPolitica');
 const {
   CONTRATO_EST_DESTAXA,
@@ -78,7 +83,27 @@ function hojeYmd(d = new Date()) {
 }
 
 function gateEstornoRealAtivo() {
-  return CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds === true;
+  return estornoRealLiberadoNoCds() === true;
+}
+
+/**
+ * Permit one-shot em memória para ENABLE_REAL do EST operacional (sem ledger TEF-28/GO).
+ * Não liga DESTAXA_REAL_TRANSACTION_ENABLED.
+ */
+function mintPermitEstornoOperacional({ valorCentavos, tipoPdv, tefTransacaoId, vendaId } = {}) {
+  const { OPERACOES } = require('./destaxaConstantes');
+  const tipo = String(tipoPdv || 'cartao_debito').trim() || 'cartao_debito';
+  return {
+    exceptional: true,
+    oneShot: true,
+    estornoOperacional: true,
+    operacao: OPERACOES.EST,
+    valorCentavos: Number(valorCentavos) || 0,
+    tipoPermitido: [tipo],
+    tefTransacaoId: tefTransacaoId != null ? Number(tefTransacaoId) : null,
+    vendaId: vendaId != null ? Number(vendaId) : null,
+    purpose: 'ESTORNO_OPERACIONAL_CDS'
+  };
 }
 
 /**
@@ -127,6 +152,7 @@ function persistirEstornoFinanceiroConfirmadoNaTef(tef, { motivo, caminho } = {}
 
 function statusBloqueioPdv(opcoes = {}) {
   const realHabilitado = gateEstornoRealAtivo();
+  const operacionalAtivo = isEstornoTefOperacionalAtivo() === true;
   const {
     avaliarAcaoEstornoMenuTef28,
     diagnosticarProntidaoEstTef28
@@ -146,39 +172,44 @@ function statusBloqueioPdv(opcoes = {}) {
     modalidade
   });
 
-  // Flag comercial continua false; TEF-28 pode autorizar caminho restrito sem ligá-la.
-  const bloqueadoComercial = !realHabilitado;
+  // TEF-28 (homolog) tem prioridade quando autorizado; senão caminho operacional diário.
   const caminhoTef28 = menuTef28.autorizadoTef28 === true;
   const caminhoPix = menuTef28.caminho === 'tef28_devolucao_pix'
     || diagnostico.modalidade === 'pix'
     || String(modalidade || '').toLowerCase().includes('pix');
-  const motivoCodigo = caminhoTef28
+  const caminhoOperacional = !caminhoTef28 && realHabilitado;
+  const motivoCodigo = caminhoTef28 || caminhoOperacional
     ? null
     : (menuTef28.codigo || (diagnostico.passos_pendentes[0] && diagnostico.passos_pendentes[0].codigo) || 'TEF28_EST_BLOQUEADO');
   const mensagemBloqueio = caminhoTef28
     ? menuTef28.mensagem
-    : (diagnostico.mensagem
-      || menuTef28.mensagem
-      || 'EST TEF-28 não autorizado — ver passos pendentes.');
+    : (caminhoOperacional
+      ? 'Estorno operacional liberado — confirme no PDV para executar EST Destaxa (sem sessão TEF-28 / GO).'
+      : (diagnostico.mensagem
+        || menuTef28.mensagem
+        || 'EST TEF-28 não autorizado — ver passos pendentes.'));
 
   return {
     sucesso: true,
     estorno_real_habilitado: realHabilitado,
-    estornoComercialHabilitadoNoCds: realHabilitado,
-    bloqueado: bloqueadoComercial && !caminhoTef28,
+    estornoComercialHabilitadoNoCds: CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds === true,
+    estorno_operacional_habilitado: operacionalAtivo,
+    bloqueado: !caminhoTef28 && !caminhoOperacional,
     mensagem: mensagemBloqueio,
     motivo_bloqueio: motivoCodigo,
     modo_permitido: caminhoTef28
       ? (caminhoPix ? 'tef28_devolucao_pix' : 'tef28_homologacao')
-      : (realHabilitado ? 'real' : 'diagnostico_tef28'),
+      : (caminhoOperacional ? 'operacional' : 'diagnostico_tef28'),
     rotulo_menu: caminhoTef28
       ? menuTef28.rotuloMenu
-      : (caminhoPix
-        ? 'Devolução PIX (TEF-28 — bloqueada)'
-        : 'Estorno TEF (EST — mock/bloqueado)'),
+      : (caminhoOperacional
+        ? 'Estorno TEF'
+        : (caminhoPix
+          ? 'Devolução PIX (TEF-28 — bloqueada)'
+          : 'Estorno TEF (EST — mock/bloqueado)')),
     tef28_menu: menuTef28,
     diagnostico_tef28: diagnostico,
-    passos_pendentes: diagnostico.passos_pendentes,
+    passos_pendentes: caminhoOperacional ? [] : diagnostico.passos_pendentes,
     slot_tef27: diagnostico.slot_tef27,
     slot_tef27_debito: diagnostico.slot_tef27_debito,
     slot_tef27_credito: diagnostico.slot_tef27_credito,
@@ -222,6 +253,9 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
         autorizacao: tef.autorizacao,
         bandeira: tef.bandeira,
         adquirente: tef.adquirente,
+        reversao_executada: Number(tef.reversao_executada) === 1,
+        reversao_motivo: tef.reversao_motivo || null,
+        reversao_data: tef.reversao_data || null,
         venda_status: venda ? venda.status : null,
         venda_total: venda ? venda.total : null
       };
@@ -308,11 +342,25 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
 
   const rotaPix = base.modo_permitido === 'tef28_devolucao_pix'
     || String(tefResumo?.tipo || '').toLowerCase().includes('pix');
+  const tipoTefLower = String(tefResumo?.tipo || '').toLowerCase();
+  const ehPix = tipoTefLower.includes('pix');
+  const elegivelOperacional = base.modo_permitido === 'operacional'
+    && tefResumo != null
+    && tefResumo.reversao_executada !== true
+    && String(tefResumo.status || '').toLowerCase() === 'aprovado'
+    && tefResumo.nsu != null && String(tefResumo.nsu).trim() !== ''
+    && tefResumo.autorizacao != null && String(tefResumo.autorizacao).trim() !== ''
+    && !ehPix;
+
   return {
     ...base,
     tef_transacao_id: tefId != null ? Number(tefId) : (base.tef_transacao_id ?? null),
     tef_resumo: tefResumo,
     driver_est: driverEst,
+    elegivel_est_operacional: elegivelOperacional,
+    rota_est_operacional: base.modo_permitido === 'operacional'
+      ? '/api/tef/estorno/iniciar'
+      : null,
     rota_est_tef28: base.modo_permitido === 'tef28_homologacao'
       ? '/api/tef/homologacao-tef28/estorno/iniciar'
       : (rotaPix && base.modo_permitido === 'tef28_devolucao_pix'
@@ -334,7 +382,8 @@ async function carregarVinculoVendaTef({ vendaId, tefTransacaoId }) {
 
   if (tefTransacaoId) {
     tef = await dbGet(
-      `SELECT id, venda_id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente, provedor, criado_em
+      `SELECT id, venda_id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente, provedor,
+              criado_em, reversao_executada, reversao_motivo, reversao_data
        FROM tef_transacoes WHERE id = ?`,
       [Number(tefTransacaoId)]
     );
@@ -351,7 +400,8 @@ async function carregarVinculoVendaTef({ vendaId, tefTransacaoId }) {
 
   if (!tef && venda?.tef_transacao_id) {
     tef = await dbGet(
-      `SELECT id, venda_id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente, provedor, criado_em
+      `SELECT id, venda_id, status, valor, tipo, nsu, autorizacao, bandeira, adquirente, provedor,
+              criado_em, reversao_executada, reversao_motivo, reversao_data
        FROM tef_transacoes WHERE id = ?`,
       [Number(venda.tef_transacao_id)]
     );
@@ -612,18 +662,286 @@ async function iniciarEstornoPdv(body = {}, ctx = {}) {
     };
   }
 
-  // Flag true (futuro): ainda não implementar DLL nesta sprint — recusar por segurança.
-  return {
-    sucesso: false,
-    cancelConfirmed: false,
-    estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
-    estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
-    codigo: 'DESTAXA_EST_REAL_NAO_IMPLEMENTADO_NESTA_SPRINT',
-    mensagem: 'Flag comercial ligada, mas execução real EST não está liberada nesta sprint TEF-25.',
-    gate,
-    dll_chamada: false,
-    venda_cancelada: false
-  };
+  // Caminho operacional/comercial: EST Destaxa real sem sessão TEF-28 / GO TEF-37.
+  if (body.confirmar_operador !== true) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+      codigo: 'DESTAXA_EST_CONFIRMACAO_OPERADOR_OBRIGATORIA',
+      mensagem: 'Confirmação explícita do operador é obrigatória antes do EST operacional.',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false
+    };
+  }
+
+  const { venda, tef } = await carregarVinculoVendaTef({
+    vendaId: body.venda_id,
+    tefTransacaoId: body.tef_transacao_id
+  });
+
+  if (!tef) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_LOCALIZADA,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_LOCALIZADA],
+      codigo: 'DESTAXA_EST_TEF_NAO_LOCALIZADA',
+      mensagem: 'TEF original não localizada para o EST operacional.',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false
+    };
+  }
+
+  if (Number(tef.reversao_executada) === 1) {
+    return {
+      sucesso: false,
+      cancelConfirmed: true,
+      estado: ESTADOS_PERSISTENTES_EST.JA_REALIZADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.JA_REALIZADO],
+      codigo: 'DESTAXA_EST_JA_REALIZADO',
+      mensagem: 'EST já confirmado nesta TEF (reversao_executada=1) — não iniciar novamente.',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false,
+      tef_transacao_id: tef.id
+    };
+  }
+
+  const statusTef = String(tef.status || '').trim().toLowerCase();
+  if (statusTef !== 'aprovado') {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+      codigo: 'DESTAXA_EST_TEF_NAO_APROVADA',
+      mensagem: `TEF ${tef.id} não está aprovada (status=${tef.status}).`,
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false
+    };
+  }
+
+  if (String(tef.tipo || '').toLowerCase().includes('pix')) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+      codigo: 'DESTAXA_EST_PIX_USE_DEVOLUCAO',
+      mensagem: 'PIX usa devolução oficial (caminho TEF-28 / devolução), não EST cartão operacional.',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false
+    };
+  }
+
+  const avaliacao = avaliarPedidoCancelamento({
+    nsu: body.transacao_nsu || tef.nsu,
+    autorizacao: body.autorizacao || tef.autorizacao,
+    valor: body.transacao_valor != null ? body.transacao_valor : tef.valor,
+    data: body.transacao_data || hojeYmd()
+  });
+  if (!avaliacao.podeExecutarNoProvedor) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+      codigo: avaliacao.codigo || 'DESTAXA_EST_DADOS_INSUFICIENTES',
+      mensagem: avaliacao.mensagem || 'Dados insuficientes para EST operacional (NSU/autorização).',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false,
+      avaliacao
+    };
+  }
+
+  const driverRes = await resolverDriverEstTef28ServerSide(ctx);
+  if (!driverRes.ok || !driverRes.driver) {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+      codigo: driverRes.codigo || 'DESTAXA_EST_AMBIENTE_SEM_DRIVER',
+      mensagem: driverRes.mensagem || 'Driver Destaxa indisponível para EST operacional.',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false
+    };
+  }
+
+  const tefManager = require('../TefManager');
+  if (typeof tefManager.executarNoEnvelopeEstHomologacaoTef28 !== 'function') {
+    return {
+      sucesso: false,
+      cancelConfirmed: false,
+      estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+      codigo: 'DESTAXA_EST_ENVELOPE_AUSENTE',
+      mensagem: 'Envelope TefManager para TX_START EST indisponível.',
+      gate,
+      dll_chamada: false,
+      venda_cancelada: false
+    };
+  }
+
+  const vendaIdEst = venda?.id || tef.venda_id;
+  return tefManager.executarNoEnvelopeEstHomologacaoTef28({
+    tefTransacaoId: tef.id,
+    vendaId: vendaIdEst
+  }, async () => {
+    let initClientEst = null;
+    if (driverRes.dll_nativa === true) {
+      const bridgePre = driverRes.bridge;
+      if (!bridgePre || typeof bridgePre.habilitarTransacaoReal !== 'function') {
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+          estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+          codigo: 'DESTAXA_EST_ENABLE_REAL_AUSENTE',
+          mensagem: 'Native Host Bridge sem ENABLE_REAL — EST operacional bloqueado.',
+          gate: statusBloqueioPdv(),
+          dll_chamada: false,
+          venda_cancelada: false
+        };
+      }
+
+      initClientEst = await garantirInitClientDestaxaParaEst(bridgePre, {
+        ambienteTesteHomologacao: ctx.ambienteTesteHomologacao === true,
+        pularVerificacaoVsPague: ctx.pularVerificacaoVsPague === true,
+        sdkDetector: ctx.sdkDetector || null,
+        configClient: ctx.configClient || bridgePre.config || null
+      });
+      if (!initClientEst.ok) {
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+          estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+          codigo: initClientEst.codigo || 'DESTAXA_CLIENT_INIT_FAILED',
+          mensagem: initClientEst.mensagem || 'INIT_CLIENT Destaxa falhou — EST operacional bloqueado.',
+          gate: statusBloqueioPdv(),
+          dll_chamada: false,
+          venda_cancelada: false,
+          init_client: initClientEst
+        };
+      }
+
+      const valorCentavos = tef.valor != null
+        ? Math.round(Number(tef.valor) * 100)
+        : 0;
+      const permitOp = mintPermitEstornoOperacional({
+        valorCentavos,
+        tipoPdv: tef.tipo || 'cartao_debito',
+        tefTransacaoId: tef.id,
+        vendaId: vendaIdEst
+      });
+      const habilitacao = await bridgePre.habilitarTransacaoReal({
+        exceptionalPermit: permitOp
+      });
+      if (!habilitacao || habilitacao.sucesso !== true) {
+        return {
+          sucesso: false,
+          cancelConfirmed: false,
+          estado: ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO,
+          estado_rotulo: ROTULOS_ESTADO_PDV[ESTADOS_PERSISTENTES_EST.NAO_SOLICITADO],
+          codigo: habilitacao?.codigo || 'DESTAXA_EST_ENABLE_REAL_RECUSADO',
+          mensagem: habilitacao?.mensagem || 'ENABLE_REAL recusado para EST operacional.',
+          gate: statusBloqueioPdv(),
+          dll_chamada: false,
+          venda_cancelada: false,
+          init_client: initClientEst,
+          enable_real: habilitacao || null
+        };
+      }
+    }
+
+    const pedido = {
+      transacao_data: body.transacao_data || hojeYmd(),
+      transacao_nsu: tef.nsu,
+      transacao_valor: tef.valor,
+      autorizacao: tef.autorizacao,
+      tef_transacao_id: tef.id,
+      venda_id: vendaIdEst
+    };
+
+    const ciclo = await executarCicloEst(pedido, {
+      permitirSimulacao: false,
+      driver: driverRes.driver,
+      tefOriginal: tef,
+      vendaId: vendaIdEst,
+      nsuEsperado: tef.nsu,
+      valorEsperado: tef.valor,
+      estornoAnteriorNaoResolvido: body.estorno_anterior_nao_resolvido === true
+    });
+
+    if (ciclo.cancelConfirmed === true) {
+      await persistirEstornoFinanceiroConfirmadoNaTef(tef, {
+        motivo: 'EST operacional confirmado (finaliza 0=00)',
+        caminho: 'estorno_operacional'
+      });
+    }
+
+    const dllChamada = driverRes.dll_nativa === true
+      && ciclo.execucaoRealRecusada !== true
+      && Array.isArray(ciclo.passos)
+      && ciclo.passos.length > 0;
+
+    return {
+      sucesso: ciclo.sucesso === true,
+      cancelConfirmed: ciclo.cancelConfirmed === true,
+      estado: ciclo.estado,
+      estado_rotulo: ROTULOS_ESTADO_PDV[ciclo.estado] || ciclo.estado,
+      financialState: ciclo.financialState,
+      codigo: ciclo.codigo,
+      mensagem: ciclo.mensagem,
+      mensagens_client: (ciclo.passos || [])
+        .map((p) => {
+          const m = String(p.saida || '').match(/mensagem=([^;]*)/i);
+          return m ? {
+            api: p.api,
+            codigo: p.codigo,
+            mensagem: m[1],
+            intermediaria: p.codigo === '99',
+            nao_e_aprovacao: p.codigo === '99'
+          } : null;
+        })
+        .filter(Boolean),
+      gate: statusBloqueioPdv({
+        venda_id: vendaIdEst,
+        tef_transacao_id: tef.id,
+        modalidade: tef.tipo
+      }),
+      dll_chamada: dllChamada,
+      dll_chamada_financeira: dllChamada,
+      modo: 'operacional',
+      caminho: 'operacional',
+      autorizacao_seguranca: true,
+      execucao_financeira: true,
+      driver_fonte: driverRes.fonte,
+      venda_cancelada: false,
+      cancelamento_fiscal_automatico: false,
+      tef_transacao_id: tef.id,
+      venda_id: vendaIdEst,
+      vinculo: {
+        tef_transacao_id_original: tef.id,
+        venda_id: vendaIdEst,
+        nsu_original: tef.nsu,
+        autorizacao_original: tef.autorizacao
+      },
+      passos: ciclo.passos,
+      init_client: initClientEst,
+      est_executado: dllChamada,
+      crt_chamada: false
+    };
+  });
 }
 
 function obterTentativaMock(id) {
@@ -1599,12 +1917,16 @@ async function iniciarEstornoHomologacaoTef28(body = {}, ctx = {}) {
       inspecionarGoEstRealTef37
     } = require('./destaxaHomologacaoTef37GoEst');
 
+    const valorGoCentavos = tef && tef.valor != null
+      ? Math.round(Number(tef.valor) * 100)
+      : (elegivel.valorCentavos != null ? Number(elegivel.valorCentavos) : null);
     const goEval = avaliarGoEstRealTef37({
       slotId: elegivel.slotId,
       vendaId: elegivel.vendaId,
       tefTransacaoId: tefId,
       nsu: tef.nsu,
       autorizacao: tef.autorizacao,
+      valorCentavos: valorGoCentavos,
       confirmacao_manual_operador: body.confirmacao_manual_operador === true,
       permitirExecucaoEstRealHarness: ctx.ambienteTesteHomologacao === true
         && ctx.permitirExecucaoEstReal === true
@@ -2562,5 +2884,6 @@ module.exports = {
   limparTentativasMock,
   rejeitarContornoReal,
   gateEstornoRealAtivo,
+  mintPermitEstornoOperacional,
   _memoria: tentativasMockMemoria
 };

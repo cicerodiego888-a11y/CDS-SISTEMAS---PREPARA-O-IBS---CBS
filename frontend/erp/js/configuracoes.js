@@ -1665,6 +1665,9 @@ async function salvarConfiguracoesAvancadas() {
             ativar_midp: $('#cfgAtivarMidp').length
                 ? $('#cfgAtivarMidp').is(':checked')
                 : !!servidorAtual.ativar_midp,
+            pagamento_sequencial_pdv: $('#cfgPagamentoSequencialPdv').length
+                ? $('#cfgPagamentoSequencialPdv').is(':checked')
+                : !!servidorAtual.pagamento_sequencial_pdv,
             imprimir_comprovante_entrega: $('#cfgImpComprovanteEntrega').length
                 ? $('#cfgImpComprovanteEntrega').is(':checked')
                 : servidorAtual.imprimir_comprovante_entrega !== false,

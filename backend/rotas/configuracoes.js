@@ -527,6 +527,22 @@ router.get('/pdv_composicao_itens', (req, res) => {
   });
 });
 
+/** SEQ-02-S1 — feature flag Split Tender / pagamento sequencial (JSON config). */
+router.get('/pagamento_sequencial_pdv', (req, res) => {
+  try {
+    const cfgService = require('../services/configuracaoService');
+    const ativo = typeof cfgService.isPagamentoSequencialPdvAtivado === 'function'
+      ? cfgService.isPagamentoSequencialPdvAtivado()
+      : false;
+    return res.json({
+      ativo: ativo === true,
+      valor: ativo === true ? 'ATIVADO' : 'DESATIVADO'
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Falha ao ler flag.' });
+  }
+});
+
 router.put(
   '/pdv_composicao_itens',
   cfgComposicaoItensPdv.exigirSuperAdminAlteracao,

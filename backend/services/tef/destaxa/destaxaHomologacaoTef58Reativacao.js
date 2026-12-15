@@ -13,7 +13,8 @@ const {
 const tef28 = require('./destaxaHomologacaoTef28Ativacao');
 
 const SPRINT = 'TEF-58';
-const VENDAS_PROIBIDAS_CREDITO = Object.freeze([86, 87, 97, 99]);
+// 97 removido: ID reciclado por venda sequencial nova; par histórico 17+97 segue em PARES.
+const VENDAS_PROIBIDAS_CREDITO = Object.freeze([86, 87, 99]);
 
 function base(extra = {}) {
   return {
@@ -57,11 +58,11 @@ function validarPrecondicoesTef58(snap) {
     };
   }
   for (const id of VENDAS_PROIBIDAS_CREDITO) {
-    if (!tef28.IDS_PROIBIDOS.vendaIds.includes(id)) {
+    if (typeof tef28.ehVendaProibida !== 'function' || !tef28.ehVendaProibida(id)) {
       return {
         ok: false,
         codigo: 'TEF58_IDS_PROIBIDOS_INCOMPLETOS',
-        mensagem: `venda ${id} deveria estar em IDS_PROIBIDOS.`
+        mensagem: `venda ${id} deveria permanecer em abandono vigente (ehVendaProibida).`
       };
     }
   }
@@ -205,7 +206,7 @@ function reativarSessaoHomologacaoTef58(pedido = {}, deps = {}) {
     codigo: null,
     mensagem:
       'TEF-58: sessão TEF-28 reativada; slot crédito livre com permit ISSUED novo. '
-      + 'Crie venda NOVA de crédito com valor positivo válido (≠ 86/87/97/99) e vincule no PDV via TEF-53.',
+      + 'Crie venda NOVA de crédito com valor positivo válido (≠ 86/87/99) e vincule no PDV via TEF-53.',
     encerramento: encerramento && {
       ok: encerramento.ok,
       sessaoAnteriorId: snapAntes.sessao.id,
@@ -231,7 +232,7 @@ function reativarSessaoHomologacaoTef58(pedido = {}, deps = {}) {
       valorCentavos: 100,
       slotId: 'TEF27-CREDITO',
       passos: [
-        'Criar venda NOVA no PDV (cartão crédito, valor positivo válido) — não usar 86, 87, 97 ou 99.',
+        'Criar venda NOVA no PDV (cartão crédito, valor positivo válido) — não usar 86, 87 ou 99.',
         'Na cobrança TEF, autorizar TEF-53 (Sim + confirmação).',
         'O fluxo vinculará automaticamente a venda nova ao slot TEF27-CREDITO (AGUARDANDO_VINCULO → PRONTO_PAGAMENTO).',
         'Somente então o operador inicia o pagamento no pinpad (fora do escopo TEF-58).'

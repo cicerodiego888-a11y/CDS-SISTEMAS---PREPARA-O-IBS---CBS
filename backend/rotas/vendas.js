@@ -38,7 +38,11 @@ const {
 const {
   confirmarPagamentoTef,
   cancelarAguardandoPorRecusa,
-  liberarFormaPagamentoTef
+  liberarFormaPagamentoTef,
+  persistirAguardandoTefSequencial,
+  recomporComposicaoFiscalSequencial,
+  deveBloquearFinalizacaoUnitaria,
+  CODIGO_BLOQUEIO_FINALIZACAO
 } = require('../services/vendas/VendaAguardandoTefService');
 const { devolverParcial } = VendaDevolucaoService;
 const { cancelarVendaPut, cancelarVendaPost } = VendaCancelamentoService;
@@ -591,6 +595,19 @@ router.post('/preco-cadastro', (req, res) => {
 // Sprint 2.2: PDV exige caixa; demais origens reconhecidas sem validarCaixaAberto
 router.post('/', validarCaixaSeOrigemPdv, criarVenda);
 
+// SEQ-02-S2-COR-03 — entrada explícita de persistência sequencial (stamp server-side).
+router.post(
+  '/aguardando-tef-sequencial',
+  validarCaixaSeOrigemPdv,
+  persistirAguardandoTefSequencial
+);
+
+router.post(
+  '/:id/recompor-composicao-sequencial',
+  validarCaixaSeOrigemPdv,
+  recomporComposicaoFiscalSequencial
+);
+
 // Confirma venda aguardando_pagamento com TEF já aprovado (sem nova cobrança).
 router.post('/:id/confirmar-tef', validarCaixaSeOrigemPdv, confirmarPagamentoTef);
 
@@ -632,6 +649,41 @@ router.get('/:id/pagamento-nao-fiscal', async (req, res) => {
 });
 
 router.post('/:id/pagamento-nao-fiscal', validarCaixaAberto, async (req, res) => {
+  const vendaIdGate = Number(req.params.id);
+  // COR-03: composição sequencial com proteção ativa não conclui via NF unitário.
+  if (Number.isInteger(vendaIdGate) && vendaIdGate > 0) {
+    try {
+      const rowStamp = await new Promise((resolve, reject) => {
+        db.get(
+          'SELECT id, status, status_pagamento, idempotency_response_json FROM vendas WHERE id = ?',
+          [vendaIdGate],
+          (err, row) => (err ? reject(err) : resolve(row || null))
+        );
+      });
+      if (rowStamp) {
+        const bloqueio = deveBloquearFinalizacaoUnitaria(rowStamp.idempotency_response_json);
+        if (bloqueio.bloqueado) {
+          const statusPag = String(rowStamp.status_pagamento || '').toLowerCase();
+          const statusVenda = String(rowStamp.status || '').toLowerCase();
+          // Bloqueia se ainda aguarda OU se tentarem usar NF como atalho pós-estado anômalo.
+          if (statusPag === 'aguardando_pagamento' || statusVenda === 'aguardando_pagamento'
+            || statusPag === 'aguardando_nao_fiscal' || statusVenda === 'concluida') {
+            return res.status(409).json({
+              sucesso: false,
+              codigo: bloqueio.codigo || CODIGO_BLOQUEIO_FINALIZACAO,
+              error: bloqueio.mensagem,
+              venda_id: vendaIdGate,
+              composicao_sequencial: true
+            });
+          }
+        }
+      }
+    } catch (errorGate) {
+      console.error('COR-03: falha ao avaliar stamp no pagamento não fiscal:', errorGate);
+      return res.status(500).json({ error: 'Erro ao validar composição sequencial.' });
+    }
+  }
+
   let modoFiscalAtivo;
   try {
     modoFiscalAtivo = await obterModoFiscalGlobal();

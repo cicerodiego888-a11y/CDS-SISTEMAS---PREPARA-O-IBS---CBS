@@ -50,6 +50,22 @@
     const status = lower(data.status);
     const codigo = upper(data.codigo || data.codigo_resposta);
     const mensagem = lower(data.mensagem || data.error || data.mensagem_resposta);
+
+    // Validação fiscal / regras locais: CRT nunca iniciou — pode tentar de novo.
+    if (
+      codigo === 'VALIDACAO_FISCAL_FALHOU'
+      || codigo.indexOf('TEF_CONTEXTO_') === 0
+      || codigo.indexOf('DESTAXA_AMBIENTE_') === 0
+      || /valida[cç][aã]o fiscal falhou/.test(mensagem)
+    ) {
+      return {
+        estado: ESTADOS.NOT_STARTED,
+        podeNovaCobranca: true,
+        preservarEvidencias: false,
+        mensagemChave: 'NAO_INICIADO',
+        detalhes: Array.isArray(data.erros) ? data.erros : null
+      };
+    }
     const aprovado = data.aprovado === true
       || data.sucesso === true
       || status === 'aprovado'

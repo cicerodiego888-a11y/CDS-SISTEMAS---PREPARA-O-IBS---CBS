@@ -1490,6 +1490,937 @@ body:not(.pdv-mode)::before {
   font-weight: 600;
 }
 
+/* SEQ-02-S1 — Recebimento sequencial (Split Tender) */
+/* Sem fade/slide: atalhos e clique disponíveis no instante da abertura */
+#modalPagamentoPDV,
+#modalPagamentoPDV.fade,
+#modalPagamentoPDV .modal-dialog {
+  transition: none !important;
+  transform: none !important;
+}
+
+.pdv-seq-dialog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: min(1120px, calc(100vw - 32px));
+  margin: 12px auto;
+}
+
+.pdv-seq-dialog.modal-dialog-centered {
+  min-height: calc(100vh - 24px);
+}
+
+.pdv-seq-modal-content {
+  position: relative;
+  width: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #f2f4f7;
+  box-shadow: 0 18px 48px rgba(15, 35, 67, 0.24);
+}
+
+/* Painel de valor DENTRO do mesmo modal — evita 2º Bootstrap e escape para ERP */
+.pdv-seq-valor-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.pdv-seq-valor-card {
+  width: min(420px, 100%);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(15, 35, 67, 0.28);
+  padding: 18px 20px 16px;
+}
+
+.pdv-seq-valor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.pdv-seq-valor-header h5 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #123268;
+}
+
+.pdv-seq-valor-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.pdv-seq-valor-card .form-control {
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.pdv-seq-painel-esquerdo {
+  position: relative;
+  min-width: 0;
+  background:
+    linear-gradient(145deg, transparent 0 13%, rgba(255,255,255,.05) 13.2% 22%, transparent 22.2%),
+    linear-gradient(165deg, #15376f 0%, #123268 58%, #102956 100%);
+  color: #fff;
+  padding: 28px 26px 22px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pdv-seq-painel-esquerdo::before {
+  content: "";
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  left: -166px;
+  top: 20px;
+  border: 8px solid rgba(255, 183, 47, .92);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.pdv-seq-layout {
+  display: grid;
+  grid-template-columns: 38% 62%;
+  min-height: min(700px, calc(100vh - 48px));
+  height: min(700px, calc(100vh - 48px));
+}
+
+.pdv-seq-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 70px;
+  border-bottom: 1px solid rgba(255,255,255,.14);
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+
+.pdv-seq-brand-icone {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1.65rem;
+}
+
+.pdv-seq-titulo {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.pdv-seq-subtitulo {
+  color: rgba(255,255,255,.8);
+  font-size: .79rem;
+  margin-top: 3px;
+}
+
+.pdv-seq-metric {
+  border-radius: 13px;
+  padding: 12px 14px;
+}
+
+.pdv-seq-metric small {
+  display: block;
+  font-size: .67rem;
+  font-weight: 700;
+  letter-spacing: .07em;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.pdv-seq-metric small i {
+  margin-right: 5px;
+}
+
+.pdv-seq-metric-total {
+  min-height: 100px;
+  background: rgba(55,126,218,.25);
+  border: 1px solid rgba(255,255,255,.08);
+  margin-bottom: 12px;
+}
+
+.pdv-seq-metric-aberto {
+  min-height: 88px;
+  background: rgba(13,43,98,.62);
+  border: 2px solid #d9a33a;
+  box-shadow: inset 0 0 18px rgba(255,183,47,.04);
+  margin-bottom: 12px;
+}
+
+.pdv-seq-metric-aberto small {
+  color: #ffb72f;
+}
+
+.pdv-seq-metric-valor {
+  font-size: 2.35rem;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.pdv-seq-em-aberto {
+  color: #ffe08a !important;
+}
+
+.pdv-seq-lista-titulo {
+  font-size: .84rem;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+
+.pdv-seq-lista {
+  max-height: 178px;
+  min-height: 104px;
+  overflow-y: auto;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px;
+  padding: 4px 8px;
+}
+
+.pdv-seq-pagamentos {
+  flex: 1 1 auto;
+  min-height: 130px;
+}
+
+.pdv-seq-lista-vazia {
+  color: rgba(255,255,255,.72);
+  font-size: .82rem;
+  padding: 27px 8px;
+  text-align: center;
+}
+
+.pdv-seq-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+  padding: 6px 2px;
+}
+
+.pdv-seq-item:last-child {
+  border-bottom: 0;
+}
+
+.pdv-seq-item-icone {
+  width: 29px;
+  height: 29px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #72d794;
+  font-size: 1rem;
+}
+
+.pdv-seq-item-descricao {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.pdv-seq-item-descricao .fw-semibold {
+  font-size: .78rem;
+}
+
+.pdv-seq-item-status {
+  display: block;
+  margin-top: 3px;
+  color: rgba(255,255,255,.72);
+  font-size: .66rem;
+}
+
+.pdv-seq-item-status span {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #35c86a;
+}
+
+.pdv-seq-item-valor {
+  flex: 0 0 auto;
+  font-size: .78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pdv-seq-indicadores {
+  color: rgba(255,255,255,.76);
+  font-size: .72rem;
+  line-height: 1.3;
+  margin-top: 8px;
+}
+
+.pdv-seq-recuperacao {
+  margin-top: 8px;
+}
+
+.pdv-seq-progress-bar {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.25);
+}
+
+.pdv-seq-progress-bar .progress-bar {
+  border-radius: 999px;
+}
+
+.pdv-seq-progresso {
+  margin-top: 12px;
+}
+
+.pdv-seq-progresso-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  color: rgba(255,255,255,.88);
+  font-size: .75rem;
+}
+
+.pdv-seq-progresso-label strong {
+  color: #fff;
+}
+
+.pdv-seq-painel-direito {
+  min-width: 0;
+  padding: 32px;
+  background: #f3f5f8;
+  display: flex;
+  flex-direction: column;
+}
+
+.pdv-seq-formas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  flex: 1 1 auto;
+  align-content: center;
+}
+
+.pdv-seq-forma-card {
+  min-height: 172px;
+  border: 1px solid #e8ebf0;
+  border-radius: 15px;
+  background: #fff;
+  color: #28364d;
+  box-shadow: 0 5px 16px rgba(24,44,75,.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 12px;
+  position: relative;
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+
+.pdv-seq-forma-card:not(:disabled):hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px rgba(24,44,75,.14);
+}
+
+.pdv-seq-forma-card strong {
+  font-size: 1.02rem;
+  font-weight: 750;
+}
+
+.pdv-seq-forma-icone {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+}
+
+.pdv-seq-forma-dinheiro .pdv-seq-forma-icone { color: #28a745; }
+.pdv-seq-forma-pix .pdv-seq-forma-icone { color: #12a9a0; }
+.pdv-seq-forma-debito .pdv-seq-forma-icone { color: #2672ce; }
+.pdv-seq-forma-credito .pdv-seq-forma-icone { color: #d3a02e; }
+.pdv-seq-forma-prazo .pdv-seq-forma-icone { color: #8852c7; }
+
+.pdv-seq-atalho {
+  min-width: 35px;
+  border-radius: 6px;
+  background: #f1f3f6;
+  color: #526074;
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.pdv-seq-forma-detalhe {
+  max-width: 100%;
+  color: #738096;
+  font-size: .64rem;
+  text-align: center;
+}
+
+.pdv-seq-forma-pix .pdv-seq-atalho {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.pdv-seq-forma-card:disabled {
+  cursor: not-allowed;
+  opacity: .48;
+}
+
+.pdv-seq-forma-oculta {
+  display: none !important;
+}
+
+.pdv-seq-cancelar {
+  width: 100%;
+  min-height: 60px;
+  margin-top: 18px;
+  padding: 10px 16px;
+  border: 1px solid #f3d9dd;
+  border-radius: 12px;
+  background: #fff0f2;
+  color: #bd3445;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.pdv-seq-cancelar > i {
+  font-size: 1.25rem;
+}
+
+.pdv-seq-cancelar strong {
+  font-size: .95rem;
+}
+
+.pdv-seq-cancelar .pdv-seq-atalho {
+  margin-left: auto;
+  background: #ffe2e6;
+  color: #a52c3b;
+}
+
+@media (max-width: 767.98px) {
+  .pdv-seq-dialog {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    margin: 8px auto;
+  }
+
+  .pdv-seq-dialog.modal-dialog-centered {
+    min-height: calc(100vh - 16px);
+  }
+
+  .pdv-seq-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+
+  .pdv-seq-painel-esquerdo {
+    padding: 22px 18px 18px;
+  }
+
+  .pdv-seq-pagamentos {
+    min-height: 0;
+  }
+
+  .pdv-seq-painel-direito {
+    padding: 18px;
+  }
+
+  .pdv-seq-formas-grid {
+    gap: 10px;
+  }
+
+  .pdv-seq-forma-card {
+    min-height: 130px;
+  }
+}
+
+/* VISUAL-01 — visualização demonstrativa do recebimento sequencial */
+.pdv-demo-dialog {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: min(1120px, calc(100vw - 32px));
+  margin: 12px auto;
+}
+
+.pdv-demo-dialog.modal-dialog-centered {
+  min-height: calc(100vh - 24px);
+}
+
+.pdv-demo-modal {
+  border-radius: 22px;
+  overflow: hidden;
+  background: #f5f7fb;
+  box-shadow: 0 18px 48px rgba(15, 35, 67, 0.24);
+}
+
+.pdv-demo-layout {
+  display: grid;
+  grid-template-columns: 38% 62%;
+  min-height: 700px;
+  height: min(700px, calc(100vh - 48px));
+}
+
+.pdv-demo-resumo {
+  position: relative;
+  background:
+    linear-gradient(145deg, transparent 0 13%, rgba(255, 255, 255, 0.05) 13.2% 22%, transparent 22.2%),
+    linear-gradient(165deg, #15376f 0%, #123268 58%, #102956 100%);
+  color: #fff;
+  padding: 30px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pdv-demo-resumo::before {
+  content: "";
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  left: -170px;
+  top: 18px;
+  border: 8px solid rgba(255, 180, 46, 0.95);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.pdv-demo-ambiente {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+  color: #ffb72f;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.9;
+}
+
+.pdv-demo-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 78px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+}
+
+.pdv-demo-brand-icon {
+  width: 52px;
+  height: 52px;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.pdv-demo-brand-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pdv-demo-brand h5 {
+  margin: 0 0 4px;
+  font-size: 1.12rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pdv-demo-brand small {
+  opacity: 0.88;
+  font-size: 0.78rem;
+}
+
+.pdv-demo-metric {
+  margin: 2px 0 14px;
+}
+
+.pdv-demo-metric-total {
+  min-height: 112px;
+  border-radius: 14px;
+  background: rgba(55, 126, 218, 0.26);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 15px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0 0 14px;
+}
+
+.pdv-demo-metric-total small {
+  margin: 0 0 4px 40px;
+  font-size: 0.68rem;
+}
+
+.pdv-demo-metric-total .pdv-demo-metric-row strong {
+  font-size: 2.6rem;
+}
+
+.pdv-demo-metric small {
+  display: block;
+  opacity: 0.88;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  margin-bottom: 4px;
+}
+
+.pdv-demo-metric-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pdv-demo-metric-row strong {
+  font-size: 2.15rem;
+  line-height: 1.05;
+  font-weight: 800;
+}
+
+.pdv-demo-metric-icon {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.pdv-demo-metric-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pdv-demo-metric-open {
+  border: 2px solid #d9a33a;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 0 0 14px;
+  background: rgba(13, 43, 98, 0.62);
+  box-shadow: inset 0 0 18px rgba(255, 183, 47, 0.04);
+}
+
+.pdv-demo-metric-open small {
+  color: #ffb72f;
+  font-size: 0.66rem;
+  margin: 0 0 2px 40px;
+}
+
+.pdv-demo-metric-open strong {
+  color: #ffe08a;
+}
+
+.pdv-demo-pagamentos {
+  margin-top: 2px;
+  flex: 1 1 auto;
+  min-height: 170px;
+}
+
+.pdv-demo-pagamentos > strong {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.pdv-demo-lista {
+  min-height: 116px;
+  max-height: 180px;
+  overflow-y: auto;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 4px 8px;
+}
+
+.pdv-demo-lista-vazia {
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+  padding: 28px 8px;
+  font-size: 0.82rem;
+}
+
+.pdv-demo-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 54px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 2px;
+}
+
+.pdv-demo-item:last-child {
+  border-bottom: 0;
+}
+
+.pdv-demo-item-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.pdv-demo-item-info strong,
+.pdv-demo-item-info small {
+  display: block;
+  line-height: 1.15;
+}
+
+.pdv-demo-item-info strong {
+  font-size: 0.78rem;
+}
+
+.pdv-demo-item-info small {
+  opacity: 0.72;
+  font-size: 0.66rem;
+  margin-top: 3px;
+}
+
+.pdv-demo-item-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.pdv-demo-item-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pdv-demo-item-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.pdv-demo-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #24b24b;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+}
+
+.pdv-demo-remove {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 0.58rem;
+  padding: 2px;
+}
+
+.pdv-demo-miniacao {
+  border: 0;
+  border-radius: 6px;
+  font-size: 0.58rem;
+  padding: 3px 5px;
+  color: #fff;
+}
+
+.pdv-demo-miniacao.success { background: #24b24b; }
+.pdv-demo-miniacao.danger { background: #dc3545; }
+
+.pdv-demo-footer-progress {
+  margin-top: auto;
+}
+
+.pdv-demo-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  margin: 8px 0 6px;
+  font-weight: 700;
+}
+
+.pdv-demo-progress {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.pdv-demo-progress .progress-bar {
+  border-radius: 999px;
+}
+
+.pdv-demo-conteudo {
+  background: #fff;
+  padding: 34px 34px 28px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.pdv-demo-formas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 145px);
+  gap: 16px;
+}
+
+.pdv-demo-forma {
+  min-height: 145px;
+  border: 0;
+  border-radius: 18px;
+  background: #fff;
+  color: #263238;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 8px 20px rgba(36, 50, 75, 0.10);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pdv-demo-forma small {
+  min-width: 42px;
+  border-radius: 7px;
+  background: #edf1f6;
+  color: #4d5b70;
+  text-align: center;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.pdv-demo-forma strong {
+  font-size: 1.28rem;
+  color: #232d3b;
+}
+
+.pdv-demo-forma-icon {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+}
+
+.pdv-demo-forma-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pdv-demo-forma-icon.dinheiro { color: #12a66a; }
+.pdv-demo-forma-icon.pix { color: #10b9c1; }
+.pdv-demo-forma-icon.debito { color: #356fe0; }
+.pdv-demo-forma-icon.credito { color: #f59e0b; }
+.pdv-demo-forma-icon.prazo { color: #7a65dc; }
+
+.pdv-demo-forma:hover,
+.pdv-demo-forma:focus {
+  box-shadow: 0 8px 18px rgba(13, 110, 253, 0.12);
+  transform: translateY(-2px);
+}
+
+.pdv-demo-cancelar {
+  height: 74px;
+  width: 100%;
+  margin-top: 18px;
+  border: 2px solid #ffc0c7;
+  border-radius: 16px;
+  background: #ffe4e7;
+  color: #d91818;
+  display: grid;
+  grid-template-columns: 42px 1fr 52px;
+  align-items: center;
+  padding: 0 18px;
+  font-size: 1.1rem;
+  box-shadow: none;
+}
+
+.pdv-demo-cancelar span {
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.pdv-demo-cancelar strong {
+  text-align: left;
+  font-size: 1.15rem;
+}
+
+.pdv-demo-cancelar small {
+  justify-self: end;
+  min-width: 42px;
+  border-radius: 7px;
+  background: #fff;
+  color: #d91818;
+  padding: 4px 8px;
+  font-weight: 800;
+  text-align: center;
+}
+
+@media (max-width: 991px) {
+  .pdv-demo-layout {
+    grid-template-columns: 38% 62%;
+  }
+
+  .pdv-demo-resumo {
+    padding: 24px;
+  }
+
+  .pdv-demo-formas {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .pdv-demo-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .pdv-demo-resumo {
+    min-height: 260px;
+  }
+
+  .pdv-demo-formas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pdv-demo-footer {
+    align-items: stretch;
+  }
+
+  .pdv-demo-footer span {
+    display: none;
+  }
+}
 
 /* =====================================================
    MODO FISCAL F12 - LINHA VISUAL E FINALIZAÇÃO NFC-e

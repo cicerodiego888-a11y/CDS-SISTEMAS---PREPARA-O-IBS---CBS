@@ -2189,6 +2189,67 @@ class TefManager {
     }));
   }
 
+  /**
+   * Homologação / SEQ-02 — após liberar-forma-tef com tentativa sem NSU/autorização
+   * (nao_realizada, erro, negado, cancelado), remove a trava em memória para permitir
+   * nova autorização. NÃO libera UNKNOWN com evidência financeira.
+   */
+  async liberarTravaAposTentativaSemEfeito(transacaoId) {
+    const id = String(transacaoId || '').trim();
+    if (!id) {
+      return { ok: false, codigo: 'TEF_TRANSACAO_ID_INVALIDO', travaLiberada: false };
+    }
+    let linha = null;
+    try {
+      linha = await this._obterTransacaoPersistida(id);
+    } catch (_) {
+      linha = null;
+    }
+    const status = String(linha && linha.status ? linha.status : '').toLowerCase();
+    const semEvidencia = !String(linha && linha.nsu ? linha.nsu : '').trim()
+      && !String(linha && linha.autorizacao ? linha.autorizacao : '').trim();
+    const statusSeguro = [
+      'nao_realizada',
+      'não_realizada',
+      'erro',
+      'negado',
+      'cancelado',
+      'recusado'
+    ].includes(status);
+    if (linha && (!statusSeguro || !semEvidencia)) {
+      return {
+        ok: false,
+        codigo: 'TEF_TRAVA_NAO_SEGURA',
+        travaLiberada: false,
+        status_tef: status,
+        tem_nsu: Boolean(String(linha.nsu || '').trim()),
+        tem_autorizacao: Boolean(String(linha.autorizacao || '').trim())
+      };
+    }
+    this._pendencias.delete(id);
+    this._emExecucao.delete(id);
+    if (this._liberacoesBootstrapPendentes && typeof this._liberacoesBootstrapPendentes.delete === 'function') {
+      this._liberacoesBootstrapPendentes.delete(id);
+    }
+    if (this._continuidadeCrt && String(this._continuidadeCrt.transacaoId) === id) {
+      this._continuidadeCrt = null;
+    }
+    try {
+      repository.registrarLog(
+        Number(id) || null,
+        'TEF_TRAVA_LIBERADA_SEM_EFEITO',
+        'Trava em memória liberada após tentativa sem NSU/autorização',
+        { transacaoId: id, status_tef: status || null }
+      );
+    } catch (_) { /* best-effort */ }
+    return {
+      ok: true,
+      codigo: 'TEF_TRAVA_LIBERADA',
+      travaLiberada: true,
+      status_tef: status || null
+    };
+  }
+
   listarOperacoesExternasPendentes() {
     if (!this._operacoesExternasRecuperacao) {
       const error = new Error('Marcadores de operações externas ainda não foram recuperados');

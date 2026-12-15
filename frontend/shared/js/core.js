@@ -99,6 +99,13 @@ function ligarAberturaModuloExterno() {
         function (e) {
             e.preventDefault();
             e.stopPropagation();
+            // Recebimento/TEF aberto: não navegar para ERP e perder a venda.
+            if (typeof pdvModalRecebimentoOuTefAberto === 'function' && pdvModalRecebimentoOuTefAberto()) {
+                if (typeof showNotification === 'function') {
+                    showNotification('Conclua ou cancele o recebimento antes de abrir o ERP.', 'warning');
+                }
+                return;
+            }
             const url = this.getAttribute('href');
             const nome = this.getAttribute('data-modulo-externo') || '_blank';
             abrirModuloCdsEmOutraJanela(url, nome);

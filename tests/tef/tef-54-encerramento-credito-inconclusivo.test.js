@@ -294,7 +294,10 @@ async function main() {
     assert.strictEqual(out.tef.statusPosterior, 'nao_realizada');
     assert.strictEqual(out.ledger.ok, true);
     assert.ok(tef28.IDS_PROIBIDOS.tefTransacaoIds.includes(17));
+    // 97 permanece no catálogo histórico / par TEF 17; não no abandono operacional.
     assert.ok(tef28.IDS_PROIBIDOS.vendaIds.includes(97));
+    assert.ok(tef28.IDS_PROIBIDOS.pares.some((p) => p.tefTransacaoId === 17 && p.vendaId === 97));
+    assert.equal(tef28.ehVendaProibida(97), false);
     db.close();
   });
 

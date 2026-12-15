@@ -1,22 +1,22 @@
 {
   "schema": "cds-electron-build-manifest/v1",
   "versao": "1.0.3",
-  "data": "2026-12-02T10:47:07.148Z",
-  "build": "2026-12-02T10:45:14.061Z",
-  "commit": "dedb2f0",
+  "data": "2026-12-12T01:04:59.475Z",
+  "build": "2026-12-12T00:57:59.956Z",
+  "commit": "f998786",
   "branch": "main",
   "modulo": "erp",
-  "hashAppAsar": "461b00358a2224aef96d9c915b7b6adf5dd14f2b93cffbd8d04fc5cd96376a06",
-  "hashFrontend": "57fb32cbe86ef4647b95d5ecfe44eb7678959f254164a8154a156def56406311",
-  "hashBackend": "78be9cdaf45f2a4689e3c5928f040c44c4c2fe5c96efba57c64df6a2386cbaa0",
-  "hashElectron": "c79a319c014f208e259c882c98ca4a21ec3439aa81769db283d742cb604a816f",
-  "hashGlobal": "cbaa648ac26ab636f028ea955a2626ada0d1a282893989777f5494886fe0bde0",
-  "quantidadeArquivosEmpacotados": 1999,
+  "hashAppAsar": "4afb7dd4e5e3800646860a5682e5e0a18ead73d1bc6f609cb9d7f5df072561ac",
+  "hashFrontend": "54512d6296ba056051e3953ed38e5ca799c10db79855b6785b73a2d8b5d3aed6",
+  "hashBackend": "b76a7c84fad255a852936f6e376114efea10ba5bb1504d0642cc7195d874cb5c",
+  "hashElectron": "feb23a33a70609c91df9e2e09803d6fffe7c18fe351a21776482934aed8cdc05",
+  "hashGlobal": "fb2049d58ef6077ab85d330e469313388256ab446add7398c94145449066c055",
+  "quantidadeArquivosEmpacotados": 2036,
   "modulosPrincipais": {
-    "frontend": 278,
-    "backend": 1691,
+    "frontend": 287,
+    "backend": 1721,
     "electron": 15,
-    "recursos": 15
+    "recursos": 13
   },
   "certificacao": {
     "resultado": "APROVADO",
@@ -35,7 +35,7 @@
       "nfe",
       "muc"
     ],
-    "timestamp": "2026-12-02T10:47:07.148Z"
+    "timestamp": "2026-12-12T01:04:59.475Z"
   },
   "asarPath": "dist/erp/win-unpacked/resources/app.asar"
 }

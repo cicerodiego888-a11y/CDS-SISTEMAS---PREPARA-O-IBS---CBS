@@ -67,10 +67,11 @@ async function main() {
   tef28.configurarCaminhoLedgerParaTeste(ledgerTmp);
   process.env.DESTAXA_REAL_TRANSACTION_ENABLED = '0';
 
-  await test('ids proibidos incluem 99/97 e vendas TEF-58', () => {
+  await test('abandonos vigentes TEF-58 permanecem em ehVendaProibida', () => {
     for (const id of VENDAS_PROIBIDAS_CREDITO) {
-      assert.ok(tef28.IDS_PROIBIDOS.vendaIds.includes(id), `falta ${id}`);
+      assert.ok(tef28.ehVendaProibida(id), `falta abandono vigente ${id}`);
     }
+    assert.equal(tef28.ehVendaProibida(97), false);
   });
 
   await test('recusa sem frase / sem confirmação / gate ON', () => {

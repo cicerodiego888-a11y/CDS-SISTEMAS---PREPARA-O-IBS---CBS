@@ -1,0 +1,174 @@
+﻿======================================
+BANCO OFICIAL EM USO:
+C:\Users\User\AppData\Local\Temp\cds-sistemas-test-db\mercadao.db
+======================================
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"DATABASE_OPENING","startedAt":1796900615329,"pendingSqlOperations":0,"event":"DATABASE_OPENING_START","timestamp":"2026-12-10T11:03:35.330Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":9}
+[CDS-STARTUP] {"stage":"sqlite-open","databaseDurationMs":0,"event":"DATABASE_OPENING","timestamp":"2026-12-10T11:03:35.337Z","startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":10}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"DATABASE_OPENING","startedAt":1796900615329,"endedAt":1796900615488,"durationMs":159,"pendingSqlOperations":0,"databaseOpenMs":151,"openError":false,"event":"DATABASE_OPENING_END","timestamp":"2026-12-10T11:03:35.488Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"DATABASE_OPEN_CALLBACK","startedAt":1796900615488,"pendingSqlOperations":0,"event":"DATABASE_OPEN_CALLBACK_START","timestamp":"2026-12-10T11:03:35.489Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":162}
+Conectado ao banco de dados SQLite
+[CDS-STARTUP] {"stage":"sqlite-open","databaseOpenMs":151,"event":"DATABASE_CONNECTION_OPENED","timestamp":"2026-12-10T11:03:35.490Z","startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":163}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"DATABASE_OPEN_CALLBACK","startedAt":1796900615488,"endedAt":1796900615490,"durationMs":2,"pendingSqlOperations":0,"databaseOpenMs":151,"event":"DATABASE_OPEN_CALLBACK_END","timestamp":"2026-12-10T11:03:35.490Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"PRAGMA","startedAt":1796900615491,"pendingSqlOperations":0,"event":"PRAGMA_START","timestamp":"2026-12-10T11:03:35.491Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":164}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"PRAGMA","startedAt":1796900615491,"endedAt":1796900615505,"durationMs":14,"pendingSqlOperations":1,"ok":true,"pragmaCount":3,"event":"PRAGMA_END","timestamp":"2026-12-10T11:03:35.505Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"MIGRATION","startedAt":1796900615509,"pendingSqlOperations":1,"event":"MIGRATION_START","timestamp":"2026-12-10T11:03:35.509Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":182}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"MIGRATION","startedAt":1796900615509,"endedAt":1796900615807,"durationMs":298,"pendingSqlOperations":557,"event":"MIGRATION_END","timestamp":"2026-12-10T11:03:35.807Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"SEED","startedAt":1796900615808,"pendingSqlOperations":557,"event":"SEED_START","timestamp":"2026-12-10T11:03:35.808Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":481}
+Verificação das configurações padrão iniciada
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"SEED","startedAt":1796900615808,"endedAt":1796900615854,"durationMs":46,"pendingSqlOperations":660,"event":"SEED_END","timestamp":"2026-12-10T11:03:35.854Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"CATEGORY_NORMALIZATION","startedAt":1796900615854,"pendingSqlOperations":660,"event":"CATEGORY_NORMALIZATION_START","timestamp":"2026-12-10T11:03:35.854Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":527}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"F12_POLICY","startedAt":1796900615855,"pendingSqlOperations":662,"event":"F12_POLICY_START","timestamp":"2026-12-10T11:03:35.855Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":529}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"DATABASE_CHECK","startedAt":1796900615857,"pendingSqlOperations":664,"event":"DATABASE_CHECK_START","timestamp":"2026-12-10T11:03:35.857Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":530}
+Tabela licenca criada/verificada
+Tabela licenca_historico criada/verificada
+Tabela licenca_logs criada/verificada
+Tabela licenca_execucao criada/verificada
+Tabela promocoes_sugestoes criada/verificada
+Tabela promocoes criada/verificada
+Tabela produtos_lotes criada/verificada
+Tabela venda_lotes criada/verificada
+Tabela produtos_ajustes_estoque criada/verificada
+Tabela movimentos_transferencia_saldos criada/verificada
+Tabela pedido_estoque_reservas criada/verificada
+Tabela auditoria_pedido_estoque_fiscal criada/verificada
+Tabela configuracoes_validade criada/verificada
+Tabela categorias criada/verificada
+Tabela subcategorias criada/verificada
+Tabela fornecedores criada/verificada
+Tabela marcas criada/verificada
+Tabela produtos criada/verificada
+Tabela produto_atacado criada/verificada
+[MIP] Tabela produto_identificadores criada/verificada
+Tabela produto_imagens criada/verificada
+Tabela produto_embalagens criada/verificada
+Tabela clientes criada/verificada
+Tabela compras criada/verificada
+Tabela compras_itens criada/verificada
+Tabela compras_devolucoes criada/verificada
+Tabela vendas_devolucoes criada/verificada
+Tabela vendas criada/verificada
+Tabela auditoria_alertas criada/verificada
+Tabela vendas_itens criada/verificada
+Tabela venda_pagamentos criada/verificada
+Tabela financeiro criada/verificada
+Tabela contas_receber criada/verificada
+Tabela contas_receber_pagamentos criada/verificada
+Tabela produtos_preco_historico criada/verificada
+Tabela venda_recebimentos criada/verificada
+Tabela venda_estoque_reservas criada/verificada
+Tabela usuarios criada/verificada
+Tabela usuario_permissoes criada/verificada
+Tabela vendas_canceladas criada/verificada
+Tabela nfce_notas criada/verificada
+Tabela nfce_numeros_ocupados_sefaz criada/verificada
+Tabela notas_recebidas criada/verificada
+Tabela notas_recebidas_dfe criada/verificada
+Tabela central_entradas_documentos criada/verificada
+Tabela central_entradas_historico criada/verificada
+Tabela central_entradas_revisao_sessoes criada/verificada
+Tabela central_entradas_revisao_itens criada/verificada
+Tabela central_entradas_nsu criada/verificada
+Tabela central_entradas_config criada/verificada
+Tabela central_entradas_eventos criada/verificada
+Tabela dfe_auditoria criada/verificada
+Tabela central_entradas_notificacoes criada/verificada
+Tabela configuracoes criada/verificada
+Tabela miip_decisoes criada/verificada
+Tabela miip_associacoes criada/verificada
+Tabela miip_sinonimos criada/verificada
+Tabela miip_estatisticas criada/verificada
+Tabela miip_configuracoes criada/verificada
+Tabela equipamentos_drivers criada/verificada
+Tabela equipamentos criada/verificada
+Tabela equipamentos_configuracoes criada/verificada
+Tabela equipamentos_logs criada/verificada
+Tabela equipamentos_eventos criada/verificada
+Tabela equipamentos_fila criada/verificada
+Tabela produto_balanca_sync_log criada/verificada
+Tabela equipamentos_mgv6_exports criada/verificada
+Tabela pedidos criada/verificada
+Tabela pedidos_itens criada/verificada
+Tabela nfe_notas criada/verificada
+Tabela nfe_cce_eventos criada/verificada
+Tabela nfe_operacional_logs criada/verificada
+Alteração aplicada em vendas_itens: CREATE TRIGGER IF NOT EXISTS trg_vendas_itens_custo_historico
+     AFTER INSERT ON vendas_itens
+     FOR EACH ROW
+     WHEN NEW.custo_unitario IS NULL
+     BEGIN
+       UPDATE vendas_itens
+          SET custo_unitario = COALESCE(
+            (SELECT preco_compra FROM produtos WHERE id = NEW.produto_id),
+            0
+          )
+        WHERE id = NEW.id;
+     END
+Alteração aplicada em vendas_devolucoes: CREATE INDEX IF NOT EXISTS idx_vendas_devolucoes_item ON vendas_devolucoes(venda_item_id)
+Alteração aplicada em vendas: CREATE INDEX IF NOT EXISTS idx_vendas_pedido_id ON vendas(pedido_id)
+Alteração aplicada em vendas: CREATE INDEX IF NOT EXISTS idx_vendas_origem ON vendas(origem)
+Alteração aplicada em vendas: CREATE INDEX IF NOT EXISTS idx_vendas_data_venda ON vendas(data_venda)
+Alteração aplicada em vendas: CREATE INDEX IF NOT EXISTS idx_vendas_data_calendario ON vendas(date(data_venda))
+Alteração aplicada em vendas: CREATE INDEX IF NOT EXISTS idx_vendas_tipo_status_entrega ON vendas(tipo_venda, status_entrega)
+Alteração aplicada em vendas: CREATE INDEX IF NOT EXISTS idx_vendas_tipo_prestacao ON vendas(tipo_venda, prestacao_realizada, status_venda)
+Alteração aplicada em venda_estoque_reservas: CREATE INDEX IF NOT EXISTS idx_reservas_venda_status ON venda_estoque_reservas(venda_id, status)
+Alteração aplicada em venda_estoque_reservas: CREATE INDEX IF NOT EXISTS idx_reservas_produto_status ON venda_estoque_reservas(produto_id, status)
+Alteração aplicada em auditoria: CREATE INDEX IF NOT EXISTS idx_auditoria_modulo_ref ON auditoria(modulo, referencia_id)
+Alteração aplicada em central_entradas_eventos: CREATE UNIQUE INDEX IF NOT EXISTS idx_central_eventos_manif_aceita
+     ON central_entradas_eventos(documento_id)
+     WHERE tipo = 'MANIFESTACAO_ACEITA' AND documento_id IS NOT NULL
+Alteração aplicada em central_entradas_eventos: CREATE UNIQUE INDEX IF NOT EXISTS idx_central_eventos_manif_claim
+     ON central_entradas_eventos(documento_id)
+     WHERE tipo = 'MANIFESTACAO_CLAIM' AND documento_id IS NOT NULL
+Alteração aplicada em central_entradas_eventos: CREATE UNIQUE INDEX IF NOT EXISTS idx_central_eventos_parser_unico
+     ON central_entradas_eventos(documento_id)
+     WHERE tipo = 'PARSER_CONCLUIDO' AND documento_id IS NOT NULL
+Alteração aplicada em central_entradas_eventos: CREATE UNIQUE INDEX IF NOT EXISTS idx_central_eventos_miip_unico
+     ON central_entradas_eventos(documento_id)
+     WHERE tipo = 'MIIP_CONCLUIDO' AND documento_id IS NOT NULL
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"CATEGORY_NORMALIZATION","startedAt":1796900615854,"endedAt":1796900616268,"durationMs":414,"pendingSqlOperations":58,"produtosAlterados":0,"event":"CATEGORY_NORMALIZATION_END","timestamp":"2026-12-10T11:03:36.268Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+Coluna f12_ativo já existe em caixas
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"DATABASE_CHECK","startedAt":1796900615857,"endedAt":1796900616272,"durationMs":415,"pendingSqlOperations":57,"ok":true,"event":"DATABASE_CHECK_END","timestamp":"2026-12-10T11:03:36.272Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"SQL_TRACKER_DRAIN","startedAt":1796900616272,"pendingSqlOperations":57,"event":"SQL_TRACKER_DRAIN_START","timestamp":"2026-12-10T11:03:36.272Z","pid":9656,"station":"DESKTOP-0S2VI75","durationMs":946}
+Tabela produto_embalagem_historico criada/verificada
+Alteração aplicada em vendas_itens: CREATE INDEX IF NOT EXISTS idx_vendas_itens_venda ON vendas_itens(venda_id)
+Alteração aplicada em vendas: CREATE UNIQUE INDEX IF NOT EXISTS idx_vendas_idempotency_key
+     ON vendas(idempotency_key)
+     WHERE idempotency_key IS NOT NULL
+Alteração aplicada em tef_transacoes: CREATE UNIQUE INDEX IF NOT EXISTS idx_tef_transacoes_idempotency_key ON tef_transacoes(idempotency_key) WHERE idempotency_key IS NOT NULL
+[MUC RC2] Schema garantido (apresentações + compras + auditoria + aprendizado)
+[CDS-STARTUP] {"startupId":"268a9159-1902-415e-905f-c9f4b2c161c8","stage":"SQL_TRACKER_DRAIN","startedAt":1796900616272,"endedAt":1796900616382,"durationMs":110,"pendingSqlOperations":10,"errorCode":"SQLITE_CONSTRAINT","errorMessage":"SQLITE_CONSTRAINT: FOREIGN KEY constraint failed","databaseDurationMs":1053,"error":{"name":"Error","message":"SQLITE_CONSTRAINT: FOREIGN KEY constraint failed","code":"SQLITE_CONSTRAINT","stage":"SQL_TRACKER_DRAIN"},"event":"DATABASE_ERROR","timestamp":"2026-12-10T11:03:36.382Z","pid":9656,"station":"DESKTOP-0S2VI75"}
+{
+  "ok": false,
+  "cases": [],
+  "colunas_vendas": [
+    {
+      "c": "id",
+      "existe": true
+    },
+    {
+      "c": "terminal_id",
+      "existe": true
+    },
+    {
+      "c": "caixa_sessao_id",
+      "existe": true
+    },
+    {
+      "c": "operador_id",
+      "existe": true
+    },
+    {
+      "c": "empresa_id",
+      "existe": false
+    },
+    {
+      "c": "unidade_id",
+      "existe": false
+    },
+    {
+      "c": "filial_id",
+      "existe": false
+    }
+  ],
+  "error": "Error: SQLITE_CONSTRAINT: FOREIGN KEY constraint failed"
+}

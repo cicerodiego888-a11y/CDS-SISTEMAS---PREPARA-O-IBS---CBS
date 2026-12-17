@@ -85,7 +85,8 @@ const VARIAVEIS_AMBIENTE_NATIVOHOST = Object.freeze([
   'NODE_ENV',
   'DESTAXA_NATIVE_HOST_TEST_MODE',
   'DESTAXA_NATIVE_HOST_TRIPWIRE',
-  'DESTAXA_REAL_TRANSACTION_ENABLED'
+  'DESTAXA_REAL_TRANSACTION_ENABLED',
+  'DESTAXA_HOMOLOGACAO_DIA'
 ]);
 
 function obterVariavelAmbiente(ambiente, nome) {
@@ -114,6 +115,8 @@ function criarAmbienteNativeHost(ambienteBase, ambienteExtra, chavePublica) {
   // MRT-50.67 — estado efetivo do gate enviado explicitamente (somente "1" ou "0")
   env.DESTAXA_REAL_TRANSACTION_ENABLED =
     obterVariavelAmbiente(env, 'DESTAXA_REAL_TRANSACTION_ENABLED') === '1' ? '1' : '0';
+  const hmlDiaHost = String(obterVariavelAmbiente(env, 'DESTAXA_HOMOLOGACAO_DIA') || '').trim();
+  if (hmlDiaHost) env.DESTAXA_HOMOLOGACAO_DIA = hmlDiaHost;
   env.DESTAXA_RECONCILIATION_PUBLIC_KEY = String(chavePublica || '');
   env.DESTAXA_OBSERVABILITY_LOG_PATH = destaxaLogger.obterArquivoAuditoria();
   return env;

@@ -15,6 +15,7 @@ const {
   transacaoRealHabilitada,
   criarErro
 } = require('./destaxaConstantes');
+const { homologacaoDiaHabilitada } = require('./destaxaHomologacaoDia');
 const {
   buildTransactionInput,
   buildContinuaInput,
@@ -291,9 +292,15 @@ class DestaxaTransacaoOrquestrador {
         && (op === 'CRT' || op === 'PIX' || op === 'EST')
       );
       const opPermitidaPorEstOperacional = Boolean(permitEstOperacional && op === 'EST');
+      const permitHmlDia = permitExc && permitExc.homologacaoDia === true ? permitExc : null;
+      const opPermitidaPorHomologacaoDia = Boolean(
+        (homologacaoDiaHabilitada() || permitHmlDia)
+        && (op === 'CRT' || op === 'PIX' || op === 'EST')
+      );
       if (!OPERACOES_REAIS_PERMITIDAS.includes(op)
         && !opPermitidaPorTef28
-        && !opPermitidaPorEstOperacional) {
+        && !opPermitidaPorEstOperacional
+        && !opPermitidaPorHomologacaoDia) {
         return this._falha(
           ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
           `Operação real ${op || '(vazia)'} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`

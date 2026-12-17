@@ -429,8 +429,28 @@ function resolverIdTermPagDetPag(pagamento = {}, tef = null) {
   return id.slice(0, 40);
 }
 
+function cnpjCredenciadoraInformado(tef, ehPix) {
+  if (!tef) return null;
+  const bruto = ehPix
+    ? (tef.cnpj_credenciadora || tef.cnpjCredenciadora || tef.cnpj_instituicao || '')
+    : (tef.cnpj_credenciadora || tef.cnpjCredenciadora || '');
+  const digitos = onlyDigits(bruto);
+  return digitos.length === 14 ? digitos : null;
+}
+
+function cnpjCredenciadoraDaMesmaVenda(pagamentos) {
+  for (const pagamento of pagamentos || []) {
+    const cnpj = cnpjCredenciadoraInformado(resolverTefPagamento(pagamento), false);
+    if (cnpj) return cnpj;
+  }
+  return null;
+}
+
 function montarPagamentos(pagamentos, _dadosVenda = {}, vTroco = 0, contexto = {}) {
   let xml = '<pag>';
+  // Mesma venda, mesma credenciadora: o primeiro cartão pode ter sido gravado
+  // sem transacao_rede_cnpj. Usa o CNPJ já capturado em outro pagamento do documento.
+  const cnpjCartaoDaVenda = cnpjCredenciadoraDaMesmaVenda(pagamentos);
 
   pagamentos.forEach(p => {
     const formaPagamento = p.forma_pagamento || p.tipo || '';
@@ -467,18 +487,11 @@ function montarPagamentos(pagamentos, _dadosVenda = {}, vTroco = 0, contexto = {
       // Não inventar CNPJ: só emitir se houver dado real.
       let cnpjInstituicao;
       if (ehPix) {
-        cnpjInstituicao = onlyDigits(
-          (tef && tef.cnpj_credenciadora) ||
-          (tef && tef.cnpjCredenciadora) ||
-          (tef && tef.cnpj_instituicao) ||
-          ''
-        );
+        cnpjInstituicao = cnpjCredenciadoraInformado(tef, true) || '';
       } else {
-        cnpjInstituicao = onlyDigits(
-          (tef && tef.cnpj_credenciadora) ||
-          (tef && tef.cnpjCredenciadora) ||
-          ''
-        );
+        cnpjInstituicao = cnpjCredenciadoraInformado(tef, false)
+          || cnpjCartaoDaVenda
+          || '';
       }
 
       if (cnpjInstituicao && cnpjInstituicao.length === 14) {

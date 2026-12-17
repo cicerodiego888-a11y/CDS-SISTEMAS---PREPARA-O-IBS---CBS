@@ -39,6 +39,18 @@ try {
   console.warn('[TEF] Falha ao sincronizar gate financeiro do User:', erroSyncGate.message);
 }
 
+// Dia de homologação Destaxa: libera CRT/PIX/EST sem sessão TEF-28.
+// DESTAXA_HOMOLOGACAO_DIA=0 desliga. Não liga DESTAXA_REAL_TRANSACTION_ENABLED.
+try {
+  const atual = String(process.env.DESTAXA_HOMOLOGACAO_DIA || '').trim();
+  if (!atual) process.env.DESTAXA_HOMOLOGACAO_DIA = '1';
+  if (String(process.env.DESTAXA_HOMOLOGACAO_DIA).trim() === '1') {
+    console.info('[TEF] Homologação dia Destaxa ATIVA (CRT/PIX/EST sem slot TEF-28).');
+  }
+} catch (erroHmlDia) {
+  console.warn('[TEF] Falha ao aplicar homologação dia:', erroHmlDia.message);
+}
+
 delete process.env.TEF_ENCRYPTION_KEY;
 
 const {

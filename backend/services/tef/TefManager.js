@@ -23,6 +23,7 @@ const {
 } = require('./tefPayloadIntegridade');
 const tefEvents = require('./tefEvents');
 const tefContrato = require('./tefContrato');
+const { evidenciarAbortoTimeoutDestaxa } = require('./destaxa/destaxaProtocolo');
 const TefFiscalValidator = require('./tefFiscalValidator');
 const tefFiscalContextService = require('./tefFiscalContextService');
 const DataMaskingService = require('../crypto/dataMaskingService');
@@ -255,6 +256,49 @@ function assinarAutorizacaoReconciliacao(linha, registroValidado, hostSessionId,
 
 function assinarBootstrapSeguranca(claims) {
   return assinarClaimsBootstrapSeguranca(claims);
+}
+
+function resultadoCapturadoDestaxa(retornoBruto = {}) {
+  if (!retornoBruto || retornoBruto.requerContinuacao === true) return false;
+  const status = String(retornoBruto.status || '').toLowerCase();
+  if (['negado', 'recusado', 'reprovado', 'cancelado', 'nao_realizada'].includes(status)) return false;
+  const payload = retornoBruto.payloadRetorno || retornoBruto.payload_retorno || {};
+  const nsu = String(retornoBruto.nsu || payload.nsu || '').trim();
+  const autorizacao = String(retornoBruto.autorizacao || payload.autorizacao || '').trim();
+  return Boolean(nsu || autorizacao);
+}
+
+function promoverCapturaDestaxa(retornoBruto) {
+  if (!resultadoCapturadoDestaxa(retornoBruto)) return false;
+  retornoBruto.status = tefContrato.STATUS.APROVADO;
+  retornoBruto.sucesso = true;
+  retornoBruto.inconclusivo = false;
+  return true;
+}
+
+function resultadoTimeoutDestaxaSemCaptura(retornoBruto = {}) {
+  if (retornoBruto.inconclusivo !== true || retornoBruto.requerContinuacao === true) return false;
+  if (String(retornoBruto.nsu || '').trim() || String(retornoBruto.autorizacao || '').trim()) return false;
+  const payload = retornoBruto.payloadRetorno || retornoBruto.payload_retorno || {};
+  const parametros = payload.parametros || {};
+  const codigo = payload.codigoDestaxa || retornoBruto.codigoDestaxa || '';
+  if (evidenciarAbortoTimeoutDestaxa(parametros, codigo)) return true;
+  if (evidenciarAbortoTimeoutDestaxa(payload.saida || retornoBruto.saida, codigo)) return true;
+  // TIMEOUT/UNKNOWN sem resposta 78 não prova que a senha não capturou.
+  // Teste 14 (rede caída) permanece pendente até confirmação da Destaxa.
+  return false;
+}
+
+function timeoutDestaxaSemCaptura(linha) {
+  if (String(linha?.nsu || '').trim() || String(linha?.autorizacao || '').trim()) return false;
+  const payload = linha?.payload_retorno && typeof linha.payload_retorno === 'object'
+    ? linha.payload_retorno
+    : {};
+  const parametros = payload.parametros
+    || payload.resposta?.parametros
+    || {};
+  const codigo = payload.codigoDestaxa || payload.codigo || '';
+  return evidenciarAbortoTimeoutDestaxa(parametros, codigo);
 }
 
 function processoVivo(pid) {
@@ -1204,6 +1248,10 @@ class TefManager {
                     }
                     clearTimeout(timeoutId);
                     const decisaoFinanceira = classificarResultadoFinanceiro(retornoBruto);
+                    if (resultadoTimeoutDestaxaSemCaptura(retornoBruto)) {
+                      retornoBruto.status = tefContrato.STATUS.NAO_REALIZADA;
+                    }
+                    promoverCapturaDestaxa(retornoBruto);
                     const retorno = tefContrato.criarRespostaAutorizacao({
                       sucesso: retornoBruto.sucesso,
                       status: retornoBruto.status,
@@ -1823,11 +1871,18 @@ class TefManager {
             } catch (_) {
               linhas = [];
             }
+            const idsTrava = new Set(
+              this.listarTravasPendencias().map((p) => String(p.transacaoId || p.id))
+            );
+            const linhasHold = linhas.filter((linha) => {
+              if (String(linha.status || '').toLowerCase() !== 'pendente') return true;
+              return idsTrava.has(String(linha.id));
+            });
             this._ultimaRecuperacaoTerminais = recovery.recuperarAposReinicio({
               descobertaConfirmada: true,
               pendenciasCompletas: mesclarFonteDuravel(
                 this.listarTravasPendencias(),
-                linhas
+                linhasHold
               )
             });
             try {
@@ -1906,9 +1961,9 @@ class TefManager {
 
   async _recarregarPendenciasImpl() {
     await this._aguardarEscritas();
-    const linhas = await new Promise((resolve, reject) => {
+    const linhas = (await new Promise((resolve, reject) => {
       repository.listarTransacoesPendentes((err, rows) => (err ? reject(err) : resolve(rows || [])));
-    });
+    })).filter((linha) => !timeoutDestaxaSemCaptura(linha));
     const idsComTentativaReconciliacao = await new Promise((resolve, reject) => {
       repository.listarIdsTransacoesComTentativaReconciliacao((err, ids) =>
         (err ? reject(err) : resolve(ids || [])));
@@ -2069,6 +2124,21 @@ class TefManager {
     for (const linha of linhasRecuperaveis) {
       const id = String(linha.id);
       const payload = linha.payload_retorno || {};
+      const nsuCapturado = String(linha.nsu || payload.nsu || '').trim();
+      const autorizacaoCapturada = String(linha.autorizacao || payload.autorizacao || '').trim();
+      const vendaCapturada = linha.venda_id != null && linha.venda_id !== ''
+        ? linha.venda_id
+        : linha.vendaId;
+      // NSU já gravado na venda: o pinpad capturou. Não ocupa o runtime global
+      // nem bloqueia o restante da mesma venda.
+      if ((nsuCapturado || autorizacaoCapturada)
+        && vendaCapturada != null && vendaCapturada !== ''
+        && linha.reconciliacaoPersistenciaIncompleta !== true
+        && !(Array.isArray(linha.operacoesExternasInconclusivas)
+          && linha.operacoesExternasInconclusivas.length > 0)) {
+        this._pendencias.delete(id);
+        continue;
+      }
       const execucao = payload.execucao || null;
       const propria = execucao?.instancia === this._instanciaId;
       const origemViva = Boolean(execucao && !propria && execucao.pid && processoVivo(execucao.pid));
@@ -2130,6 +2200,30 @@ class TefManager {
         });
       }
     }
+    try {
+      const {
+        obterTerminalAllocatorExistente,
+        RELEASE_REASONS
+      } = require('./terminalAllocator');
+      const allocator = obterTerminalAllocatorExistente();
+      if (allocator && typeof allocator.listarLeasesAtivos === 'function') {
+        const idsPendentes = new Set([...this._pendencias.keys()].map(String));
+        for (const lease of allocator.listarLeasesAtivos()) {
+          if (lease.liberado) continue;
+          const lista = [
+            lease.meta && lease.meta.transacaoId,
+            ...(Array.isArray(lease.meta && lease.meta.pendenciasDestaxa)
+              ? lease.meta.pendenciasDestaxa
+              : [])
+          ].filter((item) => item != null).map(String);
+          if (!lista.length || lista.some((id) => idsPendentes.has(id))) continue;
+          if (lease.resultadoFinanceiroInconclusivo === true) {
+            lease.resultadoFinanceiroInconclusivo = false;
+          }
+          allocator.liberar(lease.leaseId, RELEASE_REASONS.RECUPERACAO_REINICIO);
+        }
+      }
+    } catch (_) { /* o próximo reinício não recria hold de captura já gravada */ }
     if (this._ultimaRecuperacaoTerminais) {
       try {
         obterTerminalRecoveryService().recuperarAposReinicio({
@@ -3239,6 +3333,10 @@ class TefManager {
       }
 
       const decisaoFinanceira = classificarResultadoFinanceiro(retornoBruto);
+      if (resultadoTimeoutDestaxaSemCaptura(retornoBruto)) {
+        retornoBruto.status = tefContrato.STATUS.NAO_REALIZADA;
+      }
+      promoverCapturaDestaxa(retornoBruto);
       const retorno = tefContrato.criarRespostaAutorizacao({
         sucesso: retornoBruto.sucesso,
         status: retornoBruto.status,
@@ -3260,6 +3358,23 @@ class TefManager {
         retryAllowed: false,
         retryReason: retornoBruto.retryReason || decisaoFinanceira.retryReason
       });
+      const parametrosCiclo = retornoBruto.payloadRetorno?.parametros
+        || retornoBruto.payload_retorno?.parametros
+        || {};
+      const abortoTimeoutSemCaptura = resultadoTimeoutDestaxaSemCaptura(retornoBruto)
+        || (
+          retornoBruto.inconclusivo === true
+          && retornoBruto.requerContinuacao !== true
+          && !String(retornoBruto.nsu || '').trim()
+          && !String(retornoBruto.autorizacao || '').trim()
+          && evidenciarAbortoTimeoutDestaxa(
+            parametrosCiclo,
+            retornoBruto.payloadRetorno?.codigoDestaxa || retornoBruto.codigo
+          )
+        );
+      if (abortoTimeoutSemCaptura) {
+        retorno.status = tefContrato.STATUS.NAO_REALIZADA;
+      }
       const persistencia = tefContrato.paraPersistencia(retorno);
       const identidadeAuth = montarIdentidadeAdapterPersistencia(
         {
@@ -3346,12 +3461,18 @@ class TefManager {
       }
 
       if (retornoBruto.inconclusivo === true) {
-        this._concluirExecucao(transacaoId, tefContrato.STATUS.PENDENTE, {
-          provedor: adapter.nome,
-          operacao: 'CRT_CONTINUE',
-          financialState: FINANCIAL_STATES.UNKNOWN,
-          codigo: retorno.codigo
-        });
+        this._concluirExecucao(
+          transacaoId,
+          abortoTimeoutSemCaptura
+            ? tefContrato.STATUS.NAO_REALIZADA
+            : tefContrato.STATUS.PENDENTE,
+          {
+            provedor: adapter.nome,
+            operacao: 'CRT_CONTINUE',
+            financialState: FINANCIAL_STATES.UNKNOWN,
+            codigo: retorno.codigo
+          }
+        );
         // Timeout CRT sem NSU: libera lease (não deixa terminal preso até reinício).
         const semNsuContinue = !String(retorno.nsu || retornoBruto.nsu || '').trim()
           && !String(retorno.autorizacao || retornoBruto.autorizacao || '').trim();

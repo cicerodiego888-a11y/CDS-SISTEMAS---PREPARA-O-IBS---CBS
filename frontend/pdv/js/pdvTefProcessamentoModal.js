@@ -261,6 +261,15 @@
     return mapa[nome] || nome;
   }
 
+  function elevarSobreRecebimento(el) {
+    if (!el) return;
+    el.style.zIndex = '1080';
+    if (el.parentElement) el.parentElement.appendChild(el);
+    const backs = document.querySelectorAll('.modal-backdrop');
+    const ultimo = backs.length ? backs[backs.length - 1] : null;
+    if (ultimo) ultimo.style.zIndex = '1070';
+  }
+
   function mostrarBootstrap(el) {
     if (root.bootstrap && root.bootstrap.Modal) {
       const instancia = root.bootstrap.Modal.getOrCreateInstance(el, {
@@ -268,10 +277,13 @@
         keyboard: false
       });
       instancia.show();
+      elevarSobreRecebimento(el);
+      setTimeout(() => elevarSobreRecebimento(el), 0);
       return;
     }
     if (typeof $ !== 'undefined' && $.fn && $.fn.modal) {
       $(el).modal({ backdrop: 'static', keyboard: false, show: true });
+      elevarSobreRecebimento(el);
     }
   }
 

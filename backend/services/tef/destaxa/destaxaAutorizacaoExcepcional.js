@@ -563,6 +563,31 @@ function validarPermitExcepcional(permit, {
     }
     return { ok: true, codigo: null, tef28: true };
   }
+  // Dia de homologação Destaxa: CRT/PIX/EST one-shot sem sessão TEF-28.
+  if (permit.homologacaoDia === true) {
+    const tipo = normalizarTipoTef(tipoPdv);
+    const permitidos = (permit.tipoPermitido || []).map((t) => normalizarTipoTef(t));
+    if (!tipo || !permitidos.includes(tipo)) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_AUTORIZACAO_EXCEPCIONAL_INVALIDA,
+        mensagem: 'Permit homologação dia com modalidade divergente'
+      };
+    }
+    const op = String(permit.operacao || '').toUpperCase();
+    const opPedido = String(operacao || '').toUpperCase();
+    const opOk = op === opPedido
+      || (opPedido === 'EST' && (op === 'EST' || op === 'DEVOLUCAO_PIX'))
+      || (op === 'DEVOLUCAO_PIX' && opPedido === 'EST');
+    if (!opOk || !['CRT', 'PIX', 'EST', 'DEVOLUCAO_PIX'].includes(op)) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_AUTORIZACAO_EXCEPCIONAL_INVALIDA,
+        mensagem: 'Permit homologação dia com operação divergente'
+      };
+    }
+    return { ok: true, codigo: null, homologacaoDia: true };
+  }
   // Estorno operacional CDS (sem sessão TEF-28): EST one-shot com modalidade da TEF original.
   if (permit.estornoOperacional === true || permit.comercialEst === true) {
     const tipo = normalizarTipoTef(tipoPdv);

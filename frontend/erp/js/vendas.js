@@ -139,7 +139,7 @@ function renderVendas(vendas) {
                                     <td>${escapeHtml(v.cliente_nome || 'Não informado')}</td>
                                     <td>${formatCurrency(v.total)}</td>
                                     <td class="historico-venda-forma">${typeof montarHtmlPagamentosHistoricoVenda === 'function' ? montarHtmlPagamentosHistoricoVenda(v) : rotuloFormaPagamento(v.forma_pagamento)}</td>
-                                    <td>${rotuloStatusVenda(v.status)}</td>
+                                    <td>${rotuloStatusVenda(v.status)}${typeof montarBadgeEstornoHistorico === 'function' ? montarBadgeEstornoHistorico(v) : ''}</td>
                                     <td class="historico-venda-acoes-col">${montarHtmlAcoesHistoricoVenda(v)}</td>
                                 </tr>
                             `).join('') || '<tr><td colspan="8" class="text-center">Nenhuma venda encontrada.</td></tr>'}
@@ -239,7 +239,7 @@ function showVendaModal(venda) {
                         <div class="row mb-3">
                             <div class="col-sm-4"><strong>Total:</strong> ${typeof montarHtmlTotalHistoricoVenda === 'function' ? montarHtmlTotalHistoricoVenda(venda, totalExibido) : formatCurrency(totalExibido)}</div>
                             ${f12Fiscal ? '' : `<div class="col-sm-4"><strong>Desconto:</strong> ${formatCurrency(venda.desconto)}</div>`}
-                            <div class="col-sm-4"><strong>Status:</strong> ${rotuloStatusVenda(venda.status)}</div>
+                            <div class="col-sm-4"><strong>Status:</strong> ${rotuloStatusVenda(venda.status)}${typeof montarBadgeEstornoHistorico === 'function' ? montarBadgeEstornoHistorico(venda) : ''}</div>
                         </div>
                         <div class="row mb-3">
                             <div class="col-12 venda-detalhe-pagamentos">

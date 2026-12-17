@@ -26,6 +26,7 @@ const {
   CICLO_EST_ERROS,
   executarCicloEst
 } = require('./destaxaEstCicloOrquestracao');
+const { homologacaoDiaHabilitada } = require('./destaxaHomologacaoDia');
 
 /** Tentativas mock em memória (teste/UI) — não grava banco oficial. */
 const tentativasMockMemoria = new Map();
@@ -173,8 +174,10 @@ function statusBloqueioPdv(opcoes = {}) {
     modalidade
   });
 
+  const hmlDiaMenu = homologacaoDiaHabilitada() === true;
   // TEF-28 (homolog) tem prioridade quando autorizado; senão caminho operacional diário.
-  const caminhoTef28 = menuTef28.autorizadoTef28 === true;
+  // Dia de homologação: EST/PIX pelo PDV sem sessão/slot TEF-28.
+  const caminhoTef28 = !hmlDiaMenu && menuTef28.autorizadoTef28 === true;
   const caminhoPix = menuTef28.caminho === 'tef28_devolucao_pix'
     || diagnostico.modalidade === 'pix'
     || String(modalidade || '').toLowerCase().includes('pix');
@@ -345,19 +348,23 @@ async function montarStatusEstornoPdvCompleto(opcoes = {}) {
     || String(tefResumo?.tipo || '').toLowerCase().includes('pix');
   const tipoTefLower = String(tefResumo?.tipo || '').toLowerCase();
   const ehPix = tipoTefLower.includes('pix');
+  const hmlDia = homologacaoDiaHabilitada() === true;
+  const nsuOk = tefResumo?.nsu != null && String(tefResumo.nsu).trim() !== '';
+  const autOk = tefResumo?.autorizacao != null && String(tefResumo.autorizacao).trim() !== '';
   const elegivelOperacional = base.modo_permitido === 'operacional'
     && tefResumo != null
     && tefResumo.reversao_executada !== true
     && String(tefResumo.status || '').toLowerCase() === 'aprovado'
-    && tefResumo.nsu != null && String(tefResumo.nsu).trim() !== ''
-    && tefResumo.autorizacao != null && String(tefResumo.autorizacao).trim() !== ''
-    && !ehPix;
+    && nsuOk
+    && (hmlDia ? true : autOk)
+    && (!ehPix || hmlDia);
 
   return {
     ...base,
     tef_transacao_id: tefId != null ? Number(tefId) : (base.tef_transacao_id ?? null),
     tef_resumo: tefResumo,
     driver_est: driverEst,
+    homologacaoDia: hmlDia,
     elegivel_est_operacional: elegivelOperacional,
     rota_est_operacional: base.modo_permitido === 'operacional'
       ? '/api/tef/estorno/iniciar'
@@ -727,7 +734,7 @@ async function iniciarEstornoPdv(body = {}, ctx = {}) {
     };
   }
 
-  if (String(tef.tipo || '').toLowerCase().includes('pix')) {
+  if (String(tef.tipo || '').toLowerCase().includes('pix') && !homologacaoDiaHabilitada()) {
     return {
       sucesso: false,
       cancelConfirmed: false,
@@ -741,9 +748,12 @@ async function iniciarEstornoPdv(body = {}, ctx = {}) {
     };
   }
 
+  const ehPixTef = String(tef.tipo || '').toLowerCase().includes('pix');
+  const autorizacaoEst = body.autorizacao || tef.autorizacao
+    || ((homologacaoDiaHabilitada() && ehPixTef) ? (tef.nsu || 'PIX') : null);
   const avaliacao = avaliarPedidoCancelamento({
     nsu: body.transacao_nsu || tef.nsu,
-    autorizacao: body.autorizacao || tef.autorizacao,
+    autorizacao: autorizacaoEst,
     valor: body.transacao_valor != null ? body.transacao_valor : tef.valor,
     data: body.transacao_data || hojeYmd()
   });
@@ -868,7 +878,7 @@ async function iniciarEstornoPdv(body = {}, ctx = {}) {
       transacao_data: body.transacao_data || hojeYmd(),
       transacao_nsu: tef.nsu,
       transacao_valor: tef.valor,
-      autorizacao: tef.autorizacao,
+      autorizacao: autorizacaoEst,
       tef_transacao_id: tef.id,
       venda_id: vendaIdEst
     };

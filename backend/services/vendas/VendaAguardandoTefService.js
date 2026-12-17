@@ -8,6 +8,7 @@
 
 const db = require('../../database');
 const crypto = require('crypto');
+const { resolverIdempotenciaVenda } = require('./vendaIdempotencia');
 const { createLegacyTxAwareHelpers } = require('../../lib/sqliteTxCompat');
 const moment = require('moment');
 const tefFluxoPagamento = require('../tef/tefFluxoPagamento');
@@ -647,18 +648,25 @@ function validarEscopoComposicaoSequencial(req, venda) {
   return escopoCorrespondente;
 }
 
-function classificarEstadoTransacaoSequencial(status) {
-  const normalizado = String(status || '').toLowerCase().trim();
-  if (normalizado === 'aprovado') return 'aprovado';
-  // Negação explícita do emissor/pinpad — permanece na composição como recusa.
-  if (['negado', 'recusado', 'reprovado', 'cancelado'].includes(normalizado)) {
-    return 'recusado';
+function classificarEstadoTransacaoSequencial(statusOuTransacao) {
+  const { decidirResultado, RESULTADOS } = require('./vendaReconciliacaoInterrompida');
+  const transacao = statusOuTransacao && typeof statusOuTransacao === 'object'
+    ? statusOuTransacao
+    : null;
+  if (!transacao) {
+    const normalizado = String(statusOuTransacao || '').toLowerCase().trim();
+    if (normalizado === 'aprovado') return 'aprovado';
+    if (['negado', 'recusado', 'reprovado', 'cancelado'].includes(normalizado)) return 'recusado';
+    if (['erro', 'nao_realizada', 'não_realizada', 'inexistente'].includes(normalizado)) return 'sem_efeito';
+    return 'inconclusivo';
   }
-  // Timeout/falha sem efeito financeiro (ex.: PIX preso em comunicação):
-  // não bloqueia recomposição nem a próxima cobrança / fechamento.
-  if (['erro', 'nao_realizada', 'não_realizada', 'inexistente'].includes(normalizado)) {
-    return 'sem_efeito';
-  }
+  const resultado = decidirResultado({
+    ...transacao,
+    financialState: transacao.financialState || transacao.estado_financeiro
+  });
+  if (resultado === RESULTADOS.APROVADO_CONFIRMADO) return 'aprovado';
+  if (resultado === RESULTADOS.RECUSADO_CONFIRMADO) return 'recusado';
+  if (resultado === RESULTADOS.NAO_REALIZADO_CONFIRMADO) return 'sem_efeito';
   return 'inconclusivo';
 }
 
@@ -767,17 +775,18 @@ async function confirmarFechamentoMultiTefSequencial(req, res, deps = {}) {
 
       const transacoes = await allAsync(
         `SELECT id, status, tipo, valor, parcelas, idempotency_key, nsu, autorizacao,
-                bandeira, adquirente, comprovante_cliente, comprovante_estabelecimento
+                bandeira, adquirente, comprovante_cliente, comprovante_estabelecimento,
+                CASE WHEN json_valid(payload_retorno) THEN json_extract(payload_retorno, '$.financialState') ELSE NULL END AS estado_financeiro
          FROM tef_transacoes
          WHERE venda_id = ?
          ORDER BY id`,
         [vendaId]
       );
       const inconclusivas = transacoes.filter(
-        (item) => classificarEstadoTransacaoSequencial(item.status) === 'inconclusivo'
+        (item) => classificarEstadoTransacaoSequencial(item) === 'inconclusivo'
       );
       const aprovadas = transacoes.filter(
-        (item) => classificarEstadoTransacaoSequencial(item.status) === 'aprovado'
+        (item) => classificarEstadoTransacaoSequencial(item) === 'aprovado'
       );
       // `sem_efeito` e `recusado`/`negado` (tentativa abandonada sem captura) NÃO travam
       // o fechamento: o operador pode trocar de forma (ex.: PIX negado → débito+crédito).
@@ -1082,7 +1091,8 @@ async function recomporComposicaoFiscalSequencial(req, res) {
     const transacoes = await allAsync(
       `SELECT id, status, tipo, valor, parcelas, idempotency_key,
               nsu, autorizacao, bandeira, adquirente,
-              comprovante_cliente, comprovante_estabelecimento
+              comprovante_cliente, comprovante_estabelecimento,
+              CASE WHEN json_valid(payload_retorno) THEN json_extract(payload_retorno, '$.financialState') ELSE NULL END AS estado_financeiro
        FROM tef_transacoes WHERE venda_id = ? ORDER BY id`,
       [vendaId]
     );
@@ -1140,10 +1150,10 @@ async function recomporComposicaoFiscalSequencial(req, res) {
       return true;
     }
     const transacoesInconclusivas = transacoes.filter(
-      (item) => classificarEstadoTransacaoSequencial(item.status) === 'inconclusivo'
+      (item) => classificarEstadoTransacaoSequencial(item) === 'inconclusivo'
     );
     const aprovadas = transacoes.filter(
-      (item) => classificarEstadoTransacaoSequencial(item.status) === 'aprovado'
+      (item) => classificarEstadoTransacaoSequencial(item) === 'aprovado'
     );
     const chaveInconclusivaRecebida = String(
       req.body && req.body.operacao_inconclusiva_idempotency_key || ''
@@ -1153,7 +1163,12 @@ async function recomporComposicaoFiscalSequencial(req, res) {
       ...(chaveInconclusivaRecebida ? [chaveInconclusivaRecebida] : [])
     ])).filter((chave) => {
       const transacao = transacoes.find((item) => String(item.idempotency_key || '') === chave);
-      return !transacao || classificarEstadoTransacaoSequencial(transacao.status) === 'inconclusivo';
+      if (transacao) {
+        return classificarEstadoTransacaoSequencial(transacao) === 'inconclusivo';
+      }
+      // Chave desta chamada pode chegar antes da linha. Chave antiga sem transação
+      // (timeout/fetch sem NSU) não pode travar a venda para sempre.
+      return Boolean(chaveInconclusivaRecebida) && chave === chaveInconclusivaRecebida;
     });
     const inconclusivas = transacoesInconclusivas.length || chavesInconclusivas.length;
     const dinheiroCentavos = dinheiro.reduce((sum, item) => sum + paraCentavos(item.valor), 0);
@@ -1363,7 +1378,8 @@ async function recomporComposicaoFiscalSequencial(req, res) {
 }
 
 async function persistirAguardandoTefSequencial(req, res) {
-  let body = { ...(req.body || {}) };
+  const bodyOriginal = req.body || {};
+  let body = { ...bodyOriginal };
   body.aguardar_autorizacao_tef = true;
   body.contrato_recebimento = CONTRATO_RECEBIMENTO_SEQUENCIAL;
   if (!String(body.forma_pagamento || '').trim()) {
@@ -1377,6 +1393,24 @@ async function persistirAguardandoTefSequencial(req, res) {
       error: 'Persistência sequencial exige contrato SEQ_02_PAGAMENTO_SEQUENCIAL_PDV.'
     });
   }
+
+  const idempotencia = req.__vendaIdempotencia || resolverIdempotenciaVenda(bodyOriginal);
+  if (idempotencia && idempotencia.erro) {
+    return res.status(idempotencia.erro.status || 400).json({
+      sucesso: false,
+      codigo: 'CHAVE_IDEMPOTENCIA_VENDA_INVALIDA',
+      error: idempotencia.erro.message
+    });
+  }
+  if (!idempotencia) {
+    return res.status(400).json({
+      sucesso: false,
+      codigo: 'CHAVE_IDEMPOTENCIA_VENDA_OBRIGATORIA',
+      error: 'A persistência sequencial do PDV exige uma chave de idempotência da venda.'
+    });
+  }
+
+  req.__vendaIdempotencia = idempotencia;
 
   try {
     const recebimentosDinheiro = normalizarRecebimentosDinheiro(
@@ -1852,6 +1886,53 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
         status: venda.status,
         status_pagamento: venda.status_pagamento
       });
+    }
+
+    // Recebimento sequencial persiste a venda ao abrir a tela. PIX/débito/crédito
+    // integral reutiliza essa mesma linha: ainda não há split, então o fechamento
+    // unitário encerra a proteção sequencial em vez de exigir outra venda.
+    if (lerStampComposicaoSequencial(venda.idempotency_response_json).protecao_ativa) {
+      const tefIntegral = await getAsync(
+        `SELECT id, valor, venda_id, status
+         FROM tef_transacoes WHERE id = ?`,
+        [tefTransacaoId]
+      );
+      const valorIntegral = paraCentavos(
+        venda.valor_fiscal > 0 ? venda.valor_fiscal : venda.total
+      );
+      const cobreValorFiscal = tefIntegral
+        && Number(tefIntegral.venda_id) === vendaId
+        && String(tefIntegral.status || '').toLowerCase() === 'aprovado'
+        && paraCentavos(tefIntegral.valor) === valorIntegral
+        && valorIntegral > 0;
+      const outrosAprovados = await getAsync(
+        `SELECT COUNT(*) AS c FROM tef_transacoes
+         WHERE venda_id = ? AND id <> ? AND lower(COALESCE(status, '')) = 'aprovado'`,
+        [vendaId, tefTransacaoId]
+      );
+      const recebimentos = await getAsync(
+        'SELECT COUNT(*) AS c FROM venda_recebimentos WHERE venda_id = ?',
+        [vendaId]
+      );
+      const pagamentos = await getAsync(
+        'SELECT COUNT(*) AS c FROM venda_pagamentos WHERE venda_id = ?',
+        [vendaId]
+      );
+      const semSplit = Number(outrosAprovados && outrosAprovados.c) === 0
+        && Number(recebimentos && recebimentos.c) === 0
+        && Number(pagamentos && pagamentos.c) === 0;
+      if (cobreValorFiscal && semSplit) {
+        const encerrada = encerrarProtecaoComposicaoSequencial(
+          venda.idempotency_response_json,
+          'pagamento_unitario_integral'
+        );
+        const jsonEncerrado = JSON.stringify(encerrada);
+        await runAsync(
+          'UPDATE vendas SET idempotency_response_json = ? WHERE id = ?',
+          [jsonEncerrado, vendaId]
+        );
+        venda.idempotency_response_json = jsonEncerrado;
+      }
     }
 
     // COR-03: composição sequencial — bloqueia confirmação unitária enquanto proteção ativa (S3).

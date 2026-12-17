@@ -21,6 +21,7 @@ const {
   ERROS,
   transacaoRealHabilitada
 } = require('./destaxaConstantes');
+const { homologacaoDiaHabilitada } = require('./destaxaHomologacaoDia');
 const { ERROS_HOST } = require('./destaxaNativeHostProtocolo');
 const {
   extrairEvidenciasRetorno00,
@@ -57,7 +58,7 @@ function bridgeUsaDriverNativo(bridge) {
 
 /** Gate env ON ou permit excepcional one-shot já instalado no orquestrador. */
 function bridgePossuiGateOuExcepcional(bridge) {
-  if (transacaoRealHabilitada()) return true;
+  if (transacaoRealHabilitada() || homologacaoDiaHabilitada()) return true;
   try {
     const orq = typeof bridge?.getOrquestradorTransacao === 'function'
       ? bridge.getOrquestradorTransacao()
@@ -639,7 +640,11 @@ async function executarCicloCrt(deps = {}) {
     ? validarPermitPixTef28(permitCiclo, deps)
     : null;
   const pixViaTef28 = pixPermitCheck?.ok === true;
-  if (operacao !== OPERACOES.CRT && !pixViaTef28) {
+  const pixViaHomologacaoDia = operacao === OPERACOES.PIX
+    && permitCiclo
+    && permitCiclo.homologacaoDia === true
+    && (homologacaoDiaHabilitada() || permitCiclo.homologacaoDia === true);
+  if (operacao !== OPERACOES.CRT && !pixViaTef28 && !pixViaHomologacaoDia) {
     return {
       sucesso: false,
       conclusivo: true,

@@ -181,6 +181,43 @@ describe('SEQ-02-S2-COR-05 — concorrência persistência real', () => {
     assert.equal(dbState.stamp.protecao_ativa, true);
   });
 
+  it('1a — rota sequencial extrai a chave do body e deduplica reenvio concorrente', async () => {
+    const chave = `cor05-seq-route-${Date.now()}`;
+    const body = bodyVenda({
+      contrato_recebimento: STAMP.CONTRATO_RECEBIMENTO_SEQUENCIAL,
+      forma_pagamento: 'misto',
+      idempotency_key: chave
+    });
+    const persistirPelaRota = () => {
+      const res = mockRes();
+      return persistirAguardandoTefSequencial({ body: { ...body } }, res)
+        .then(() => res.out);
+    };
+
+    const [a, b] = await Promise.all([persistirPelaRota(), persistirPelaRota()]);
+    assert.equal(a.statusCode, 200, `a=${JSON.stringify(a.body)}`);
+    assert.equal(b.statusCode, 200, `b=${JSON.stringify(b.body)}`);
+    assert.equal(a.body.venda_id, b.body.venda_id);
+
+    const dbState = await contarPorChave(chave);
+    assert.equal(dbState.vendas, 1);
+    assert.equal(dbState.itens, 1);
+    assert.equal(dbState.stamp.composicao_sequencial, true);
+  });
+
+  it('1b — persistência sequencial rejeita requisição sem chave idempotente', async () => {
+    const res = mockRes();
+    await persistirAguardandoTefSequencial({
+      body: bodyVenda({
+        contrato_recebimento: STAMP.CONTRATO_RECEBIMENTO_SEQUENCIAL,
+        forma_pagamento: 'misto'
+      })
+    }, res);
+
+    assert.equal(res.out.statusCode, 400);
+    assert.equal(res.out.body.codigo, 'CHAVE_IDEMPOTENCIA_VENDA_OBRIGATORIA');
+  });
+
   it('2 — duas unitárias simultâneas mesma chave: 1 venda, sem stamp', async () => {
     const chave = `cor05-unit-${Date.now()}-b`;
     const [a, b] = await Promise.all([

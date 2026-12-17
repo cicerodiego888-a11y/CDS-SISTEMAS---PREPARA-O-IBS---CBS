@@ -518,6 +518,9 @@
     await cederUiAntesDoConfirm();
 
     const status = await obterStatusTef28();
+    if (status.ok && status.homologacaoDia === true) {
+      return { ok: true, usarTef28: false, homologacaoDia: true };
+    }
     if (!status.ok) {
       return {
         ok: false,

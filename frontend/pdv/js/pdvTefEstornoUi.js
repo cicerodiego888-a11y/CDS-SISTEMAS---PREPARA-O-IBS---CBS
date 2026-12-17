@@ -102,6 +102,7 @@
   }
 
   function caminhoTef28(status) {
+    if (status?.homologacaoDia === true) return false;
     return status?.modo_permitido === 'tef28_homologacao'
       || status?.modo_permitido === 'tef28_devolucao_pix'
       || status?.tef28_menu?.autorizadoTef28 === true
@@ -122,7 +123,7 @@
     if (!caminhoOperacional(status)) return false;
     const tef = status?.tef_resumo || {};
     const tipo = String(tef.tipo || '').toLowerCase();
-    if (tipo.includes('pix')) return false;
+    if (tipo.includes('pix') && status?.homologacaoDia !== true) return false;
     if (tef.reversao_executada === true || Number(tef.reversao_executada) === 1) return false;
     if (String(tef.status || '').toLowerCase() !== 'aprovado') return false;
     if (!tef.nsu || !String(tef.nsu).trim()) return false;

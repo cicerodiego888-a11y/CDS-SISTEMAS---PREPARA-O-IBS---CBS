@@ -238,6 +238,38 @@ async function main() {
     assert.strictEqual(validarPagamentosETroco(completo, { vNF: 1, vTroco: 0 }), true);
   });
 
+  await test('13) dois débitos: CNPJ capturado no segundo preenche o primeiro', () => {
+    const xml = montarPagamentos([
+      {
+        forma_pagamento: 'cartao_debito',
+        valor: 7.5,
+        tef: {
+          transacao_id: '151',
+          status: 'aprovado',
+          autorizacao: '211139',
+          bandeira: ''
+        }
+      },
+      {
+        forma_pagamento: 'cartao_debito',
+        valor: 7.5,
+        tef: {
+          transacao_id: '152',
+          status: 'aprovado',
+          cnpj_credenciadora: '01425787000104',
+          bandeira: 'Visa',
+          autorizacao: '211139'
+        }
+      }
+    ]);
+    const cards = xml.match(/<card>[\s\S]*?<\/card>/g) || [];
+    assert.strictEqual(cards.length, 2);
+    assert.match(cards[0], /<CNPJ>01425787000104<\/CNPJ>/);
+    assert.match(cards[1], /<CNPJ>01425787000104<\/CNPJ>/);
+    const completo = `<NFe>${xml}<ICMSTot><vNF>15.00</vNF></ICMSTot></NFe>`;
+    assert.strictEqual(validarPagamentosETroco(completo, { vNF: 15, vTroco: 0 }), true);
+  });
+
   await test('12) PIX TEF sem CNPJ não é bloqueado pela regra de cartão', () => {
     const xml = xmlComCard({
       tPag: '17',

@@ -136,6 +136,15 @@ function vendaHistoricoCancelada(venda) {
         || Number(venda?.cancelada || 0) === 1;
 }
 
+function vendaHistoricoEstornada(venda) {
+    return Number(venda?.estornada) === 1 || venda?.estornada === true;
+}
+
+function montarBadgeEstornoHistorico(venda) {
+    if (!vendaHistoricoEstornada(venda)) return '';
+    return ' <span class="badge bg-warning text-dark" title="O pagamento desta venda foi estornado na maquineta">Estornada</span>';
+}
+
 function montarHtmlTotalHistoricoVenda(venda, total = obterTotalExibicaoHistoricoVenda(venda)) {
     if (vendaHistoricoCancelada(venda)) {
         return '<span class="text-muted">Cancelada — não realizada</span>';
@@ -786,6 +795,8 @@ window.historicoVendaModoFiscalAtivo = historicoVendaModoFiscalAtivo;
 window.filtrarItensHistoricoVenda = filtrarItensHistoricoVenda;
 window.obterTotalExibicaoHistoricoVenda = obterTotalExibicaoHistoricoVenda;
 window.vendaHistoricoCancelada = vendaHistoricoCancelada;
+window.vendaHistoricoEstornada = vendaHistoricoEstornada;
+window.montarBadgeEstornoHistorico = montarBadgeEstornoHistorico;
 window.montarHtmlTotalHistoricoVenda = montarHtmlTotalHistoricoVenda;
 window.montarHtmlDevolucoesHistoricoVenda = montarHtmlDevolucoesHistoricoVenda;
 window.exibirCupomNaoFiscalHistorico = exibirCupomNaoFiscalHistorico;

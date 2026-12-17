@@ -107,6 +107,10 @@ function isEstornoTefOperacionalAtivo() {
 
 /** EST real liberado no CDS: flag operacional OU constante comercial do contrato. */
 function estornoRealLiberadoNoCds() {
+  try {
+    const { homologacaoDiaHabilitada } = require('./destaxaHomologacaoDia');
+    if (homologacaoDiaHabilitada()) return true;
+  } catch (_) { /* ignore */ }
   return CONTRATO_CANCELAMENTO_DESTAXA.estornoComercialHabilitadoNoCds === true
     || isEstornoTefOperacionalAtivo();
 }

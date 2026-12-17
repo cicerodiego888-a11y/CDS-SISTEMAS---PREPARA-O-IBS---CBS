@@ -169,7 +169,8 @@ router.post('/pagar', async (req, res) => {
         empresa_id: empresa_id ?? empresaId ?? null,
         loja_id: loja_id ?? lojaId ?? null,
         // TEF-28 — liberação restrita (gate global OFF): confirmação + slot tipado
-        confirmacao_manual_operador: confirmacao_manual_operador === true,
+        confirmacao_manual_operador: confirmacao_manual_operador === true
+          || require('../services/tef/destaxa/destaxaHomologacaoDia').homologacaoDiaHabilitada(),
         slot_id: slot_id || tef28_slot_id || null,
         tef28_slot_id: tef28_slot_id || slot_id || null
       })
@@ -429,7 +430,8 @@ router.get('/venda/:vendaId/transacoes', verificarToken, (req, res) => {
 
           db.all(
             `SELECT id, venda_id, status, tipo, valor, parcelas, nsu, autorizacao,
-                    bandeira, adquirente, criado_em, atualizado_em, idempotency_key
+                    bandeira, adquirente, criado_em, atualizado_em, idempotency_key,
+                    CASE WHEN json_valid(payload_retorno) THEN json_extract(payload_retorno, '$.financialState') ELSE NULL END AS estado_financeiro
              FROM tef_transacoes
              WHERE venda_id = ?
              ORDER BY id ASC`,
@@ -439,7 +441,8 @@ router.get('/venda/:vendaId/transacoes', verificarToken, (req, res) => {
                 return res.status(500).json({ error: errTx.message });
               }
               const transacoes = Array.isArray(rows) ? rows : [];
-              const aprovados = transacoes.filter((t) => String(t.status || '').toLowerCase() === 'aprovado');
+              const { classificarEstadoTransacaoSequencial } = require('../services/vendas/VendaAguardandoTefService');
+              const aprovados = transacoes.filter((t) => classificarEstadoTransacaoSequencial(t) === 'aprovado');
               const statusPag = String(venda.status_pagamento || '').toLowerCase();
               const statusVenda = String(venda.status || '').toLowerCase();
               const aguardandoPagamento = statusPag === 'aguardando_pagamento'
@@ -1375,7 +1378,13 @@ router.get('/homologacao-tef28/status', verificarToken, (req, res) => {
       inspecionarSessaoTef28SomenteLeitura
     } = require('../services/tef/destaxa/destaxaHomologacaoTef28Ativacao');
     // Somente leitura: evita lock/sleepSync no processo Electron (UI congela).
-    res.json({ sucesso: true, ...inspecionarSessaoTef28SomenteLeitura() });
+    const snap = inspecionarSessaoTef28SomenteLeitura();
+    const { homologacaoDiaHabilitada } = require('../services/tef/destaxa/destaxaHomologacaoDia');
+    res.json({
+      sucesso: true,
+      ...snap,
+      homologacaoDia: homologacaoDiaHabilitada() === true
+    });
   } catch (error) {
     res.status(500).json({ sucesso: false, error: error.message, dll_chamada: false });
   }

@@ -37,6 +37,10 @@ const {
   transacaoRealHabilitada
 } = require('../destaxa/destaxaConstantes');
 const {
+  homologacaoDiaHabilitada,
+  mintPermitHomologacaoDia
+} = require('../destaxa/destaxaHomologacaoDia');
+const {
   validarContextoHomologacaoDebito
 } = require('../destaxa/destaxaHomologacaoDebitoPolitica');
 
@@ -414,7 +418,7 @@ class DestaxaRealAdapter extends BaseAdapter {
     // Permit CRT nunca autoriza PIX; permit PIX nunca autoriza CRT.
     if (operacao === OPERACOES.PIX) {
       checks.operacaoSuportada = OPERACOES_REAIS_SUPORTADAS.includes(OPERACOES.PIX);
-      const permitPixOk = Boolean(
+      const permitPixOk = homologacaoDiaHabilitada() || Boolean(
         tef28Meta
         && String(tef28Meta.operacao || '').toUpperCase() === OPERACOES.PIX
       );
@@ -446,7 +450,7 @@ class DestaxaRealAdapter extends BaseAdapter {
     // MRT-50.67 — homologação reservada: somente débito, salvo TEF-28 tipado
     // (crédito/PIX) ou sessão TEF-28 ativa (aí o permit tipado é a única liberação).
     const sessaoTef28JaDetectada = checks.tef28?.sessaoAtiva === true;
-    if (!tef28Meta && !sessaoTef28JaDetectada) {
+    if (!tef28Meta && !sessaoTef28JaDetectada && !homologacaoDiaHabilitada()) {
       const homologDebito = validarContextoHomologacaoDebito({
         ambiente,
         tipoPdv: dados.tipo,
@@ -680,7 +684,7 @@ class DestaxaRealAdapter extends BaseAdapter {
         tipoPdv,
         parcelas
       });
-    const gateAberto = transacaoRealHabilitada();
+    const gateAberto = transacaoRealHabilitada() || homologacaoDiaHabilitada();
     // PIX: operação vem do resolver (nunca CRT). CRT: TEF-28 tipado ou CRT default.
     const operacaoEfetiva = operacao === OPERACOES.PIX
       ? OPERACOES.PIX
@@ -769,7 +773,7 @@ class DestaxaRealAdapter extends BaseAdapter {
       checks
     };
 
-    if (tef28Meta && dados.confirmacao_manual_operador !== true) {
+    if (tef28Meta && dados.confirmacao_manual_operador !== true && !homologacaoDiaHabilitada()) {
       return {
         pronto: false,
         readiness: READINESS_REAL,
@@ -783,7 +787,7 @@ class DestaxaRealAdapter extends BaseAdapter {
       };
     }
 
-    if (!gateAberto && !autorizacaoExcepcionalId && !tef28Meta) {
+    if (!gateAberto && !autorizacaoExcepcionalId && !tef28Meta && !homologacaoDiaHabilitada()) {
       const codigoTef28 = checks.tef28?.codigo || null;
       const orientacaoTef28 = sessaoTef28Ativa
         ? ` Sessão TEF-28 ativa, mas sem permit ISSUED compatível (${codigoTef28 || 'TEF28_PERMIT_AUSENTE'}).`
@@ -950,7 +954,15 @@ class DestaxaRealAdapter extends BaseAdapter {
       || null;
     let tef28Meta = preparo.tef28 || preparo.contexto?.tef28 || null;
     if (!transacaoRealHabilitada()) {
-      if (tef28Meta) {
+      if (homologacaoDiaHabilitada()) {
+        exceptionalPermit = mintPermitHomologacaoDia({
+          valorCentavos: preparo.contexto?.valorCentavos,
+          tipoPdv: preparo.contexto?.tipoPdv || dados.tipo,
+          operacao: preparo.contexto?.operacao || OPERACOES.CRT,
+          vendaId: dados.venda_id,
+          tefTransacaoId: dados.transacao_id || dados.transactionId || null
+        });
+      } else if (tef28Meta) {
         const {
           consumirPermitFaseTef28Atomico,
           FASES

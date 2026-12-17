@@ -284,10 +284,11 @@ ${clienteNome ? `<div class="txt">Cliente: ${escapeHtmlCupom(clienteNome)}</div>
 
 async function apresentarCupomNaTela(htmlTela, htmlImpressao, opcoes) {
     const opts = opcoes || {};
+    const segurarCupomAteDecisao = typeof window.electronAPI?.fecharComprovante === 'function';
     if (window.electronAPI?.abrirComprovante) {
         window.electronAPI.abrirComprovante(htmlTela, {
             silent: false,
-            autoFecharMs: 2500,
+            autoFecharMs: segurarCupomAteDecisao ? 0 : 2500,
             aguardarDecisao: true,
             deviceName: null,
             htmlImpressao: htmlImpressao || htmlTela,
@@ -308,13 +309,19 @@ async function apresentarCupomNaTela(htmlTela, htmlImpressao, opcoes) {
     }
 
     if (window.CupomPrintPolicy && typeof window.CupomPrintPolicy.aposCupomNaTela === 'function') {
-        return window.CupomPrintPolicy.aposCupomNaTela({
-            tipo: opts.tipo || 'NAO_FISCAL',
-            html: htmlImpressao || htmlTela,
-            vendaId: opts.vendaId,
-            automatico: opts.automatico === true,
-            reimpressao: opts.reimpressao === true
-        });
+        try {
+            return await window.CupomPrintPolicy.aposCupomNaTela({
+                tipo: opts.tipo || 'NAO_FISCAL',
+                html: htmlImpressao || htmlTela,
+                vendaId: opts.vendaId,
+                automatico: opts.automatico === true,
+                reimpressao: opts.reimpressao === true
+            });
+        } finally {
+            if (segurarCupomAteDecisao) {
+                window.electronAPI.fecharComprovante();
+            }
+        }
     }
 
     if (opts.reimpressao === true || (opts.automatico === true && deveEnviarCupomParaImpressora(opts))) {

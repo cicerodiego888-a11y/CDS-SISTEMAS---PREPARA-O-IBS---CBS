@@ -1490,6 +1490,44 @@ body:not(.pdv-mode)::before {
   font-weight: 600;
 }
 
+/* TEF em andamento fica na frente do recebimento (os dois são modal Bootstrap). */
+#pdv-tef-processamento-modal.show {
+  z-index: 1080 !important;
+}
+
+#pdv-vendas-interrompidas {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 20000;
+  width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+#pdv-vendas-interrompidas .pdv-vendas-interrompidas-caixa {
+  width: min(720px, 100%);
+  max-height: 80vh;
+  overflow: auto;
+  background: #fff;
+  color: #111827;
+  border-radius: 8px;
+  padding: 16px 18px;
+  pointer-events: auto;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+}
+
+#pdv-vendas-interrompidas .pdv-vendas-interrompidas-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+#pdv-vendas-interrompidas button {
+  pointer-events: auto;
+}
+
 /* SEQ-02-S1 — Recebimento sequencial (Split Tender) */
 /* Sem fade/slide: atalhos e clique disponíveis no instante da abertura */
 #modalPagamentoPDV,

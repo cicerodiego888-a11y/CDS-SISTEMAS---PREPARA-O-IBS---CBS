@@ -370,7 +370,7 @@ function consultarPendentes(callback) {
   const db = obterDb();
   db.all(`
     SELECT id, status, provedor, tipo, valor, venda_id, idempotency_key,
-           codigo_transacao, payload_retorno, criado_em, atualizado_em
+           codigo_transacao, nsu, autorizacao, payload_retorno, criado_em, atualizado_em
     FROM tef_transacoes
     WHERE status = 'pendente'
     ORDER BY id ASC

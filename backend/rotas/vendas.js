@@ -328,7 +328,17 @@ router.get('/', async (req, res) => {
         FROM vendas_itens vi
         WHERE vi.venda_id = v.id
           ${modoFiscalAtivo ? 'AND COALESCE(vi.quantidade_fiscal, 0) > 0' : ''}
-      ) AS total_itens
+      ) AS total_itens,
+      (
+        SELECT 1
+        FROM tef_transacoes t
+        WHERE t.venda_id = v.id
+          AND (
+            t.reversao_executada = 1
+            OR LOWER(COALESCE(t.status, '')) IN ('estornado', 'estornada')
+          )
+        LIMIT 1
+      ) AS estornada
     FROM vendas v
     LEFT JOIN clientes c ON c.id = v.cliente_id
     LEFT JOIN nfce_notas n ON n.id = (
@@ -380,6 +390,71 @@ router.get('/', async (req, res) => {
   });
 });
 
+// REC-01 — lista somente leitura. Registrar antes de /:id.
+router.get('/recuperacao/interrompidas', async (req, res) => {
+  try {
+    const { listarVendasInterrompidas } = require('../services/vendas/vendaRecuperacaoConsulta');
+    const { isMultiCaixaAtivo } = require('../utils/multiCaixa');
+    req.multiCaixaAtivo = isMultiCaixaAtivo();
+    const resultado = await listarVendasInterrompidas(db, req);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(resultado);
+  } catch (error) {
+    const status = Number(error.status) || 500;
+    return res.status(status).json({
+      sucesso: false,
+      somente_leitura: true,
+      codigo: error.codigo || 'RECUPERACAO_CONSULTA_FALHOU',
+      error: error.message || 'Falha ao consultar vendas interrompidas.'
+    });
+  }
+});
+
+router.post('/:id/recuperacao/cancelar-sem-captura', async (req, res) => {
+  try {
+    const { cancelarVendaInterrompidaSemCaptura } = require('../services/vendas/vendaRecuperacaoComercial');
+    let liberarTrava = null;
+    try {
+      const tefManager = require('../services/tef/TefManager');
+      if (tefManager && typeof tefManager.liberarTravaAposTentativaSemEfeito === 'function') {
+        liberarTrava = (id) => tefManager.liberarTravaAposTentativaSemEfeito(id);
+      }
+    } catch (_) { /* trava em memória segue no próximo boot se o status já for nao_realizada */ }
+    const resultado = await cancelarVendaInterrompidaSemCaptura(db, {
+      vendaId: Number(req.params.id),
+      operadorId: Number(req.user?.id || req.user?.usuario_id || 0),
+      liberarTrava
+    });
+    return res.status(resultado.statusHttp || 200).json(resultado);
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      nova_cobranca: false,
+      codigo: 'CANCELAMENTO_REVERTIDO',
+      error: error.message
+    });
+  }
+});
+
+router.post('/:id/recuperacao/finalizar-comercial', async (req, res) => {
+  try {
+    const { finalizarRecuperacaoComercial } = require('../services/vendas/vendaRecuperacaoComercial');
+    const resultado = await finalizarRecuperacaoComercial(db, {
+      vendaId: Number(req.params.id),
+      operadorId: Number(req.user?.id || req.user?.usuario_id || 0)
+    });
+    return res.status(resultado.statusHttp || 200).json(resultado);
+  } catch (error) {
+    return res.status(500).json({
+      sucesso: false,
+      nova_cobranca: false,
+      fiscal_executada: false,
+      codigo: 'FINALIZACAO_REVERTIDA',
+      error: error.message
+    });
+  }
+});
+
 // Buscar venda por ID
 router.get('/:id', async (req, res) => {
   const { id } = req.params;
@@ -405,7 +480,17 @@ router.get('/:id', async (req, res) => {
       nfe.serie AS nfe_serie,
       nfe.status AS nfe_status,
       nfe.chave_acesso AS nfe_chave,
-      nfe.protocolo AS nfe_protocolo
+      nfe.protocolo AS nfe_protocolo,
+      (
+        SELECT 1
+        FROM tef_transacoes t
+        WHERE t.venda_id = v.id
+          AND (
+            t.reversao_executada = 1
+            OR LOWER(COALESCE(t.status, '')) IN ('estornado', 'estornada')
+          )
+        LIMIT 1
+      ) AS estornada
     FROM vendas v
     LEFT JOIN clientes c ON v.cliente_id = c.id
     LEFT JOIN nfce_notas n ON n.id = (

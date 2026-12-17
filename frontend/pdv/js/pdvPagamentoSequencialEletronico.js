@@ -76,9 +76,17 @@
     if (!retorno) {
       return { tipo: 'erro', aprovado: false, inconclusivo: false, recusado: true };
     }
-    if (retorno.aprovado === true
-      || retorno.sucesso === true
-      || String(retorno.status || '').toLowerCase() === 'aprovado') {
+    const statusRetorno = String(retorno.status || '').toLowerCase();
+    const financeiro = String(retorno.financialState || '').toUpperCase();
+    const sucessoFinanceiro = ['CONFIRMED_SUCCESS', 'SUCESSO_CONFIRMADO', 'APPROVED', 'APROVADO'].includes(financeiro);
+    const capturado = String(retorno.nsu || '').trim() || String(retorno.autorizacao || '').trim();
+    if (sucessoFinanceiro && (capturado || statusRetorno === 'aprovado' || retorno.sucesso === true)) {
+      return { tipo: 'aprovado', aprovado: true, inconclusivo: false, recusado: false };
+    }
+    if ((retorno.aprovado === true || retorno.sucesso === true || statusRetorno === 'aprovado')
+      && financeiro !== 'UNKNOWN'
+      && financeiro !== 'PENDING'
+      && statusRetorno !== 'pendente') {
       return { tipo: 'aprovado', aprovado: true, inconclusivo: false, recusado: false };
     }
     const codigoUp = String(retorno.codigo || '').toUpperCase();

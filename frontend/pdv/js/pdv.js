@@ -1680,6 +1680,16 @@ async function confirmarVendaComTefPdv(vendaId, retornoTef, opcoes = {}) {
     // COR-02: rehidrata proteção a partir do backend se o window foi perdido (F5).
     if (opcoes.sequencial !== true) {
         await garantirProtecaoSequencialMultiTefPdv(vendaId);
+        // Débito/crédito/PIX do valor inteiro reutiliza a venda sequencial.
+        // A proteção só permanece quando há mais de um TEF aprovado.
+        // Um único pagamento integral segue para o servidor, que encerra a proteção.
+        const marcaSeq = window.__pdvSeqAguardaConfirmacaoMultiTef;
+        if (marcaSeq
+            && marcaSeq.ativo === true
+            && Number(marcaSeq.vendaId) === Number(vendaId)
+            && marcaSeq.ehMultiTefAprovado !== true) {
+            window.__pdvSeqAguardaConfirmacaoMultiTef = null;
+        }
         const bloqueioSeq = obterBloqueioConfirmacaoLegadoSequencialPdv(vendaId);
         if (bloqueioSeq && bloqueioSeq.bloqueado) {
             const erro = new Error(
@@ -4154,6 +4164,10 @@ function inicializarPDV() {
         .then(() => oferecerRetomadaVendaRecebimentoPdv())
         .catch((err) => {
             console.warn('SEQ-02-COR-02: falha ao rehidratar/retomar venda', err);
+        })
+        .then(() => consultarCentralRecuperacaoPdv())
+        .catch((err) => {
+            console.warn('REC-01: falha ao consultar vendas interrompidas', err);
         });
     hidratarUltimoProdutoCatalogoPdv();
 
@@ -6016,7 +6030,7 @@ function renderCarrinhoItens() {
                            title="Desconto em R$"
                            data-index="${index}">
                 </td>
-                <td class="${classeTotal}"><span class="pdv-total-valor">${formatCurrency(item.subtotal_exibicao ?? item.subtotal)}</span></td>
+                <td class="${classeTotal}"><span class="pdv-total-valor">${formatCurrency(valorLinhaCarrinhoPdv(item))}</span></td>
                 <td class="col-acao">
                     <button type="button" class="btn btn-sm btn-outline-danger item-remover" data-index="${index}" title="Remover">
                         <i class="fas fa-trash"></i>
@@ -7782,10 +7796,22 @@ function centavosPdv(valor) {
 
 /** Valor da linha em R$ (2 casas): o mesmo exibido na linha e enviado como subtotal do item. */
 function valorLinhaCarrinhoPdv(item) {
-    if (motorPrecoAtacadoDisponivel()) {
-        return Number(item.subtotal_exibicao ?? MotorPrecoAtacado.arredondarMoeda(Number(item.subtotal || 0)));
+    const qtd = Number(item && item.quantidade || 0);
+    const preco = Number(item && item.preco_unitario || 0);
+    const descontoValor = Number(item && item.desconto_valor || 0);
+    const descontoPct = Number(item && item.desconto_percentual || 0);
+    const calculado = Math.max(0, Math.round((qtd * preco - descontoValor) * 100) / 100);
+    const bruto = item && item.subtotal_exibicao != null && item.subtotal_exibicao !== ''
+        ? Number(item.subtotal_exibicao)
+        : (item && item.subtotal != null && item.subtotal !== '' ? Number(item.subtotal) : null);
+    const explicito = Number.isFinite(bruto) ? bruto : null;
+    if (explicito == null || (explicito === 0 && calculado > 0 && descontoValor === 0 && descontoPct === 0)) {
+        return calculado;
     }
-    return Math.round(Number(item.subtotal || 0) * 100) / 100;
+    if (motorPrecoAtacadoDisponivel() && item.subtotal_exibicao != null && item.subtotal_exibicao !== '') {
+        return Number(item.subtotal_exibicao);
+    }
+    return explicito;
 }
 
 /**
@@ -8956,11 +8982,16 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                         && ehPagamentoMisto !== true
                     );
                 }
+                const reusoUnitarioId = Number(window.__pdvVendaUnitariaReusoId || 0);
                 if (usarVenda14Pix07) {
                     vendaAguardandoTefId = pix07VendaId;
                     window.__pdvVendaAguardandoTefId = pix07VendaId;
                     dados.venda_id = pix07VendaId;
                     dados.codigo = pix07Codigo;
+                } else if (reusoUnitarioId > 0) {
+                    vendaAguardandoTefId = reusoUnitarioId;
+                    window.__pdvVendaAguardandoTefId = reusoUnitarioId;
+                    dados.venda_id = reusoUnitarioId;
                 } else {
                     const pendente = await persistirVendaAguardandoTefPdv(dados);
                     vendaAguardandoTefId = Number(pendente.venda_id || pendente.id || 0);
@@ -9015,6 +9046,7 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                 fluxo_venda: dados.fluxo_venda
             });
             vendaConfirmadaViaTef = true;
+            window.__pdvVendaUnitariaReusoId = null;
             // TEF-MIXED-03: se houver NF, abre B; não finaliza como quitada.
             continuarAposRecebimentoATefPdv({
                 conf: confMisto,
@@ -9119,6 +9151,7 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
                         fluxo_venda: dados.fluxo_venda
                     });
                     vendaConfirmadaViaTef = true;
+                    window.__pdvVendaUnitariaReusoId = null;
                     // TEF-MIXED-03: continuidade A→B (sem return antecipado que pula o NF).
                     continuarAposRecebimentoATefPdv({
                         conf,
@@ -10036,12 +10069,20 @@ function pdvRemoverModalTefFantasmaSobreRecebimento(motivo) {
             tefVisivel = tefShow || (cs && cs.display !== 'none' && cs.visibility !== 'hidden');
         } catch (_) { /* ignore */ }
 
-        // Se o TEF ainda está "show" com progresso ativo, não derruba.
+        // Cobrança real: o recebimento é reanexado no body e cobria o TEF.
+        // Sobe o modal em vez de tratá-lo como fantasma.
         const ModalTef = window.PdvTefProcessamentoModal;
         const snap = ModalTef && typeof ModalTef.snapshot === 'function' ? ModalTef.snapshot() : null;
         const tefAtivo = Boolean(snap && !snap.encerrarStream && !snap.concluido
-            && !snap.permitirNovaTentativa && window.__tefPagamentoEmAndamento === true);
-        if (tefAtivo && tefShow) return false;
+            && !snap.permitirNovaTentativa);
+        if (window.__tefPagamentoEmAndamento === true || (tefAtivo && (tefShow || tefVisivel))) {
+            tefEl.style.zIndex = '1080';
+            if (tefEl.parentElement) tefEl.parentElement.appendChild(tefEl);
+            const backs = document.querySelectorAll('.modal-backdrop');
+            const ultimo = backs.length ? backs[backs.length - 1] : null;
+            if (ultimo) ultimo.style.zIndex = '1070';
+            return false;
+        }
 
         // Fantasma: TEF no DOM enquanto Recebimento é o modal útil.
         if (!tefAtivo) {
@@ -10164,6 +10205,18 @@ function pdvDestravarUiAposDesfechoTef() {
     window.__tefPagamentoEmAndamento = false;
     window.__pdvCancelarTentativaTefEmAndamento = false;
     vendaEmProcessamento = false;
+    try {
+        if (pdvSessaoPagamentoSequencial
+            && typeof pdvSessaoPagamentoSequencial.visao === 'function'
+            && pdvSessaoPagamentoSequencial.visao().emCurso === true
+            && typeof pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar === 'function') {
+            pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar();
+            const UiSeq = window.PdvRecebimentoSequencialUi;
+            if (UiSeq && typeof UiSeq.atualizarPainel === 'function') {
+                UiSeq.atualizarPainel(pdvSessaoPagamentoSequencial.visao());
+            }
+        }
+    } catch (_) { /* ignore */ }
 
     try { pdvRemoverModaisRecebimentoFantasmaPdv(); } catch (_) { /* ignore */ }
     const modalPag = (typeof pdvObterModalRecebimentoEl === 'function'
@@ -10811,6 +10864,7 @@ async function abandonarRecebimentoPdv(opcoes = {}) {
             }
         } catch (_) { /* ignore */ }
         window.__pdvVendaAguardandoTefId = null;
+        window.__pdvVendaUnitariaReusoId = null;
         try { limparVendaAbertaPersistidaPdv(); } catch (_) { /* ignore */ }
         if (!preservarCarrinho) {
             // só limpa marcadores de retomada; carrinho do PDV permanece se o operador quiser editar
@@ -10958,9 +11012,8 @@ function anexarAtalhosModalRecebimentoPdv(opcoes) {
                 return;
             }
             if (typeof opts.aoCancelar === 'function') opts.aoCancelar();
-            else {
-                autorizarFechamentoModalRecebimentoPdv();
-                $('#modalPagamentoPDV').modal('hide');
+            else if (typeof fecharModalPagamentoPdvSeAberto === 'function') {
+                fecharModalPagamentoPdvSeAberto();
             }
         }
     };
@@ -11416,6 +11469,18 @@ async function escolherFormaPagamentoSequencialPdv(forma) {
 
     let resultado = pdvSessaoPagamentoSequencial.escolherForma(forma);
 
+    // A cobrança já terminou (timeout/erro) e a sessão ficou com emCurso.
+    // Sem TEF em voo, solta a trava para o próximo cartão.
+    if (!resultado.ok && resultado.codigo === 'OPERACAO_EM_CURSO'
+        && window.__tefPagamentoEmAndamento !== true
+        && typeof pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar === 'function') {
+        pdvSessaoPagamentoSequencial.liberarProcessamentoSemRegistrar();
+        resultado = pdvSessaoPagamentoSequencial.escolherForma(forma);
+        if (Ui && typeof Ui.atualizarPainel === 'function') {
+            Ui.atualizarPainel(pdvSessaoPagamentoSequencial.visao());
+        }
+    }
+
     // Timeout sem NSU já liberado no backend, mas sessão ainda com INCONCLUSIVO:
     // descarta o bloqueio e deixa clicar Débito/Crédito/PIX de novo.
     if (!resultado.ok && resultado.codigo === 'RECUPERACAO_OBRIGATORIA'
@@ -11654,6 +11719,29 @@ async function montarPayloadVendaAguardandoTefSequencialPdv() {
     };
 }
 
+function prepararDelegacaoUnitariaSequencialPdv(resultado, formaConfirmada) {
+    const sessao = pdvSessaoPagamentoSequencial;
+    const vendaShell = Number(
+        (sessao && sessao.obterVendaId && sessao.obterVendaId())
+        || window.__pdvVendaAguardandoTefId
+        || 0
+    );
+    const formaShell = String((resultado && resultado.forma) || formaConfirmada || '').toLowerCase();
+    const shellEletronico = /pix|debito|credito|cartao/.test(formaShell);
+    if (shellEletronico && vendaShell > 0) {
+        window.__pdvVendaUnitariaReusoId = vendaShell;
+        window.__pdvVendaAguardandoTefId = vendaShell;
+        return;
+    }
+    window.__pdvVendaUnitariaReusoId = null;
+    if (!(vendaShell > 0)) return;
+    window.__pdvVendaAguardandoTefId = null;
+    if (typeof cancelarVendaAguardandoTefPdv === 'function') {
+        cancelarVendaAguardandoTefPdv(vendaShell).catch(() => {});
+    }
+    try { limparProtecaoSequencialMultiTefAposCancelamentoPdv(vendaShell); } catch (_) { /* ignore */ }
+}
+
 async function confirmarValorPagamentoSequencialPdv() {
     if (!pdvSessaoPagamentoSequencial) return;
     const Ui = window.PdvRecebimentoSequencialUi;
@@ -11685,10 +11773,10 @@ async function confirmarValorPagamentoSequencialPdv() {
     fecharPainelValorPagamentoSequencialPdv();
 
     if (resultado.delegarUnitario) {
+        prepararDelegacaoUnitariaSequencialPdv(resultado, formaConfirmada);
         fecharModalPagamentoPdvSeAberto();
         removerAtalhosModalRecebimentoPdv();
         pdvSessaoPagamentoSequencial = null;
-        // Crédito integral: parcelas já definidas — vai direto à decisão fiscal/TEF.
         if (formaConfirmada.includes('credito')) {
             formaPagamentoSelecionadaPDV = 'cartao_credito';
             setTimeout(() => mostrarModalDecisaoFiscal(), 200);
@@ -12035,6 +12123,22 @@ async function executarEletronicoParcialSequencialPdv(pedido) {
         return;
     }
 
+    const textoLease = [
+        resultado.mensagem,
+        resultado.codigo,
+        resultado.retorno && (resultado.retorno.mensagem || resultado.retorno.error || resultado.retorno.codigo)
+    ].join(' ');
+    if (/RUNTIME_OCUPADO|GLOBAL_SERIALIZE|runtime:destaxa:global ocupado/i.test(textoLease)) {
+        await liberarCanalAposFalhaTef();
+        if (typeof showNotification === 'function') {
+            showNotification(
+                'A maquineta está ocupada pela cobrança já capturada. Feche e abra o sistema e cobre só o saldo. Esse aviso não é recusa do cartão.',
+                'warning'
+            );
+        }
+        return;
+    }
+
     if (resultado.recusado || resultado.codigo === 'TEF_RECUSADO') {
         await liberarCanalAposFalhaTef();
         if (typeof showNotification === 'function') {
@@ -12159,6 +12263,12 @@ async function hidratarCarrinhoDaVendaPersistidaPdv(vendaId) {
                 preco_unitario: Number(vi.preco_unitario || 0),
                 desconto_percentual: Number(vi.desconto_percentual || 0),
                 desconto_valor: Number(vi.desconto_valor || 0),
+                subtotal: Number(vi.subtotal || 0) > 0
+                    ? Number(vi.subtotal)
+                    : Math.max(0, Math.round((Number(vi.quantidade || 0) * Number(vi.preco_unitario || 0) - Number(vi.desconto_valor || 0)) * 100) / 100),
+                subtotal_exibicao: Number(vi.subtotal || 0) > 0
+                    ? Number(vi.subtotal)
+                    : Math.max(0, Math.round((Number(vi.quantidade || 0) * Number(vi.preco_unitario || 0) - Number(vi.desconto_valor || 0)) * 100) / 100),
                 unidade: vi.unidade || 'UN'
             };
             if (typeof PDVItemCompositionService !== 'undefined'
@@ -12256,6 +12366,191 @@ async function oferecerRetomadaVendaRecebimentoPdv() {
 
 window.oferecerRetomadaVendaRecebimentoPdv = oferecerRetomadaVendaRecebimentoPdv;
 
+async function consultarCentralRecuperacaoPdv() {
+    const token = localStorage.getItem('token') || sessionStorage.getItem('token') || '';
+    if (!token || document.getElementById('pdv-vendas-interrompidas')) return { ok: false };
+    const params = new URLSearchParams();
+    const tid = typeof obterTerminalIdPdv === 'function' ? Number(obterTerminalIdPdv() || 0) : 0;
+    if (Number.isInteger(tid) && tid > 0) params.set('terminal_id', String(tid));
+    const response = await fetch(`${API_URL}/vendas/recuperacao/interrompidas?${params.toString()}`, {
+        method: 'GET',
+        headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/json'
+        }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return { ok: false, codigo: data.codigo || 'CONSULTA_FALHOU' };
+    const vendas = Array.isArray(data.vendas) ? data.vendas : [];
+    if (!vendas.length) return { ok: true, vendas: [] };
+    window.__pdvRecuperacaoConsulta = data;
+    const blocos = vendas.map((venda, indice) => {
+        const tentativas = (Array.isArray(venda.tentativas) ? venda.tentativas : []).map((item) => (
+            `<li>Tentativa ${escapeHtml(item.origem || '')} #${Number(item.id || 0)}`
+            + ` · ${escapeHtml(item.rotulo || '')}`
+            + ` · ${escapeHtml(item.tipo || '')}`
+            + ` · status ${escapeHtml(item.status_registrado || '—')}`
+            + ` · estado ${escapeHtml(item.estado_financeiro_registrado || '—')}`
+            + ` · NSU ${escapeHtml(item.nsu || '—')}</li>`
+        )).join('');
+        const fmtRec = (n) => Number(n || 0).toFixed(2).replace('.', ',');
+        const cartoes = (Array.isArray(venda.tentativas) ? venda.tentativas : [])
+            .filter((item) => (item.origem || 'tef') === 'tef')
+            .map((item) => `${escapeHtml(item.bandeira || item.tipo || 'cartão')}`
+              + ` R$ ${fmtRec(item.valor)}`
+              + ` · ${escapeHtml(item.resultado_financeiro || item.rotulo || '')}`
+              + ` · NSU ${escapeHtml(item.nsu || '—')}`)
+            .join('<br>');
+        return `<article class="border rounded p-2 mb-2">
+            <strong>Venda #${Number(venda.venda_id)} · ${escapeHtml(venda.rotulo || '')}</strong>
+            <div>Total R$ ${fmtRec(venda.total)} · Pago comprovado R$ ${fmtRec(venda.pago_comprovado)} · Saldo R$ ${fmtRec(venda.saldo_restante)}</div>
+            <div>${Number(venda.quantidade_cartoes || 0)} cartão(ões)</div>
+            <div>${cartoes || 'Nenhuma tentativa de cartão'}</div>
+            <div>Situação: ${escapeHtml(venda.situacao_recuperacao || '')}</div>
+            <div>Confirmação comercial: não registrada</div>
+            ${venda.mais_de_uma_tentativa ? '<div>Mais de uma tentativa</div>' : ''}
+            ${venda.observacao_nsu ? `<div>${escapeHtml(venda.observacao_nsu)}</div>` : ''}
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-1" data-rec-detalhe="${indice}">Ver detalhes</button>
+            ${venda.continuar_recebimento_permitido === true
+              ? `<button type="button" class="btn btn-sm btn-primary mt-1 ms-1" data-rec-continuar="${Number(venda.venda_id)}">Continuar recebimento</button>`
+              : '<div class="small text-warning mt-1">Aguardar reconciliação. Nenhuma nova cobrança.</div>'}
+            ${venda.estorno_primeira_compra_permitido === true && Number(venda.tef_estorno_id) > 0
+              ? `<button type="button" class="btn btn-sm btn-outline-danger mt-1 ms-1" data-rec-estornar="${Number(venda.venda_id)}" data-rec-tef="${Number(venda.tef_estorno_id)}">Estornar a primeira compra</button>`
+              : ''}
+            ${venda.regularizacao_comercial_permitida === true
+              ? `<button type="button" class="btn btn-sm btn-primary mt-1 ms-1" data-rec-regularizar="${Number(venda.venda_id)}">Regularizar sem nova cobrança</button>`
+              : ''}
+            ${venda.cancelamento_sem_captura_permitido === true
+              ? `<button type="button" class="btn btn-sm btn-outline-danger mt-1 ms-1" data-rec-cancelar="${Number(venda.venda_id)}" onclick="window.pdvCancelarVendaInterrompida(this)">Cancelar venda sem pagamento</button>`
+              : ''}
+            <ul class="mt-2 mb-0" id="rec-detalhe-${indice}" hidden>${tentativas}</ul>
+        </article>`;
+    }).join('');
+    const painel = document.createElement('div');
+    painel.id = 'pdv-vendas-interrompidas';
+    painel.innerHTML = `
+        <div class="pdv-vendas-interrompidas-caixa" role="dialog" aria-modal="true" aria-labelledby="pdv-vendas-interrompidas-titulo">
+            <div class="pdv-vendas-interrompidas-topo">
+                <h5 id="pdv-vendas-interrompidas-titulo">Vendas interrompidas</h5>
+                <button type="button" class="btn-close" aria-label="Fechar" onclick="var el=document.getElementById('pdv-vendas-interrompidas'); if(el) el.remove();"></button>
+            </div>
+            <p class="text-muted">A regularização só ocorre com aprovação já comprovada. Não gera nova cobrança e não emite NFC-e.</p>
+            ${blocos}
+            <div class="text-end mt-2">
+                <button type="button" class="btn btn-secondary" onclick="var el=document.getElementById('pdv-vendas-interrompidas'); if(el) el.remove();">Fechar</button>
+            </div>
+        </div>`;
+    document.body.appendChild(painel);
+    $('#pdv-vendas-interrompidas').on('click', '[data-rec-estornar]', function () {
+        const vendaId = Number($(this).attr('data-rec-estornar'));
+        const tefId = Number($(this).attr('data-rec-tef'));
+        const painelAberto = document.getElementById('pdv-vendas-interrompidas');
+        if (painelAberto) painelAberto.remove();
+        if (typeof window.abrirEstornoTefPdvSeguro !== 'function') return;
+        window.abrirEstornoTefPdvSeguro(vendaId, { tefTransacaoId: tefId });
+    });
+    $('#pdv-vendas-interrompidas').on('click', '[data-rec-continuar]', function () {
+        const vendaId = Number($(this).attr('data-rec-continuar'));
+        const painelAberto = document.getElementById('pdv-vendas-interrompidas');
+        if (painelAberto) painelAberto.remove();
+        retomarPagamentoSequencialVendaPdv(vendaId);
+    });
+    $('#pdv-vendas-interrompidas').on('click', '[data-rec-detalhe]', function () {
+        const id = `#rec-detalhe-${Number($(this).attr('data-rec-detalhe'))}`;
+        $(id).prop('hidden', !$(id).prop('hidden'));
+    });
+    window.pdvCancelarVendaInterrompida = async function (botao) {
+        const el = botao;
+        const vendaId = Number(el.getAttribute('data-rec-cancelar'));
+        if (!Number.isInteger(vendaId) || vendaId <= 0 || el.disabled) return;
+        el.disabled = true;
+        el.textContent = 'Cancelando...';
+        const article = el.closest('article');
+        const controle = new AbortController();
+        const prazo = setTimeout(() => controle.abort(), 12000);
+        try {
+            const resp = await fetch(`${API_URL}/vendas/${vendaId}/recuperacao/cancelar-sem-captura`, {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json'
+                },
+                body: '{}',
+                signal: controle.signal
+            });
+            clearTimeout(prazo);
+            const corpo = await resp.json().catch(() => ({}));
+            const texto = corpo.message || corpo.error || (resp.ok
+                ? 'Venda cancelada.'
+                : (corpo.codigo || 'A venda não foi cancelada.'));
+            if (article) {
+                let aviso = article.querySelector('.rec-cancelar-aviso');
+                if (!aviso) {
+                    aviso = document.createElement('div');
+                    aviso.className = 'rec-cancelar-aviso';
+                    article.appendChild(aviso);
+                }
+                aviso.textContent = texto;
+            }
+            if (!resp.ok) {
+                el.disabled = false;
+                el.textContent = 'Cancelar venda sem pagamento';
+                return;
+            }
+            if (Number(window.__pdvVendaAguardandoTefId) === vendaId) {
+                carrinho = [];
+                window.__pdvVendaAguardandoTefId = null;
+                window.__pdvVendaUnitariaReusoId = null;
+                try { limparVendaAbertaPersistidaPdv(); } catch (_) { /* ignore */ }
+                try { sincronizarCarrinhoGlobalPdv(); } catch (_) { /* ignore */ }
+                try { atualizarCarrinho(); } catch (_) { /* ignore */ }
+                try { calcularTotal(); } catch (_) { /* ignore */ }
+            }
+            if (article) article.remove();
+            const restante = document.querySelector('#pdv-vendas-interrompidas article');
+            if (!restante) {
+                const painelAberto = document.getElementById('pdv-vendas-interrompidas');
+                if (painelAberto) painelAberto.remove();
+            }
+        } catch (erro) {
+            clearTimeout(prazo);
+            el.disabled = false;
+            el.textContent = 'Cancelar venda sem pagamento';
+            if (article) {
+                const aviso = document.createElement('div');
+                aviso.className = 'rec-cancelar-aviso';
+                aviso.textContent = erro && erro.name === 'AbortError'
+                    ? 'O cancelamento não respondeu. Feche o sistema e abra de novo.'
+                    : (erro && erro.message ? erro.message : 'Falha ao cancelar.');
+                article.appendChild(aviso);
+            }
+        }
+    };
+    $('#pdv-vendas-interrompidas').on('click', '[data-rec-regularizar]', async function () {
+        const botao = $(this);
+        const vendaId = Number(botao.attr('data-rec-regularizar'));
+        botao.prop('disabled', true);
+        const resp = await fetch(`${API_URL}/vendas/${vendaId}/recuperacao/finalizar-comercial`, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+            },
+            body: '{}'
+        });
+        const corpo = await resp.json().catch(() => ({}));
+        const texto = corpo.message || corpo.error || (resp.ok
+            ? 'Venda regularizada sem nova cobrança.'
+            : 'A venda não foi regularizada.');
+        botao.after(`<div class="small mt-1">${escapeHtml(texto)}</div>`);
+    });
+    return { ok: true, vendas };
+}
+
+window.consultarCentralRecuperacaoPdv = consultarCentralRecuperacaoPdv;
+
 /**
  * SEQ-02 — retoma venda sequencial já persistida (ex.: #98 com 1º TEF ok e saldo aberto).
  * Não cria venda nova. Não inicia cobrança TEF sozinha — só reabre o painel com o que já foi pago.
@@ -12351,11 +12646,20 @@ async function retomarPagamentoSequencialVendaPdv(vendaId) {
         return { ok: false, codigo: vinculo.codigo || 'VINCULO_FALHOU', vinculo };
     }
 
-    const aprovados = Array.isArray(estado.aprovados) && estado.aprovados.length
-        ? estado.aprovados
-        : (Array.isArray(estado.transacoes)
-            ? estado.transacoes.filter((t) => String(t.status || '').toLowerCase() === 'aprovado')
-            : []);
+    const listaTef = Array.isArray(estado.transacoes) ? estado.transacoes : [];
+    const capturados = listaTef.filter((tef) => {
+        const status = String(tef && tef.status || '').toLowerCase();
+        const financeiro = String(tef && (tef.financialState || tef.estado_financeiro) || '').toUpperCase();
+        if (['negado', 'recusado', 'reprovado', 'cancelado', 'nao_realizada', 'erro'].includes(status)) {
+            return false;
+        }
+        if (financeiro === 'UNKNOWN' || financeiro === 'PENDING' || status === 'pendente') return false;
+        return status === 'aprovado'
+            || ['CONFIRMED_SUCCESS', 'SUCESSO_CONFIRMADO', 'APPROVED', 'APROVADO'].includes(financeiro);
+    });
+    const aprovados = capturados.length
+        ? capturados
+        : (Array.isArray(estado.aprovados) ? estado.aprovados : []);
     for (const tef of aprovados) {
         pdvSessaoPagamentoSequencial.registrarEletronicoAprovado({
             forma: tef.tipo || 'cartao_debito',

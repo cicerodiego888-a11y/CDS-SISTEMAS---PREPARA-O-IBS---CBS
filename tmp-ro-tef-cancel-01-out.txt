@@ -1,0 +1,465 @@
+﻿LOG_DIR {
+  "dir": "C:\\VBI\\V$Pague\\Client\\logs",
+  "files": [
+    {
+      "name": "vspague-client.log",
+      "full": "C:\\VBI\\V$Pague\\Client\\logs\\vspague-client.log",
+      "size": 111809,
+      "mtime": "2026-12-17T17:15:36.632Z"
+    },
+    {
+      "name": "archived",
+      "full": "C:\\VBI\\V$Pague\\Client\\logs\\archived",
+      "size": 0,
+      "mtime": "2026-12-17T11:13:11.095Z"
+    }
+  ]
+}
+PRIMARY_META {
+  "filePath": "C:\\VBI\\V$Pague\\Client\\logs\\vspague-client.log",
+  "exists": true,
+  "size": 111809,
+  "mtime": "2026-12-17T17:15:36.632Z",
+  "totalLines": 379,
+  "hits": 38,
+  "window": 111
+}
+PRIMARY_WINDOW
+L90|  Dados: Posi��es [2, 3, 9, 11, 13, 14, 15, 17, 19, 20, 21, 23, 24, 29, 30, 33, 34, 35, 36, 37]
+L93|2026-12-17 14:05:45,947 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DWK'}
+L94|2026-12-17 14:05:46,080 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DWK', statusCode='000', isSuccess='true'}
+L95|2026-12-17 14:05:46,087 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:' V$PagueClient       v5.0.0     '}
+L96|2026-12-17 14:05:46,282 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L97|2026-12-17 14:05:46,290 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciando a comunica��o ...
+L98|2026-12-17 14:05:46,290 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'OPN'}
+L99|2026-12-17 14:05:46,484 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'OPN', statusCode='000', isSuccess='true'}
+L100|2026-12-17 14:05:46,485 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciado a comunica��o com sucesso
+L101|2026-12-17 14:05:46,485 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L102|2026-12-17 14:05:46,686 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L103|2026-12-17 14:05:46,713 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DWK'}
+L104|2026-12-17 14:05:46,839 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DWK', statusCode='000', isSuccess='true'}
+L105|2026-12-17 14:05:46,843 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L106|2026-12-17 14:05:47,041 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L107|2026-12-17 14:05:47,042 INFO vespague.structure.VeSPagueConfiguracaoClient [Digital Pagar-vspg-id-6e1bc32d] Userede usando a posi��o EMV 2
+L108|2026-12-17 14:05:47,046 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'GTS'}
+L109|2026-12-17 14:05:47,142 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'GTS', statusCode='000', isSuccess='true'}
+L110|2026-12-17 14:05:47,143 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] PP > 2026-12-17 00:00:00.001
+L111|2026-12-17 14:05:47,144 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] V$ > 2026-12-17 00:00:00.001
+L112|2026-12-17 14:05:47,274 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/Configura Transacao]
+L113|2026-12-17 14:05:47,276 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L114|2026-12-17 14:05:47,419 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L115|2026-12-17 14:05:47,615 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>6/2026-12-17 14:05:47.479/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527147546|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L116|2026-12-17 14:05:47,616 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L117|2026-12-17 14:05:47,735 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/Configura Transacao]
+L118|2026-12-17 14:05:47,735 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 6
+L119|2026-12-17 14:05:47,751 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Solicitando autoriza��o, aguarde...], coletaRetorno:0, coletaSequencial:1, coletaTimeout:120
+L120|2026-12-17 14:05:48,302 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:1
+L121|2026-12-17 14:05:48,309 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 1, tipo: Digital Pagar, sequencial client: 2, valor: 3, rede: Shipay, versao: 0100, produto: PIX
+L122|2026-12-17 14:05:48,330 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L123|2026-12-17 14:05:48,332 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L124|2026-12-17 14:05:48,459 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L125|2026-12-17 14:05:48,643 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>8/2026-12-17 14:05:48.517/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527148580|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L126|2026-12-17 14:05:48,643 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L127|2026-12-17 14:05:49,691 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L128|2026-12-17 14:05:49,693 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.coletarSenhaConsultaSenha" undefined
+L129|2026-12-17 14:05:49,696 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.isColetaSenhaSingleTap" undefined
+L130|2026-12-17 14:05:49,705 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 2, sequencial transacao: 10100017281503, nsu: 27321, resposta: 000, display: QRCode recebido com sucesso (pending)
+L131|2026-12-17 14:05:49,902 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLI'}
+L132|2026-12-17 14:05:49,998 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLI', statusCode='000', isSuccess='true'}
+L133|2026-12-17 14:05:49,999 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L134|2026-12-17 14:05:50,150 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L135|2026-12-17 14:05:50,151 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L136|2026-12-17 14:05:50,303 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L137|2026-12-17 14:05:50,304 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L138|2026-12-17 14:05:50,454 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L139|2026-12-17 14:05:50,455 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L140|2026-12-17 14:05:50,605 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L141|2026-12-17 14:05:50,606 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L142|2026-12-17 14:05:50,756 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L143|2026-12-17 14:05:50,757 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L144|2026-12-17 14:05:50,908 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L145|2026-12-17 14:05:50,909 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L146|2026-12-17 14:05:51,061 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L147|2026-12-17 14:05:51,062 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L148|2026-12-17 14:05:51,212 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L149|2026-12-17 14:05:51,213 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L150|2026-12-17 14:05:51,364 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L151|2026-12-17 14:05:51,365 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L152|2026-12-17 14:05:51,515 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L153|2026-12-17 14:05:51,516 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L154|2026-12-17 14:05:51,667 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L155|2026-12-17 14:05:51,668 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L156|2026-12-17 14:05:51,820 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L157|2026-12-17 14:05:51,821 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L158|2026-12-17 14:05:51,972 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L159|2026-12-17 14:05:51,973 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L160|2026-12-17 14:05:52,124 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L161|2026-12-17 14:05:52,125 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L162|2026-12-17 14:05:52,277 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L163|2026-12-17 14:05:52,278 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L164|2026-12-17 14:05:52,428 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L165|2026-12-17 14:05:52,429 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L166|2026-12-17 14:05:52,631 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L167|2026-12-17 14:05:52,632 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLE'}
+L168|2026-12-17 14:05:52,835 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLE', statusCode='000', isSuccess='true'}
+L169|2026-12-17 14:05:52,836 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSI'}
+L170|2026-12-17 14:05:53,343 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSI', statusCode='000', isSuccess='true'}
+L171|2026-12-17 14:05:53,344 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DMF'}
+L172|2026-12-17 14:05:53,444 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DMF', statusCode='000', isSuccess='true'}
+L173|2026-12-17 14:05:53,470 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[QRCODE, 89504E470D0A1A0A0000000D49484452000000F0000000F00802000000B1377EC5000039D949444154785EED9D79705455F6C75B4140100517748692082EA050680918C592619152A0A02699E2278B80350232113468C29A08B2898082015C00CB8811D09A640A4AC06240841225820B05038811700A05041112C2322CFD3BDD27F97AFAF5E9FB6E3A0968BC9FBFBACEBDE7DE77FA7EBBEFFADE0B041D8E2A44C06B70387ECF38413BAA144ED08E2A8513B4A34AE104EDA85238413BAA144ED08E2A8513B4A34AE104EDA85238413BAA144ED08E2A8513B4A34A612BE873E7CE1DAC204E9F3EED2D3D183C72E48837DFC18367CE9CE1D493274F7AD322A1CBE39CC5C5C5309E3F7FFED70A4A114EB69C3871827DCF9E3D0B235D5264C1218E1E3DCAA9140E8CBFFCF20BBC2C3976EC9828B504BA0C6FBECA01F1FA827825685FFAE04D8B17B4AF2FB682A6420315C4EAD5ABBDA50783898989DE7C81C0D6AD5B3975D1A245DEB448E8F238E7AC59B3603C7EFCF8AF1594229C6C993F7F3EFBEEDEBD1B46BAA4C88243F4E8D18353291C183B75EA042F4B7AF7EE2D4A2D812EC39BAF7240BCBE205E09DA973E78D3E205EDEB8B13B43F4ED0B170820EE104ED8B13B487CA1574FFFEFDE79791D1A347C35D15F4D2A54BBD3EF3E70F1B366C60989123477AD322F9C73FFEC139EFBDF75E54641674525292B79418ECDCB9937DA5A03B74E8C0354A1A356AC4A9BE82A62F840B1F3A74288CE3C78F67E3D4A95351E6A14387B81CBA0C5C52DDBA7545615EBA76ED8A9CDEB41850817041BC54B508AE8471E3C621347B41235E7B486670AF5C41CFB7FE05838D1B37C25D15B44A8B162DD845FDC7923468D000E503B3A0274F9EEC4DF3430ADA8CAFA0E90BE154FA25C3A8F64854298A026ABC60CC9831C8E94D8B0115288A2F418D971A0519EC058D78ED992F7E8D4ED0219CA0834ED0B150057DE6CC99DD468A8B8B39A7AFA07FF8E107AFF3EEDD4D9B36651755D0858585C879F7DD77370E73CD35D7A022B3A0D3D2D2D877CF9E3DDE4CE1153A140ED6AD5B07775200D7A8429D3EBCDAB66D0B2F8006A66F035EE8EBA5A0A95271092520CC2BAFBC52545BC2F4E9D31108CAA95FBFBE375FE3C6E4CEA954A0B78E18F176ECD81119D4DFAA59D02409518302D66A2F82A0776BBF6009FDFD704E5F41AB9342A00A5A0D388E49619D3A75BC992C26C1EAA410C87855CCFF58BE9360F0F4D34F7B9D23414EB5472277519809C44BDD88372D12B3A0658FA4B2BBB44752DBD717276827682B9CA0433841C7C2093
+L174|2026-12-17 14:05:54,008 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:2
+L175|2026-12-17 14:05:54,020 INFO lib.device.pinpad.VeSPinpadCompartilhado [aguardaPinpad-vspg-id-6e1bc32d] -> {commandId:'CKE'}
+L176|2026-12-17 14:06:11,132 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L177|2026-12-17 14:06:11,133 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 8
+L178|2026-12-17 14:06:11,134 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.coletarSenhaConsultaSenha" undefined
+L179|2026-12-17 14:06:11,136 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.isColetaSenhaSingleTap" undefined
+L180|2026-12-17 14:06:11,136 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 2, sequencial transacao: 10100017281503, nsu: 27321, resposta: 000, display: Transa��o aprovada., autorizacao: a6ffae1d6595475ba774f9f80a74bd34
+L181|2026-12-17 14:06:11,223 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'   TRANSACAO        APROVADA    '}
+L182|2026-12-17 14:06:11,426 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L183|2026-12-17 14:06:11,433 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Transa��o aprovada.], coletaRetorno:0, coletaSequencial:3, coletaTimeout:120
+L184|2026-12-17 14:06:12,117 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:3
+L185|2026-12-17 14:06:12,118 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Finalizando a comunica��o
+L186|2026-12-17 14:06:12,118 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'CLO'}
+L187|2026-12-17 14:06:12,447 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'CLO', statusCode='000', isSuccess='true'}
+L188|2026-12-17 14:06:12,447 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Finalizado a comunica��o com sucesso
+L189|2026-12-17 14:06:12,454 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Fechando a porta de comunica��o
+L190|2026-12-17 14:06:12,482 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Fechado a porta de comunica��o com sucesso
+L191|2026-12-17 14:06:12,491 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> estabelecimento:Destaxa, loja:LojaACB, mensagem:[Transa��o aprovada.], retorno:0, sequencial:2, servico:executar, terminal:TACB0139, transacao:[Digital Pagar], autorizacao:a6ffae1d6595475ba774f9f80a74bd34, codigoVespague:10100017281503, codigoVspague:10100017281503, comprovante1via:/\/\/\/\/\/\/\/\ Destaxa /\/\/\/\/\/\/\/\
+L193|PIX - Via Estabelecimento
+L195|Destaxa
+L196|rua
+L197|CPF/CNPJ: 18.760.540/0001-39
+L199|COMPRA PIX � VISTA
+L201|VALOR:  R$ 3.00
+L202|DATA: 17/12/2026      HORA: 14:06:10
+L203|CV: TACB0139  DOC: 027321
+L205|/\/\/\/\/\/\/\/\ Destaxa /\/\/\/\/\/\/\/\
+L206|, comprovante2via:/\/\/\/\/\/\/\/\ Destaxa /\/\/\/\/\/\/\/\
+L208|PIX - Via Cliente
+PRIMARY_HITS_STRONG
+L130|2026-12-17 14:05:49,705 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 2, sequencial transacao: 10100017281503, nsu: 27321, resposta: 000, display: QRCode recebido com sucesso (pending)
+L173|2026-12-17 14:05:53,470 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[QRCODE, 89504E470D0A1A0A0000000D49484452000000F0000000F00802000000B1377EC5000039D949444154785EED9D79705455F6C75B4140100517748692082EA050680918C592619152A0A02699E2278B80350232113468C29A08B2898082015C00CB8811D09A640A4AC06240841225820B05038811700A05041112C2322CFD3BDD27F97AFAF5E9FB6E3A0968BC9FBFBACEBDE7DE77FA7EBBEFFADE0B041D8E2A44C06B70387ECF38413BAA144ED08E2A8513B4A34AE104EDA85238413BAA144ED08E2A8513B4A34AE104EDA85238413BAA144ED08E2A8513B4A34A612BE873E7CE1DAC204E9F3EED2D3D183C72E48837DFC18367CE9CE1D493274F7AD322A1CBE39CC5C5C5309E3F7FFED70A4A114EB69C3871827DCF9E3D0B235D5264C1218E1E3DCAA9140E8CBFFCF20BBC2C3976EC9828B504BA0C6FBECA01F1FA827825685FFAE04D8B17B4AF2FB682A6420315C4EAD5ABBDA50783898989DE7C81C0D6AD5B3975D1A245DEB448E8F238E7AC59B3603C7EFCF8AF1594229C6C993F7F3EFBEEDEBD1B46BAA4C88243F4E8D18353291C183B75EA042F4B7AF7EE2D4A2D812EC39BAF7240BCBE205E09DA973E78D3E205EDEB8B13B43F4ED0B170820EE104ED8B13B487CA1574FFFEFDE79791D1A347C35D15F4D2A54BBD3EF3E70F1B366C60989123477AD322F9C73FFEC139EFBDF75E54641674525292B79418ECDCB9937DA5A03B74E8C0354A1A356AC4A9BE82A62F840B1F3A74288CE3C78F67E3D4A95351E6A14387B81CBA0C5C52DDBA7545615EBA76ED8A9CDEB41850817041BC54B508AE8471E3C621347B41235E7B486670AF5C41CFB7FE05838D1B37C25D15B44A8B162DD845FDC7923468D000E503B3A0274F9EEC4DF3430ADA8CAFA0E90BE154FA25C3A8F64854298A026ABC60CC9831C8E94D8B0115288A2F418D971A0519EC058D78ED992F7E8D4ED0219CA0834ED0B150057DE6CC99DD468A8B8B39A7AFA07FF8E107AFF3EEDD4D9B36651755D0858585C879F7DD77370E73CD35D7A022B3A0D3D2D2D877CF9E3DDE4CE1153A140ED6AD5B07775200D7A8429D3EBCDAB66D0B2F8006A66F035EE8EBA5A0A95271092520CC2BAFBC52545BC2F4E9D31108CAA95FBFBE375FE3C6E4CEA954A0B78E18F176ECD81119D4DFAA59D02409518302D66A2F82A0776BBF6009FDFD704E5F41AB9342A00A5A0D388E49619D3A75BC992C26C1EAA410C87855CCFF58BE9360F0F4D34F7B9D23414EB5472277519809C44BDD88372D12B3A0658FA4B2BBB44752DBD717276827682B9CA0433841C7C2093
+L180|2026-12-17 14:06:11,136 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 2, sequencial transacao: 10100017281503, nsu: 27321, resposta: 000, display: Transa��o aprovada., autorizacao: a6ffae1d6595475ba774f9f80a74bd34
+L191|2026-12-17 14:06:12,491 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> estabelecimento:Destaxa, loja:LojaACB, mensagem:[Transa��o aprovada.], retorno:0, sequencial:2, servico:executar, terminal:TACB0139, transacao:[Digital Pagar], autorizacao:a6ffae1d6595475ba774f9f80a74bd34, codigoVespague:10100017281503, codigoVspague:10100017281503, comprovante1via:/\/\/\/\/\/\/\/\ Destaxa /\/\/\/\/\/\/\/\
+L203|CV: TACB0139  DOC: 027321
+L218|CV: TACB0139  DOC: 027321
+L221|, data:[2026-12-17 14:06:10.177], nsu:27321, resposta:0, pagamento:A vista, produto:[PIX], rede:Shipay, redeCnpj:[37.422.117/0001-73], valor:3, paymentId:Ef79CAf0339Edac911f4AFeed17D2f4F
+L226|2026-12-17 14:06:13,015 INFO vespague.client.util.LogFormatterUtil [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 3, rede: Shipay, versao: 0100, sequencial transacao: 10100017281503, resposta: 000, display: Transa��o aprovada.
+L337|2026-12-17 14:15:35,918 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 3, rede: Shipay, versao: 0100, sequencial transacao: 10100017281506, resposta: 078, erro: vespague.exception.VeSPagueClientException: [30007] Transa��o interrompida inesperadamente.
+L367|2026-12-17 14:15:36,282 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Transa��o cancelada], coletaRetorno:9, coletaSequencial:3, coletaTransacaoResposta:078
+DB {
+  "tef": [
+    {
+      "id": 189,
+      "venda_id": 230,
+      "tipo": "pix_tef",
+      "valor": 3,
+      "status": "aprovado",
+      "nsu": "27321",
+      "autorizacao": "a6ffae1d6595475ba774f9f80a74bd34",
+      "codigo_resposta": null,
+      "msg": "Transacao aprovada.",
+      "criado_em": "2026-12-17 14:05:43",
+      "atualizado_em": "2026-12-17 14:06:13"
+    }
+  ],
+  "tefHoje": [
+    {
+      "id": 190,
+      "venda_id": 231,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "cancelado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Cancelamento PIX confirmado pelo Client.",
+      "criado_em": "2026-12-17 14:15:22",
+      "atualizado_em": "2026-12-17 14:15:36"
+    },
+    {
+      "id": 189,
+      "venda_id": 230,
+      "tipo": "pix_tef",
+      "valor": 3,
+      "status": "aprovado",
+      "nsu": "27321",
+      "autorizacao": "a6ffae1d6595475ba774f9f80a74bd34",
+      "codigo_resposta": null,
+      "msg": "Transacao aprovada.",
+      "criado_em": "2026-12-17 14:05:43",
+      "atualizado_em": "2026-12-17 14:06:13"
+    },
+    {
+      "id": 188,
+      "venda_id": 227,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 13:38:22",
+      "atualizado_em": "2026-12-17 13:46:51"
+    },
+    {
+      "id": 187,
+      "venda_id": 226,
+      "tipo": "pix_tef",
+      "valor": 2,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Host ocupado em TX_CONTINUE",
+      "criado_em": "2026-12-17 13:27:14",
+      "atualizado_em": "2026-12-17 13:27:23"
+    },
+    {
+      "id": 186,
+      "venda_id": 225,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Código não conclusivo após ciclo: HOST_RECONCILIATION_PENDING",
+      "criado_em": "2026-12-17 13:17:49",
+      "atualizado_em": "2026-12-17 13:17:49"
+    },
+    {
+      "id": 185,
+      "venda_id": 225,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 13:10:15",
+      "atualizado_em": "2026-12-17 13:13:42"
+    },
+    {
+      "id": 184,
+      "venda_id": 224,
+      "tipo": "pix_tef",
+      "valor": 15,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Código não conclusivo após ciclo: HOST_RECONCILIATION_PENDING",
+      "criado_em": "2026-12-17 13:04:42",
+      "atualizado_em": "2026-12-17 13:04:43"
+    },
+    {
+      "id": 183,
+      "venda_id": 224,
+      "tipo": "pix_tef",
+      "valor": 15,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 12:54:03",
+      "atualizado_em": "2026-12-17 12:57:30"
+    },
+    {
+      "id": 182,
+      "venda_id": 223,
+      "tipo": "pix_tef",
+      "valor": 12,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Código não conclusivo após ciclo: HOST_RECONCILIATION_PENDING",
+      "criado_em": "2026-12-17 12:31:47",
+      "atualizado_em": "2026-12-17 12:31:47"
+    },
+    {
+      "id": 181,
+      "venda_id": 223,
+      "tipo": "pix_tef",
+      "valor": 12,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 12:26:10",
+      "atualizado_em": "2026-12-17 12:29:38"
+    },
+    {
+      "id": 180,
+      "venda_id": 222,
+      "tipo": "pix_tef",
+      "valor": 12,
+      "status": "aprovado",
+      "nsu": "27308",
+      "autorizacao": "600b05dc972145428c68535e345f533c",
+      "codigo_resposta": null,
+      "msg": "Transacao aprovada.",
+      "criado_em": "2026-12-17 12:10:39",
+      "atualizado_em": "2026-12-17 12:11:08"
+    },
+    {
+      "id": 179,
+      "venda_id": 222,
+      "tipo": "pix_tef",
+      "valor": 12,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 12:03:21",
+      "atualizado_em": "2026-12-17 12:06:47"
+    },
+    {
+      "id": 178,
+      "venda_id": 221,
+      "tipo": "pix_tef",
+      "valor": 7,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Código não conclusivo após ciclo: HOST_RECONCILIATION_PENDING",
+      "criado_em": "2026-12-17 11:07:53",
+      "atualizado_em": "2026-12-17 11:07:53"
+    },
+    {
+      "id": 177,
+      "venda_id": 221,
+      "tipo": "pix_tef",
+      "valor": 7,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 10:57:43",
+      "atualizado_em": "2026-12-17 11:01:10"
+    },
+    {
+      "id": 176,
+      "venda_id": 220,
+      "tipo": "pix_tef",
+      "valor": 8,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": null,
+      "criado_em": "2026-12-17 10:12:08",
+      "atualizado_em": "2026-12-17 10:15:34"
+    },
+    {
+      "id": 175,
+      "venda_id": 219,
+      "tipo": "pix_tef",
+      "valor": 7,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 09:55:27",
+      "atualizado_em": "2026-12-17 10:12:06"
+    },
+    {
+      "id": 174,
+      "venda_id": 217,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 12:30:24",
+      "atualizado_em": "2026-12-17 09:48:15"
+    },
+    {
+      "id": 173,
+      "venda_id": 215,
+      "tipo": "pix_tef",
+      "valor": 5,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.",
+      "criado_em": "2026-12-17 11:53:14",
+      "atualizado_em": "2026-12-17 12:30:23"
+    },
+    {
+      "id": 172,
+      "venda_id": 214,
+      "tipo": "pix_tef",
+      "valor": 5,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": null,
+      "criado_em": "2026-12-17 11:33:50",
+      "atualizado_em": "2026-12-17 11:34:01"
+    },
+    {
+      "id": 171,
+      "venda_id": 213,
+      "tipo": "cartao_debito",
+      "valor": 5,
+      "status": "aprovado",
+      "nsu": "3481",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "msg": null,
+      "criado_em": "2026-12-17 11:32:13",
+      "atualizado_em": "2026-12-17 11:32:38"
+    },
+    {
+      "id": 170,
+      "venda_id": 213,
+      "tipo": "cartao_credito",
+      "valor": 5,
+      "status": "nao_realizada",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": null,
+      "criado_em": "2026-12-17 00:11:26",
+      "atualizado_em": "2026-12-17 00:12:32"
+    },
+    {
+      "id": 169,
+      "venda_id": 212,
+      "tipo": "cartao_debito",
+      "valor": 100,
+      "status": "aprovado",
+      "nsu": "3480",
+      "autorizacao": "211139",
+      "codigo_resposta": null,
+      "msg": null,
+      "criado_em": "2026-12-17 00:09:54",
+      "atualizado_em": "2026-12-17 00:10:18"
+    }
+  ],
+  "venda165": [
+    {
+      "id": 165,
+      "status": "aguardando_pagamento",
+      "status_pagamento": "aguardando_pagamento",
+      "cancelada": 0,
+      "total": 27.4,
+      "tef_transacao_id": null,
+      "created_at": "2026-12-16 09:01:42"
+    }
+  ]
+}

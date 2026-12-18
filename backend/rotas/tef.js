@@ -9,6 +9,7 @@ const tefConciliacaoService = require('../services/tef/tefConciliacaoService');
 const tefDiagnosticoService = require('../services/tef/tefDiagnosticoService');
 const tefEvents = require('../services/tef/tefEvents');
 const tefContrato = require('../services/tef/tefContrato');
+const { avaliarLiberacaoNovaTentativa } = require('../services/vendas/vendaReconciliacaoInterrompida');
 const { verificarToken } = require('../middleware/auth');
 const { exigirPermissaoOuSenhaAdmin } = require('../middleware/exigirPermissaoOuSenhaAdmin');
 const tefConfigService = require('../services/tef/tefConfigService');
@@ -211,7 +212,13 @@ router.post('/pagar', async (req, res) => {
     }
 
     if (resultado.sucesso === false && resultado.codigo && !tefContrato.estaAprovado(resultado)) {
-      return res.status(422).json(resposta);
+      const liberacao = avaliarLiberacaoNovaTentativa(resultado);
+      return res.status(422).json({
+        ...resposta,
+        resultado_financeiro: liberacao.resultado_financeiro,
+        permite_nova_tentativa: liberacao.permite_nova_tentativa === true,
+        dispara_automatico: false
+      });
     }
 
     gravarAuditoria({
@@ -2513,21 +2520,147 @@ router.get('/conciliacao', async (req, res) => {
   }
 });
 
-router.post('/transacao/:id/reimprimir', async (req, res) => {
+/**
+ * DESTAXA-REPRINT-02/03 — localizar comprovante específico (Data + NSU + Valor).
+ * Escopo = banco da instalação única. empresa_id do body NÃO é autoridade.
+ */
+router.post('/reimpressao/localizar', verificarToken, async (req, res) => {
   try {
-    const transacaoId = Number(req.params.id);
-    const { tipo } = req.body;
-
-    if (!tipo || !['cliente', 'loja'].includes(tipo)) {
-      return res.status(400).json({ error: 'Tipo inválido. Use "cliente" ou "loja".' });
+    const {
+      obterContextoInstalacao,
+      exigirContextoInstalacaoAutenticado
+    } = require('../services/tef/destaxa/destaxaReimpressaoSeguranca');
+    const ctx = exigirContextoInstalacaoAutenticado(obterContextoInstalacao(req));
+    if (!ctx.ok) {
+      return res.status(401).json({
+        sucesso: false,
+        error: ctx.mensagem,
+        codigo: ctx.codigo,
+        dllChamada: false
+      });
     }
 
-    const resultado = await tefService.reimprimirPagamento(transacaoId, tipo);
+    const body = req.body || {};
+    const resultado = await tefService.localizarParaReimpressao({
+      data: body.data,
+      nsu: body.nsu,
+      valor: body.valor
+      // body.empresa_id / empresaId intencionalmente ignorados
+    });
 
-    if (!resultado.sucesso) {
+    if (resultado.codigo === 'TEF_REIMPRESSAO_CRITERIOS_OBRIGATORIOS'
+      || resultado.codigo === 'TEF_REIMPRESSAO_DATA_INVALIDA'
+      || resultado.codigo === 'TEF_REIMPRESSAO_NSU_INVALIDO'
+      || resultado.codigo === 'TEF_REIMPRESSAO_VALOR_INVALIDO') {
       return res.status(400).json({
         sucesso: false,
-        error: resultado.mensagem || 'Comprovante não disponível.'
+        error: resultado.mensagem,
+        codigo: resultado.codigo,
+        dllChamada: false
+      });
+    }
+
+    if (resultado.codigo === 'TEF_REIMPRESSAO_NAO_ENCONTRADA') {
+      return res.status(404).json({
+        sucesso: false,
+        error: resultado.mensagem,
+        codigo: resultado.codigo,
+        candidatos: [],
+        total: 0,
+        dllChamada: false
+      });
+    }
+
+    if (resultado.codigo === 'TEF_REIMPRESSAO_AMBIGUA') {
+      return res.status(409).json({
+        sucesso: false,
+        error: resultado.mensagem,
+        codigo: resultado.codigo,
+        candidatos: resultado.candidatos || [],
+        total: resultado.total || 0,
+        exigeSelecao: true,
+        criterios: resultado.criterios || null,
+        dllChamada: false
+      });
+    }
+
+    if (!resultado.ok) {
+      return res.status(500).json({
+        sucesso: false,
+        error: resultado.mensagem || 'Falha na localização.',
+        codigo: resultado.codigo || null,
+        dllChamada: false
+      });
+    }
+
+    res.json({
+      sucesso: true,
+      codigo: resultado.codigo,
+      mensagem: resultado.mensagem,
+      candidato: resultado.candidato,
+      candidatos: resultado.candidatos,
+      total: 1,
+      criterios: resultado.criterios,
+      dllChamada: false
+    });
+  } catch (error) {
+    console.error('Erro ao localizar comprovante TEF:', error);
+    res.status(500).json({
+      error: error.message || 'Erro ao localizar comprovante TEF.',
+      dllChamada: false
+    });
+  }
+});
+
+router.post('/transacao/:id/reimprimir', verificarToken, async (req, res) => {
+  try {
+    const {
+      obterContextoInstalacao,
+      exigirContextoInstalacaoAutenticado,
+      opcoesSegurancaReimpressao
+    } = require('../services/tef/destaxa/destaxaReimpressaoSeguranca');
+    const ctx = exigirContextoInstalacaoAutenticado(obterContextoInstalacao(req));
+    if (!ctx.ok) {
+      return res.status(401).json({
+        sucesso: false,
+        error: ctx.mensagem,
+        codigo: ctx.codigo,
+        dllChamada: false
+      });
+    }
+
+    const transacaoId = Number(req.params.id);
+    const { tipo } = req.body || {};
+
+    if (!Number.isFinite(transacaoId) || transacaoId <= 0) {
+      return res.status(400).json({
+        sucesso: false,
+        error: 'Identificador de transação inválido.',
+        codigo: 'TEF_TRANSACAO_INVALIDA',
+        dllChamada: false
+      });
+    }
+
+    if (!tipo || !['cliente', 'loja', 'todos'].includes(tipo)) {
+      return res.status(400).json({
+        error: 'Tipo inválido. Use "cliente" (portador), "loja" (lojista) ou "todos".'
+      });
+    }
+
+    const resultado = await tefService.reimprimirPagamento(
+      transacaoId,
+      tipo,
+      opcoesSegurancaReimpressao(ctx.contexto)
+    );
+
+    if (!resultado.sucesso) {
+      const status = resultado.codigo === 'TEF_TRANSACAO_NAO_ENCONTRADA' ? 404 : 400;
+      return res.status(status).json({
+        sucesso: false,
+        error: resultado.mensagem || 'Comprovante não disponível.',
+        codigo: resultado.codigo || null,
+        vias: resultado.vias || null,
+        dllChamada: resultado.dllChamada === true
       });
     }
 
@@ -2535,12 +2668,29 @@ router.post('/transacao/:id/reimprimir', async (req, res) => {
       sucesso: true,
       tipo,
       comprovante: resultado.comprovante,
-      mensagem: resultado.mensagem
+      comprovanteCliente: resultado.comprovanteCliente || null,
+      comprovanteLoja: resultado.comprovanteLoja || null,
+      vias: resultado.vias || null,
+      mensagem: resultado.mensagem,
+      origem: resultado.origem || null,
+      dllChamada: resultado.dllChamada === true,
+      nsu: resultado.nsu || null,
+      nsuDisponivel: resultado.nsuDisponivel === true,
+      nsuMotivo: resultado.nsuMotivo || null,
+      valor: resultado.valor != null ? resultado.valor : null,
+      data: resultado.data || null,
+      docComplementar: resultado.docComplementar || null,
+      cvComplementar: resultado.cvComplementar || null,
+      viasClassificacao: resultado.viasClassificacao || null,
+      transacaoId: resultado.transacaoId || transacaoId,
+      nivel: 'instalacao'
     });
   } catch (error) {
     console.error('Erro ao reimprimir comprovante:', error);
-    res.status(500).json({
-      error: error.message || 'Erro ao reimprimir comprovante.'
+    const status = error.codigo === 'TEF_TRANSACAO_NAO_ENCONTRADA' ? 404 : 500;
+    res.status(status).json({
+      error: error.message || 'Erro ao reimprimir comprovante.',
+      codigo: error.codigo || null
     });
   }
 });

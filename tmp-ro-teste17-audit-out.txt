@@ -1,0 +1,212 @@
+﻿LOG_FILES [
+  {
+    "name": "archived",
+    "full": "C:\\VBI\\V$Pague\\Client\\logs\\archived",
+    "size": 0,
+    "mtime": "2026-12-17T11:13:11.095Z",
+    "isFile": false
+  },
+  {
+    "name": "vspague-client.log",
+    "full": "C:\\VBI\\V$Pague\\Client\\logs\\vspague-client.log",
+    "size": 111809,
+    "mtime": "2026-12-17T17:15:36.632Z",
+    "isFile": true
+  }
+]
+
+==== vspague-client.log exists= true lines= 120
+L237|2026-12-17 14:15:23,223 INFO lib.comm.VeSComm [VBICommSocket.Listen] VBIComm(>listen<:60906(0)<>3/2026-12-17 14:15:23.223/Socket:Socket[addr=/127.0.0.1,port=62073,localport=60906]) - Connected successfull
+L238|2026-12-17 14:15:23,243 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- aplicacao:CDS Sistemas, aplicacaoTela:Destaxa, retorno:1, sequencial:4, servico:iniciar, versao:1.0.3
+L239|2026-12-17 14:15:23,245 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] -> aplicacao:V$PagueClient, aplicacaoTela:Destaxa, estado:11, retorno:1, sequencial:4, servico:iniciar, versao:5.0.0
+L240|2026-12-17 14:15:23,246 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- retorno:1, sequencial:5, servico:executar, transacao:[Digital Pagar], valor:1.00
+L241|2026-12-17 14:15:23,267 INFO vespague.client.interaction.VeSPagueClientTransactionManager$36 [Digital Pagar-vspg-id-6e1bc32d] transacao iniciada
+L242|2026-12-17 14:15:24,277 INFO lib.comm.VeSComm [Digital Pagar-vspg-id-6e1bc32d] VBIComm(COM5<>1/2026-12-17 14:15:24.277) - Connected successfull
+L243|2026-12-17 14:15:24,277 INFO lib.comm.VeSComm [Digital Pagar-vspg-id-6e1bc32d] VBIComm(COM5) - Connection procedure started
+L244|2026-12-17 14:15:24,278 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciando a comunica��o ...
+L245|2026-12-17 14:15:24,278 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'OPN'}
+L246|2026-12-17 14:15:24,428 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'OPN', statusCode='000', isSuccess='true'}
+L247|2026-12-17 14:15:24,429 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciado a comunica��o com sucesso
+L248|2026-12-17 14:15:24,429 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L249|2026-12-17 14:15:24,629 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L250|2026-12-17 14:15:24,658 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DWK'}
+L251|2026-12-17 14:15:24,781 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DWK', statusCode='000', isSuccess='true'}
+L252|2026-12-17 14:15:24,783 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L253|2026-12-17 14:15:24,982 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L254|2026-12-17 14:15:24,990 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciando a comunica��o ...
+L255|2026-12-17 14:15:24,991 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'OPN'}
+L256|2026-12-17 14:15:25,182 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'OPN', statusCode='000', isSuccess='true'}
+L257|2026-12-17 14:15:25,183 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciado a comunica��o com sucesso
+L258|2026-12-17 14:15:25,183 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L259|2026-12-17 14:15:25,383 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L260|2026-12-17 14:15:25,407 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DWK'}
+L261|2026-12-17 14:15:25,587 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DWK', statusCode='000', isSuccess='true'}
+L262|2026-12-17 14:15:25,590 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L263|2026-12-17 14:15:25,789 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L264|2026-12-17 14:15:25,790 INFO vespague.structure.VeSPagueConfiguracaoClient [Digital Pagar-vspg-id-6e1bc32d] Userede usando a posi��o EMV 2
+L265|2026-12-17 14:15:25,790 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'GTS'}
+L266|2026-12-17 14:15:25,890 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'GTS', statusCode='000', isSuccess='true'}
+L267|2026-12-17 14:15:25,891 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] PP > 2026-12-17 00:00:00.001
+L268|2026-12-17 14:15:25,891 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] V$ > 2026-12-17 00:00:00.001
+L269|2026-12-17 14:15:25,924 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/Configura Transacao]
+L270|2026-12-17 14:15:25,925 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L271|2026-12-17 14:15:26,174 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L272|2026-12-17 14:15:26,350 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>12/2026-12-17 14:15:26.232/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527726292|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L273|2026-12-17 14:15:26,351 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L274|2026-12-17 14:15:26,442 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/Configura Transacao]
+L275|2026-12-17 14:15:26,443 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 12
+L276|2026-12-17 14:15:26,448 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Solicitando autoriza��o, aguarde...], coletaRetorno:0, coletaSequencial:1, coletaTimeout:120
+L277|2026-12-17 14:15:26,975 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:1
+L278|2026-12-17 14:15:26,978 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 1, tipo: Digital Pagar, sequencial client: 5, valor: 1, rede: Shipay, versao: 0100, produto: PIX
+L279|2026-12-17 14:15:26,988 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L280|2026-12-17 14:15:26,990 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L281|2026-12-17 14:15:27,115 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L282|2026-12-17 14:15:27,299 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>14/2026-12-17 14:15:27.172/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527727242|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L283|2026-12-17 14:15:27,300 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L284|2026-12-17 14:15:28,073 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L285|2026-12-17 14:15:28,074 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.coletarSenhaConsultaSenha" undefined
+L286|2026-12-17 14:15:28,076 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.isColetaSenhaSingleTap" undefined
+L287|2026-12-17 14:15:28,086 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 2, sequencial transacao: 10100017281506, nsu: 27322, resposta: 000, display: QRCode recebido com sucesso (pending)
+L288|2026-12-17 14:15:28,249 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLI'}
+L289|2026-12-17 14:15:28,422 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLI', statusCode='000', isSuccess='true'}
+L324|2026-12-17 14:15:30,952 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLE'}
+L325|2026-12-17 14:15:31,052 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLE', statusCode='000', isSuccess='true'}
+L326|2026-12-17 14:15:31,053 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSI'}
+L327|2026-12-17 14:15:31,558 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSI', statusCode='000', isSuccess='true'}
+L328|2026-12-17 14:15:31,559 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DMF'}
+L329|2026-12-17 14:15:31,660 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DMF', statusCode='000', isSuccess='true'}
+L330|2026-12-17 14:15:31,679 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[QRCODE,<REDACTED_PNG>]], coletaMensagemTipo:[TXT, PNG, TXT], coletaRetorno:0, coletaSequencial:2, coletaTimeout:299
+L331|2026-12-17 14:15:32,276 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:2
+L332|2026-12-17 14:15:32,277 INFO lib.device.pinpad.VeSPinpadCompartilhado [aguardaPinpad-vspg-id-6e1bc32d] -> {commandId:'CKE'}
+L333|2026-12-17 14:15:35,867 INFO lib.comm.VeSComm [VBICommSocket.Listen] VBIComm(>listen<:60906(0)<>4/2026-12-17 14:15:35.867/Socket:Socket[addr=/127.0.0.1,port=62081,localport=60906]) - Connected successfull
+L334|2026-12-17 14:15:35,901 WARN lib.comm.VeSComm [VBIComm.ReceiveWait(>listen<:60906(0))] VBIComm(>listen<:60906(0)) - Connection breaked: Connection reset (127.0.0.1)
+L335|2026-12-17 14:15:35,902 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:9, coletaSequencial:2
+L336|2026-12-17 14:15:35,917 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 14
+L337|2026-12-17 14:15:35,918 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 3, rede: Shipay, versao: 0100, sequencial transacao: 10100017281506, resposta: 078, erro: vespague.exception.VeSPagueClientException: [30007] Transa��o interrompida inesperadamente.
+L338|2026-12-17 14:15:35,932 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L339|2026-12-17 14:15:35,934 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L340|2026-12-17 14:15:36,097 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L341|2026-12-17 14:15:36,274 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>16/2026-12-17 14:15:36.156/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527736214|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L342|2026-12-17 14:15:36,274 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L343|2026-12-17 14:15:36,276 ERROR vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] erro durante o processamento
+L366|2026-12-17 14:15:36,278 WARN vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] encontrada mensagem nao processada na fila coletaRetorno:9, coletaSequencial:2
+L367|2026-12-17 14:15:36,282 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Transa��o cancelada], coletaRetorno:9, coletaSequencial:3, coletaTransacaoResposta:078
+L368|2026-12-17 14:15:36,283 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Finalizando a comunica��o
+L369|2026-12-17 14:15:36,283 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'CLO'}
+L370|2026-12-17 14:15:36,362 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- retorno:1, sequencial:6, servico:finalizar
+L371|2026-12-17 14:15:36,363 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] -> retorno:1, sequencial:6, servico:finalizar
+L372|2026-12-17 14:15:36,364 WARN lib.comm.VeSComm [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] VBIComm(>listen<:60906(0)) - Connection breaked: Connection breaked (-1) (127.0.0.1)
+L373|2026-12-17 14:15:36,604 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'CLO', statusCode='000', isSuccess='true'}
+L374|2026-12-17 14:15:36,605 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Finalizado a comunica��o com sucesso
+L375|2026-12-17 14:15:36,605 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Fechando a porta de comunica��o
+L376|2026-12-17 14:15:36,624 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Fechado a porta de comunica��o com sucesso
+L377|2026-12-17 14:15:36,625 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 16
+L378|2026-12-17 14:15:36,632 INFO vespague.client.interaction.VeSPagueClientTransactionManager$36 [Digital Pagar-vspg-id-6e1bc32d] transacao finalizada
+
+==== vspague-client(1).log exists= false lines= 0
+
+==== OBS hits 33 C:\Users\User\AppData\Local\CDS-SISTEMAS\logs\destaxa-nativehost-observability.jsonl
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:23.128Z","tipo":"host.ref","em":"2026-12-17T17:15:23.128Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_START"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:23.130Z","tipo":"nativa.envio","em":"2026-12-17T17:15:23.130Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"c94ba51b22300128","operation":"TX_START"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:23.132Z","tipo":"ipc.message.sent","em":"2026-12-17T17:15:23.132Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"c94ba51b22300128","operation":"TX_START","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-17T17:15:23.131Z","requestId":"c94ba51b22300128","operation":"TX_START","pid":7268,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:23.149Z","tipo":"nativa.inicio","em":"2026-12-17T17:15:23.136Z","pid":7268,"ppid":10684,"requestId":"c94ba51b22300128","operation":"TX_START"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:26.483Z","tipo":"nativa.fim","em":"2026-12-17T17:15:26.471Z","pid":7268,"ppid":10684,"requestId":"c94ba51b22300128","operation":"TX_START","duracaoMs":3335,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-17T17:15:26.491Z","requestId":"c94ba51b22300128","operation":"TX_START","pid":7268,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:26.497Z","tipo":"ipc.response.received","em":"2026-12-17T17:15:26.497Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"c94ba51b22300128","operation":"TX_START","resultCode":"99","errorCode":null}
+{"provider":"DESTAXA","evento":"continuidade.tx_continue","registradoEm":"2026-12-17T17:15:26.597Z","sprint":"TEF-DESTAXA-51.05","estado":"CONTINUANDO","transactionId":"190","requestId":null,"codigo":null,"tipoAcao":"DISPLAY","chave":"[REDACTED]","origem":"display_ack","retryAllowed":false}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:26.920Z","tipo":"host.ref","em":"2026-12-17T17:15:26.920Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_CONTINUE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:26.922Z","tipo":"nativa.envio","em":"2026-12-17T17:15:26.922Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE"}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-17T17:15:26.924Z","requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE","pid":7268,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:26.924Z","tipo":"ipc.message.sent","em":"2026-12-17T17:15:26.924Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:26.937Z","tipo":"nativa.inicio","em":"2026-12-17T17:15:26.925Z","pid":7268,"ppid":10684,"requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:31.692Z","tipo":"nativa.fim","em":"2026-12-17T17:15:31.681Z","pid":7268,"ppid":10684,"requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE","duracaoMs":4756,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-17T17:15:31.700Z","requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE","pid":7268,"hasError":false,"sendInvoked":true,"asyncContinue":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:31.706Z","tipo":"ipc.response.received","em":"2026-12-17T17:15:31.706Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"5c9e5f83080eec23","operation":"TX_CONTINUE","resultCode":"99","errorCode":null}
+{"provider":"DESTAXA","evento":"continuidade.tx_continue","registradoEm":"2026-12-17T17:15:31.827Z","sprint":"TEF-DESTAXA-51.05","estado":"CONTINUANDO","transactionId":"190","requestId":null,"codigo":null,"tipoAcao":"DISPLAY","chave":"[REDACTED]","origem":"display_ack","retryAllowed":false}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:32.183Z","tipo":"host.ref","em":"2026-12-17T17:15:32.183Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_CONTINUE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:32.186Z","tipo":"nativa.envio","em":"2026-12-17T17:15:32.186Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:32.193Z","tipo":"ipc.message.sent","em":"2026-12-17T17:15:32.193Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-17T17:15:32.192Z","requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE","pid":7268,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:32.213Z","tipo":"nativa.inicio","em":"2026-12-17T17:15:32.200Z","pid":7268,"ppid":10684,"requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:35.841Z","tipo":"nativa.envio","em":"2026-12-17T17:15:35.841Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:35.843Z","tipo":"ipc.message.sent","em":"2026-12-17T17:15:35.843Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-17T17:15:35.843Z","requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE","pid":7268,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:35.861Z","tipo":"nativa.inicio","em":"2026-12-17T17:15:35.846Z","pid":7268,"ppid":10684,"requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:36.374Z","tipo":"nativa.fim","em":"2026-12-17T17:15:36.364Z","pid":7268,"ppid":10684,"requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE","duracaoMs":518,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-17T17:15:36.377Z","requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE","pid":7268,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:36.381Z","tipo":"ipc.response.received","em":"2026-12-17T17:15:36.381Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"b1e1ee12c1f40118","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-17T17:15:36.398Z","tipo":"nativa.fim","em":"2026-12-17T17:15:36.380Z","pid":7268,"ppid":10684,"requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE","duracaoMs":4180,"ok":false,"erro":"HOST_INTERNAL_ERROR"}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-17T17:15:36.418Z","requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE","pid":7268,"hasError":true,"sendInvoked":true,"asyncContinue":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-17T17:15:36.428Z","tipo":"ipc.response.received","em":"2026-12-17T17:15:36.428Z","pidPai":10684,"pidHost":7268,"estado":"BUSY","requestId":"242d64e7f3ec3796","operation":"TX_CONTINUE","resultCode":"HOST_INTERNAL_ERROR","errorCode":"HOST_INTERNAL_ERROR"}
+
+==== DB {
+  "tef": [
+    {
+      "id": 190,
+      "venda_id": 231,
+      "tipo": "pix_tef",
+      "valor": 1,
+      "status": "cancelado",
+      "nsu": null,
+      "autorizacao": null,
+      "codigo_resposta": null,
+      "msg": "Cancelamento PIX confirmado pelo Client.",
+      "criado_em": "2026-12-17 14:15:22",
+      "atualizado_em": "2026-12-17 14:15:36"
+    }
+  ],
+  "logs": [
+    {
+      "id": 3572,
+      "transacao_id": 190,
+      "tipo": "PIX_ABORT_FINALIZE9",
+      "mensagem": "Cancelamento PIX confirmado pelo Client.",
+      "payload": "{\"confirmacao\":9}",
+      "criado_em": "2026-12-17 14:15:36"
+    },
+    {
+      "id": 3573,
+      "transacao_id": 190,
+      "tipo": "CICLO_CRT",
+      "mensagem": "Orquestração CRT Destaxa",
+      "payload": "{\"passos\":[{\"passo\":\"TX_START\",\"em\":\"2026-12-17T17:15:22.746Z\",\"operacao\":\"PIX\",\"transactionId\":\"190\"},{\"passo\":\"TX_START_RESULT\",\"em\":\"2026-12-17T17:15:26.499Z\",\"codigoDestaxa\":\"99\",\"requerContinuacao\":true,\"sucesso\":false},{\"passo\":\"TX_CONTINUE\",\"em\":\"2026-12-17T17:15:26.597Z\",",
+      "criado_em": "2026-12-17 14:15:36"
+    },
+    {
+      "id": 3574,
+      "transacao_id": 190,
+      "tipo": "ERRO_FINANCEIRO_INCONCLUSIVO",
+      "mensagem": "Atualização TEF concorrente ou registro ausente: 190",
+      "payload": "{\"transactionId\":\"190\",\"provider\":\"destaxa\",\"operation\":\"pix_tef\",\"resultCode\":\"TEF_TRANSACAO_CONCORRENTE\",\"state\":\"UNKNOWN\",\"financialState\":\"UNKNOWN\",\"retryAllowed\":false,\"retryReason\":\"TEF_UNKNOWN_NO_RETRY\",\"timestamp\":\"2026-12-17T17:15:36.517Z\"}",
+      "criado_em": "2026-12-17 14:15:36"
+    },
+    {
+      "id": 3576,
+      "transacao_id": 190,
+      "tipo": "TEF_FORMA_PAGAMENTO_LIBERADA",
+      "mensagem": "Forma de pagamento liberada; venda preservada para nova tentativa",
+      "payload": "{\"vendaId\":231,\"tef_transacao_id\":190,\"status_tef\":\"cancelado\",\"nsu\":null,\"autorizacao\":null,\"novaCobranca\":true}",
+      "criado_em": "2026-12-17 17:15:36"
+    },
+    {
+      "id": 3577,
+      "transacao_id": 190,
+      "tipo": "TEF_TRAVA_LIBERADA_SEM_EFEITO",
+      "mensagem": "Trava em memória liberada após tentativa sem NSU/autorização",
+      "payload": "{\"transacaoId\":\"190\",\"status_tef\":\"cancelado\",\"lease\":{\"ok\":false,\"liberados\":[]}}",
+      "criado_em": "2026-12-17 14:15:36"
+    }
+  ],
+  "venda": [
+    {
+      "id": 231,
+      "status": "aguardando_pagamento",
+      "status_pagamento": "aguardando_pagamento",
+      "cancelada": 0,
+      "total": 1,
+      "tef_transacao_id": null,
+      "created_at": "2026-12-17 14:15:18"
+    }
+  ]
+}

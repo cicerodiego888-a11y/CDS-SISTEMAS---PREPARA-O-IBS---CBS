@@ -100,6 +100,38 @@ function criarDriverTransacaoNativo(exportsNativos, opcoes = {}) {
     };
   }
 
+  /**
+   * continuaTransacaoDestaxa via koffi.async (libuv) — não bloqueia o event loop
+   * do NativeHost, permitindo TX_FINALIZE(9) cancelar o QR na pinpad em paralelo.
+   */
+  function chamarComSaidaAsync(nome, montarArgs) {
+    const fn = exigirExport(nome);
+    if (typeof fn.async !== 'function') {
+      return Promise.resolve(chamarComSaida(nome, montarArgs));
+    }
+    const resultado = Buffer.alloc(BUFFER_RESULTADO_BYTES + 1);
+    const saida = Buffer.alloc(capacidadeSaida);
+    const tamanhoSaida = new Int32Array([capacidadeSaida]);
+    const args = montarArgs(resultado, saida, tamanhoSaida);
+    return new Promise((resolve, reject) => {
+      try {
+        fn.async(...args, (err) => {
+          if (err) {
+            reject(err);
+            return;
+          }
+          resolve({
+            codigo: lerCodigoBuffer(resultado) || 'FF',
+            saida: lerSaidaBuffer(saida, tamanhoSaida[0]),
+            tamanhoSaida: tamanhoSaida[0]
+          });
+        });
+      } catch (error) {
+        reject(error);
+      }
+    });
+  }
+
   return {
     nome: 'native',
     capacidadeSaida,
@@ -122,6 +154,12 @@ function criarDriverTransacaoNativo(exportsNativos, opcoes = {}) {
     continuaTransacaoDestaxa(entrada) {
       const e = montarBufferEntrada(entrada);
       return chamarComSaida('continuaTransacaoDestaxa', (resultado, saida, tamanhoSaida) => [
+        resultado, e.buffer, e.tamanho, saida, tamanhoSaida
+      ]);
+    },
+    continuaTransacaoDestaxaAsync(entrada) {
+      const e = montarBufferEntrada(entrada);
+      return chamarComSaidaAsync('continuaTransacaoDestaxa', (resultado, saida, tamanhoSaida) => [
         resultado, e.buffer, e.tamanho, saida, tamanhoSaida
       ]);
     },
@@ -612,6 +650,10 @@ class DestaxaNativeBridge {
 
   continuarTransacaoDestaxa(respostaEntrada = {}) {
     return this._orquestrador.continuarTransacao(respostaEntrada);
+  }
+
+  continuarTransacaoDestaxaAsync(respostaEntrada = {}) {
+    return this._orquestrador.continuarTransacaoAsync(respostaEntrada);
   }
 
   finalizarTransacaoDestaxa(confirmacao, opcoes = {}) {

@@ -23,7 +23,7 @@ const {
 } = require('./tefPayloadIntegridade');
 const tefEvents = require('./tefEvents');
 const tefContrato = require('./tefContrato');
-const { evidenciarAbortoTimeoutDestaxa } = require('./destaxa/destaxaProtocolo');
+const { evidenciarAbortoTimeoutDestaxa, timeoutLeituraQrPixSemCaptura } = require('./destaxa/destaxaProtocolo');
 const TefFiscalValidator = require('./tefFiscalValidator');
 const tefFiscalContextService = require('./tefFiscalContextService');
 const DataMaskingService = require('../crypto/dataMaskingService');
@@ -671,6 +671,7 @@ class TefManager {
     const falhaConfirmada = status === tefContrato.STATUS.NEGADO
       || status === tefContrato.STATUS.CANCELADO
       || status === tefContrato.STATUS.ERRO
+      || status === tefContrato.STATUS.NAO_REALIZADA
       || (resultado.sucesso === false && resultado.inconclusivo !== true);
 
     const vendaNum = Number(vendaId);
@@ -773,7 +774,12 @@ class TefManager {
     if (!this._configuracaoCriptografica.disponivel) {
       return this._resultadoCriptografiaIndisponivel();
     }
-    const operacaoTimeout = timeoutMs || this.timeout;
+    // QR PIX fica na maquineta até o Client devolver 08/09 (~196s).
+    // 120s devolve o PDV antes e deixa a transação pendente.
+    const esperaQrPixMs = 270000;
+    const ehEsperaQrPix = String(dadosNormalizados.tipo || '').toLowerCase().includes('pix');
+    const operacaoTimeout = timeoutMs
+      || (ehEsperaQrPix ? Math.max(this.timeout, esperaQrPixMs) : this.timeout);
     let transacaoEmCursoId = null;
     let provedorEmCurso = null;
     let mutexAdquirido = false;
@@ -789,6 +795,7 @@ class TefManager {
           transacaoId: contextoLease.transacaoId != null
             ? contextoLease.transacaoId
             : transacaoEmCursoId,
+          tipo: dadosNormalizados.tipo,
           ...contextoLease
         }
       );
@@ -831,7 +838,9 @@ class TefManager {
       // MRT-06/12 — Router antes da execução financeira: resolve + allocate +
       // ExecutionContext. Bloqueia REMOTA_REQUERIDA (sem bridge). Adapter
       // de autorização vem do RouteDecision (MRT-12), não de obterAdapter cego.
-      const rota = await tefRouterIntegration.resolverRotaAutorizacao(dadosNormalizados);
+      const rota = await tefRouterIntegration.resolverRotaAutorizacao(dadosNormalizados, {
+        ocupacaoTimeoutMs: operacaoTimeout
+      });
       const routeDecision = rota.routeDecision;
       dadosNormalizados._routeDecision = routeDecision;
       if (!rota.sucesso) {
@@ -1053,6 +1062,28 @@ class TefManager {
                   estadoFinanceiroInicial: FINANCIAL_STATES.UNKNOWN
                 });
 
+                // Pendência local HOST_RECONCILIATION_PENDING sem NSU trava a exclusividade.
+                // (Promise executor não é async — liberar via then antes do insert.)
+                const liberarPendenciaLocalAntesInsert = Promise.resolve().then(async () => {
+                  try {
+                    const {
+                      encerrarPendenciaHostReconciliationLocal,
+                      encerrarTravaHostAposNaoRealizada
+                    } = require('./encerrarPendenciaHostReconciliationLocal');
+                    const { obterClienteCompartilhado } = require('./destaxa/DestaxaNativeHostClient');
+                    await encerrarPendenciaHostReconciliationLocal(dadosNormalizados.venda_id || null);
+                    // Trava do host pode ser de QR expirado (ex.: 183) bloqueando a nova (184).
+                    await encerrarTravaHostAposNaoRealizada({
+                      cliente: obterClienteCompartilhado(),
+                      vendaId: null,
+                      empresaId: null
+                    });
+                  } catch (_) {
+                    return null;
+                  }
+                }).catch(() => null);
+
+                liberarPendenciaLocalAntesInsert.finally(() => {
                 repository.criarTransacaoExclusivaComLog({
                   venda_id: dadosNormalizados.venda_id || null,
                   tipo: dadosNormalizados.tipo,
@@ -1194,6 +1225,18 @@ class TefManager {
                     });
                   } catch (_) { /* instrumentação best-effort */ }
 
+                  // Teste 17 — vínculo antecipado via SSE para Cancelar tentativa chamar /tef/abortar-pix
+                  // antes do retorno HTTP de /tef/pagar (QR ainda em leitura).
+                  try {
+                    tefEvents.emitirEstado(tefEvents.estados.PROCESSANDO, {
+                      tipo: 'VINCULO_IDENTIDADE',
+                      transacaoId: String(transacaoId),
+                      transacao_id: Number(transacaoId) || transacaoId,
+                      venda_id: dadosNormalizados.venda_id || null,
+                      modalidade: dadosNormalizados.tipo || null
+                    });
+                  } catch (_) { /* SSE best-effort */ }
+
                   tefEvents.emitirEstado(tefEvents.estados.INSIRA_CARTAO);
 
                   try {
@@ -1247,9 +1290,27 @@ class TefManager {
                       return;
                     }
                     clearTimeout(timeoutId);
+                    if (retornoBruto?.recusaLocalAntesDoEnvio === true
+                      && retornoBruto?.registroRecusaLocal?.registrado !== true) {
+                      retornoBruto.recusaLocalAntesDoEnvio = false;
+                      retornoBruto.status = tefContrato.STATUS.PENDENTE;
+                      retornoBruto.inconclusivo = true;
+                      retornoBruto.financialState = FINANCIAL_STATES.UNKNOWN;
+                    }
                     const decisaoFinanceira = classificarResultadoFinanceiro(retornoBruto);
-                    if (resultadoTimeoutDestaxaSemCaptura(retornoBruto)) {
+                    if (resultadoTimeoutDestaxaSemCaptura(retornoBruto)
+                      || timeoutLeituraQrPixSemCaptura(retornoBruto, dadosNormalizados.tipo)) {
                       retornoBruto.status = tefContrato.STATUS.NAO_REALIZADA;
+                      retornoBruto.financialState = FINANCIAL_STATES.INEXISTENT;
+                      retornoBruto.inconclusivo = false;
+                      retornoBruto.reconciliacaoObrigatoria = false;
+                    }
+                    if (retornoBruto.recusaLocalAntesDoEnvio === true
+                      && retornoBruto.registroRecusaLocal?.registrado === true) {
+                      retornoBruto.status = tefContrato.STATUS.NAO_REALIZADA;
+                      retornoBruto.financialState = FINANCIAL_STATES.INEXISTENT;
+                      retornoBruto.inconclusivo = false;
+                      retornoBruto.reconciliacaoObrigatoria = false;
                     }
                     promoverCapturaDestaxa(retornoBruto);
                     const retorno = tefContrato.criarRespostaAutorizacao({
@@ -1362,7 +1423,9 @@ class TefManager {
                       ...persistenciaSemCodigoTx,
                       payload_retorno: payloadComIdentidade
                     }, {
-                      statusEsperado: tefContrato.STATUS.PENDENTE
+                      statusEsperado: retornoBruto.recusaLocalAntesDoEnvio === true
+                        ? tefContrato.STATUS.NAO_REALIZADA
+                        : tefContrato.STATUS.PENDENTE
                     }, [
                       {
                         tipo: 'RETORNO',
@@ -1438,6 +1501,29 @@ class TefManager {
                         }
                       }
 
+                      // Timeout PIX / não realizada: encerra a trava do NativeHost agora,
+                      // para a próxima tentativa não cair em HOST_RECONCILIATION_PENDING.
+                      if ((retorno.status === tefContrato.STATUS.NAO_REALIZADA
+                          || retornoBruto.timeoutQrPix === true)
+                        && !String(retorno.nsu || '').trim()
+                        && !String(retorno.autorizacao || '').trim()) {
+                        try {
+                          const {
+                            encerrarTravaHostAposNaoRealizada
+                          } = require('./encerrarPendenciaHostReconciliationLocal');
+                          const { obterClienteCompartilhado } = require('./destaxa/DestaxaNativeHostClient');
+                          const cliente = adapter?.bridge?.client
+                            || adapter?.bridge?._client
+                            || obterClienteCompartilhado();
+                          await encerrarTravaHostAposNaoRealizada({
+                            cliente,
+                            // null: usa venda da linha latched (evita bloquear outra venda)
+                            vendaId: null,
+                            empresaId: null
+                          });
+                        } catch (_) { /* trava permanece; próximo TX_START tenta de novo */ }
+                      }
+
                       if (tefContrato.estaAprovado(retorno)) {
                         tefEvents.emitirEstadoPinpad(tefEvents.estadosPinpad.TRANSACAO_APROVADA, { transacaoId });
                         tefEvents.emitirEstado(tefEvents.estados.APROVADO);
@@ -1448,6 +1534,20 @@ class TefManager {
                       clearTimeout(timeoutId);
                       // MRT-42 — espelha continuarAutorizacao: PDV precisa de requerContinuacao + acao
                       const api = tefContrato.paraRespostaApi(retorno, transacaoId);
+                      let liberacaoNova = null;
+                      try {
+                        const {
+                          avaliarLiberacaoNovaTentativa
+                        } = require('../vendas/vendaReconciliacaoInterrompida');
+                        liberacaoNova = avaliarLiberacaoNovaTentativa({
+                          ...retorno,
+                          ...api,
+                          status: retorno.status,
+                          nsu: retorno.nsu,
+                          autorizacao: retorno.autorizacao,
+                          financialState: retorno.financialState
+                        });
+                      } catch (_) { /* best-effort */ }
                       resolve({
                         ...api,
                         requerContinuacao: retornoBruto.requerContinuacao === true,
@@ -1458,7 +1558,12 @@ class TefManager {
                         cicloCrt: retornoBruto.cicloCrt || null,
                         vinculoVendaPdv: retornoBruto.vinculoVendaPdv || null,
                         idempotency_key: dadosNormalizados.idempotency_key || null,
-                        retryAllowed: false
+                        retryAllowed: false,
+                        recusaLocalAntesDoEnvio: retornoBruto.recusaLocalAntesDoEnvio === true,
+                        timeoutQrPix: retornoBruto.timeoutQrPix === true,
+                        permite_nova_tentativa: liberacaoNova?.permite_nova_tentativa === true,
+                        resultado_financeiro: liberacaoNova?.resultado_financeiro || null,
+                        dispara_automatico: false
                       });
                     }).catch((updateErr) => {
                         if (!updateErr.tefTransactionPhase) return reject(updateErr);
@@ -1495,6 +1600,7 @@ class TefManager {
                     reject(error);
                   }
                 });
+                }); // liberarPendenciaLocalAntesInsert.finally
               });
 
               return await operacaoComTimeout;
@@ -3333,7 +3439,8 @@ class TefManager {
       }
 
       const decisaoFinanceira = classificarResultadoFinanceiro(retornoBruto);
-      if (resultadoTimeoutDestaxaSemCaptura(retornoBruto)) {
+      if (resultadoTimeoutDestaxaSemCaptura(retornoBruto)
+        || timeoutLeituraQrPixSemCaptura(retornoBruto, transacao.tipo)) {
         retornoBruto.status = tefContrato.STATUS.NAO_REALIZADA;
       }
       promoverCapturaDestaxa(retornoBruto);
@@ -3362,6 +3469,7 @@ class TefManager {
         || retornoBruto.payload_retorno?.parametros
         || {};
       const abortoTimeoutSemCaptura = resultadoTimeoutDestaxaSemCaptura(retornoBruto)
+        || timeoutLeituraQrPixSemCaptura(retornoBruto, transacao.tipo)
         || (
           retornoBruto.inconclusivo === true
           && retornoBruto.requerContinuacao !== true
@@ -3776,16 +3884,16 @@ class TefManager {
     }
   }
 
-  async reimprimir(transacaoId, tipo = 'cliente') {
+  async reimprimir(transacaoId, tipo = 'cliente', opcoes = {}) {
     try {
       const transacao = await this._buscarTransacaoCompleta(transacaoId);
       if (!transacao) {
-        const error = new Error('Transação TEF não encontrada.');
+        const error = new Error('Transação TEF não encontrada nesta instalação.');
         error.codigo = 'TEF_TRANSACAO_NAO_ENCONTRADA';
         throw error;
       }
       const ciclo = await obterAdapterDaTransacao(transacao);
-      return await ciclo.adapter.reimprimirComprovante(transacaoId, tipo);
+      return await ciclo.adapter.reimprimirComprovante(transacaoId, tipo, opcoes || {});
     } catch (error) {
       return Promise.reject(error);
     }
@@ -4183,7 +4291,14 @@ class TefManager {
 
     const realHabilitado = (() => {
       const v = String(process.env.DESTAXA_PIX_ABORT_REAL_ENABLED || '').trim().toLowerCase();
-      return v === '1' || v === 'true' || v === 'on';
+      if (v === '1' || v === 'true' || v === 'on') return true;
+      // Homologação do dia: Teste 17 precisa cancelar o QR na pinpad (FINALIZE 9).
+      try {
+        const { homologacaoDiaHabilitada } = require('./destaxa/destaxaHomologacaoDia');
+        return homologacaoDiaHabilitada() === true;
+      } catch (_) {
+        return false;
+      }
     })();
 
     const self = this;
@@ -4201,6 +4316,116 @@ class TefManager {
           && Number(pedido.confirmacao) === FINALIZACAO_CONFIRMAR) {
           throw new Error('FINALIZE(0) proibido no abort PIX');
         }
+        if (self._continuidadeCrt
+          && String(self._continuidadeCrt.transacaoId) !== String(transacaoId)) {
+          return {
+            dll_chamada: false,
+            codigo: 'PIX_ABORT_SESSAO_DIVERGENTE',
+            financialState: 'UNKNOWN',
+            inconclusivo: true,
+            mensagem: 'Sessão/continuidade diverge da transação do QR'
+          };
+        }
+        // Teste 17: QR na pinpad — FINALIZE(9) em paralelo ao TX_CONTINUE (abortPinpad).
+        if (self._emExecucao.has(String(transacaoId))) {
+          const sinal = require('./destaxa/destaxaPixAbortSinal');
+          sinal.solicitarAbortPixNoCiclo(transacaoId, {
+            vendaId: vendaId != null ? vendaId : transacao.venda_id,
+            motivo: 'teste_17_cancelar_leitura_qr'
+          });
+
+          if (!realHabilitado) {
+            const viaCicloGateOff = await sinal.aguardarAbortPixNoCiclo(transacaoId, 60000);
+            if (viaCicloGateOff) {
+              return {
+                ...viaCicloGateOff,
+                confirmacaoEnviada: FINALIZACAO_CANCELAR,
+                viaCicloQr: true
+              };
+            }
+            return {
+              dll_chamada: false,
+              codigo: 'PIX_ABORT_REAL_DESABILITADO',
+              status: 'pendente',
+              financialState: 'UNKNOWN',
+              inconclusivo: true,
+              mensagem: 'Cancelamento CDS ok; pinpad só limpa com DESTAXA_PIX_ABORT_REAL_ENABLED=1 ou homologação do dia',
+              confirmacaoEnviada: FINALIZACAO_CANCELAR
+            };
+          }
+
+          const { obterClienteCompartilhado } = require('./destaxa/DestaxaNativeHostClient');
+          const { OPERACOES_HOST } = require('./destaxa/destaxaNativeHostProtocolo');
+          const cliente = obterClienteCompartilhado();
+          let retornoAbort = null;
+          try {
+            const ipc = await cliente.enviar(
+              OPERACOES_HOST.TX_FINALIZE,
+              { confirmacao: FINALIZACAO_CANCELAR },
+              {
+                transactionId: String(transacaoId),
+                abortPinpad: true,
+                timeoutMs: 45000
+              }
+            );
+            const output = ipc && ipc.output ? ipc.output : ipc;
+            const cancelConfirmed = !ipc?.error
+              && (output?.cancelConfirmed === true
+                || String(output?.status || '').toLowerCase() === 'cancelado'
+                || String(output?.codigo || output?.codigoDestaxa || '') === '09'
+                || String(output?.codigo || output?.codigoDestaxa || '') === '00'
+                || String(output?.codigo || '') === '9'
+                || output?.financialState === 'CONFIRMED_CANCELLED'
+                || ipc?.cancelDuranteContinue === true);
+            retornoAbort = {
+              ...(output || {}),
+              dll_chamada: !ipc?.error,
+              confirmacaoEnviada: FINALIZACAO_CANCELAR,
+              abortPinpad: true,
+              cancelConfirmed,
+              financialState: cancelConfirmed
+                ? 'CONFIRMED_CANCELLED'
+                : (output?.financialState || 'UNKNOWN'),
+              status: cancelConfirmed ? 'cancelado' : (output?.status || 'pendente'),
+              codigo: ipc?.error?.code || output?.codigo || output?.codigoDestaxa || null,
+              mensagem: ipc?.error?.message
+                || output?.mensagem
+                || (cancelConfirmed
+                  ? 'QR cancelado na pinpad (FINALIZE 9)'
+                  : 'FINALIZE(9) enviado à pinpad')
+            };
+            sinal.resolverAbortPixNoCiclo(transacaoId, retornoAbort);
+          } catch (errAbort) {
+            retornoAbort = {
+              dll_chamada: false,
+              confirmacaoEnviada: FINALIZACAO_CANCELAR,
+              abortPinpad: true,
+              inconclusivo: true,
+              financialState: 'UNKNOWN',
+              codigo: 'PIX_ABORT_FALHA_COMUNICACAO',
+              mensagem: errAbort && errAbort.message
+                ? errAbort.message
+                : 'Falha ao FINALIZE(9) na pinpad'
+            };
+          }
+
+          const viaCiclo = await sinal.aguardarAbortPixNoCiclo(transacaoId, 30000);
+          if (viaCiclo && viaCiclo.cancelConfirmed === true) {
+            return { ...viaCiclo, confirmacaoEnviada: FINALIZACAO_CANCELAR, viaCicloQr: true };
+          }
+          if (retornoAbort) {
+            return retornoAbort;
+          }
+          return {
+            dll_chamada: false,
+            codigo: 'TEF_CONTINUIDADE_EM_EXECUCAO',
+            estado: 'CANCELAMENTO_SOLICITADO',
+            financialState: 'UNKNOWN',
+            inconclusivo: true,
+            aguardandoCiclo: true,
+            mensagem: 'Cancelamento QR registrado — aguardando o pinpad liberar a leitura atual'
+          };
+        }
         if (!realHabilitado) {
           return {
             dll_chamada: false,
@@ -4210,16 +4435,6 @@ class TefManager {
             status: 'pendente',
             mensagem: 'FINALIZE(9) implementado; execução real desabilitada até DESTAXA_PIX_ABORT_REAL_ENABLED=1 (auditoria TL)',
             confirmacaoEnviada: FINALIZACAO_CANCELAR
-          };
-        }
-        if (self._continuidadeCrt
-          && String(self._continuidadeCrt.transacaoId) !== String(transacaoId)) {
-          return {
-            dll_chamada: false,
-            codigo: 'PIX_ABORT_SESSAO_DIVERGENTE',
-            financialState: 'UNKNOWN',
-            inconclusivo: true,
-            mensagem: 'Sessão/continuidade diverge da transação do QR'
           };
         }
         const validacaoHost = self._validarSessaoNativeHostContinuidade(
@@ -4232,15 +4447,6 @@ class TefManager {
             financialState: 'UNKNOWN',
             inconclusivo: true,
             mensagem: validacaoHost.mensagem || 'Sessão NativeHost inválida para abort'
-          };
-        }
-        if (self._emExecucao.has(String(transacaoId))) {
-          return {
-            dll_chamada: false,
-            codigo: 'TEF_CONTINUIDADE_EM_EXECUCAO',
-            financialState: 'UNKNOWN',
-            inconclusivo: true,
-            mensagem: 'Operação TEF já em execução nesta transação'
           };
         }
 

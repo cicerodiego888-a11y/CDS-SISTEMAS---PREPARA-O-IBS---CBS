@@ -1,0 +1,213 @@
+﻿=== VSPAGUE 14:15 session (lines 250-379) ===
+L250|2026-12-17 14:15:24,658 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DWK'}
+L251|2026-12-17 14:15:24,781 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DWK', statusCode='000', isSuccess='true'}
+L252|2026-12-17 14:15:24,783 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L253|2026-12-17 14:15:24,982 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L254|2026-12-17 14:15:24,990 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciando a comunica��o ...
+L255|2026-12-17 14:15:24,991 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'OPN'}
+L256|2026-12-17 14:15:25,182 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'OPN', statusCode='000', isSuccess='true'}
+L257|2026-12-17 14:15:25,183 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Iniciado a comunica��o com sucesso
+L258|2026-12-17 14:15:25,183 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L259|2026-12-17 14:15:25,383 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L260|2026-12-17 14:15:25,407 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DWK'}
+L261|2026-12-17 14:15:25,587 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DWK', statusCode='000', isSuccess='true'}
+L262|2026-12-17 14:15:25,590 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSP', display:'    Destaxa          1.0.3      '}
+L263|2026-12-17 14:15:25,789 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSP', statusCode='000', isSuccess='true'}
+L264|2026-12-17 14:15:25,790 INFO vespague.structure.VeSPagueConfiguracaoClient [Digital Pagar-vspg-id-6e1bc32d] Userede usando a posi��o EMV 2
+L265|2026-12-17 14:15:25,790 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'GTS'}
+L266|2026-12-17 14:15:25,890 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'GTS', statusCode='000', isSuccess='true'}
+L267|2026-12-17 14:15:25,891 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] PP > 2026-12-17 00:00:00.001
+L268|2026-12-17 14:15:25,891 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] V$ > 2026-12-17 00:00:00.001
+L269|2026-12-17 14:15:25,924 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/Configura Transacao]
+L270|2026-12-17 14:15:25,925 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L271|2026-12-17 14:15:26,174 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L272|2026-12-17 14:15:26,350 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>12/2026-12-17 14:15:26.232/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527726292|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L273|2026-12-17 14:15:26,351 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L274|2026-12-17 14:15:26,442 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/Configura Transacao]
+L275|2026-12-17 14:15:26,443 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 12
+L276|2026-12-17 14:15:26,448 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Solicitando autoriza��o, aguarde...], coletaRetorno:0, coletaSequencial:1, coletaTimeout:120
+L277|2026-12-17 14:15:26,975 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:1
+L278|2026-12-17 14:15:26,978 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 1, tipo: Digital Pagar, sequencial client: 5, valor: 1, rede: Shipay, versao: 0100, produto: PIX
+L279|2026-12-17 14:15:26,988 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L280|2026-12-17 14:15:26,990 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L281|2026-12-17 14:15:27,115 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L282|2026-12-17 14:15:27,299 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>14/2026-12-17 14:15:27.172/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527727242|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L283|2026-12-17 14:15:27,300 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L284|2026-12-17 14:15:28,073 INFO vespague.client.interaction.VeSPagueClientToServer$1 [ThreadReceive-vspg-id-6e1bc32d] servico recebido [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L285|2026-12-17 14:15:28,074 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.coletarSenhaConsultaSenha" undefined
+L286|2026-12-17 14:15:28,076 WARN lib.VeSKeywordValue [Digital Pagar-vspg-id-6e1bc32d] VBIKeywordValue(WARNING): Field "vespague.structure.VeSPagueTransacaoKeyword.isColetaSenhaSingleTap" undefined
+L287|2026-12-17 14:15:28,086 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 2, sequencial transacao: 10100017281506, nsu: 27322, resposta: 000, display: QRCode recebido com sucesso (pending)
+L288|2026-12-17 14:15:28,249 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLI'}
+L289|2026-12-17 14:15:28,422 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLI', statusCode='000', isSuccess='true'}
+L290|2026-12-17 14:15:28,423 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L291|2026-12-17 14:15:28,574 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L292|2026-12-17 14:15:28,575 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L293|2026-12-17 14:15:28,727 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L294|2026-12-17 14:15:28,728 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L295|2026-12-17 14:15:28,879 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L296|2026-12-17 14:15:28,880 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L297|2026-12-17 14:15:29,031 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L298|2026-12-17 14:15:29,032 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L299|2026-12-17 14:15:29,182 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L300|2026-12-17 14:15:29,183 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L301|2026-12-17 14:15:29,335 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L302|2026-12-17 14:15:29,336 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L303|2026-12-17 14:15:29,487 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L304|2026-12-17 14:15:29,488 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L305|2026-12-17 14:15:29,638 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L306|2026-12-17 14:15:29,639 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L307|2026-12-17 14:15:29,790 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L308|2026-12-17 14:15:29,791 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L309|2026-12-17 14:15:29,942 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L310|2026-12-17 14:15:29,943 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L311|2026-12-17 14:15:30,093 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L312|2026-12-17 14:15:30,094 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L313|2026-12-17 14:15:30,245 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L314|2026-12-17 14:15:30,246 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L315|2026-12-17 14:15:30,396 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L316|2026-12-17 14:15:30,397 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L317|2026-12-17 14:15:30,547 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L318|2026-12-17 14:15:30,548 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L319|2026-12-17 14:15:30,699 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L320|2026-12-17 14:15:30,700 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L321|2026-12-17 14:15:30,850 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L322|2026-12-17 14:15:30,851 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLR'}
+L323|2026-12-17 14:15:30,951 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLR', statusCode='000', isSuccess='true'}
+L324|2026-12-17 14:15:30,952 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'MLE'}
+L325|2026-12-17 14:15:31,052 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'MLE', statusCode='000', isSuccess='true'}
+L326|2026-12-17 14:15:31,053 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DSI'}
+L327|2026-12-17 14:15:31,558 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DSI', statusCode='000', isSuccess='true'}
+L328|2026-12-17 14:15:31,559 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'DMF'}
+L329|2026-12-17 14:15:31,660 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'DMF', statusCode='000', isSuccess='true'}
+L330|2026-12-17 14:15:31,679 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[QRCODE, 89504E470D0A1A0A0000000D49484452000000F0000000F00802000000B1377EC50000396449444154785EED9D7B705445F6C7475111041756C4DF4A01C65D5790145882A0582282D42A969489C52EC842AC15501124421402C420F2125024C0FA004BD60DA096C9169480A5A88B254A00150A245179440B05E421100920E0FCCECC49BE9CB939D3DD992482D9FEFC3575BA4FF73DD3DF997EDE7B43618FA716110A1A3C9EDF325ED09E5A8517B4A756E105EDA95578417B6A155ED09E5A8517B4A756E105EDA95578417B6A155ED09E5A8517B4A756E105EDA955B80AFAD4A9537BAA89E3C78F074B0F870F1C3810CC67E3F0E1C370DFBB776F305950525222AA0AF2CB2FBF20E7912347D828E32D2D2D65E3C99327613C7AF4E8E922CA3978F020A7523830FEF8E38FF072E4D0A143A2D432E83282F96A06C46B05F14AD0BEF421989628D41CB135C7C555D05468A89A58B97265B0F470B853A74EC17C36060E1C08F7A64D9B06930563C68C115505F9E9A79F90F3B9E79E63A38C77DEBC796CDCBE7D3B8C8B162D3A5D4439BD7AF5E2540A07C6EEDDBBC3CB91BE7DFB8A52CBA0CB08E6AB1910AF15C42B41FBD287605AA25073C4D61C172F682FE8205ED095C30BDA8A1774809A15F4800103E65592CCCC4CB8BB0B7AFCF8F1C182E6CD6BD2A409A74A41E7E6E6726A9F3E7DE03E67CE1C36AE5BB70E390756202D2D0D2E6641D3A81D97316AD4A860410307B668D1825DA4A0972D5BC62E23478E4499F485B071E8D0A13022DEA953A7A24C9A1E70394545459C4A346CD8105E15E9D9B32772023206F309A840E4A48AB846AA5A04574676763642731734E275876406F79A15F43CE75F3058B3660DDCDD05BD69D3A660BE703829298953070A41035224DCE9AF37984C011B310B5A427FA2C22F881434900D4C5F081B972C590223E2A5BF7F18A95B3
+L331|2026-12-17 14:15:32,276 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:0, coletaSequencial:2
+L332|2026-12-17 14:15:32,277 INFO lib.device.pinpad.VeSPinpadCompartilhado [aguardaPinpad-vspg-id-6e1bc32d] -> {commandId:'CKE'}
+L333|2026-12-17 14:15:35,867 INFO lib.comm.VeSComm [VBICommSocket.Listen] VBIComm(>listen<:60906(0)<>4/2026-12-17 14:15:35.867/Socket:Socket[addr=/127.0.0.1,port=62081,localport=60906]) - Connected successfull
+L334|2026-12-17 14:15:35,901 WARN lib.comm.VeSComm [VBIComm.ReceiveWait(>listen<:60906(0))] VBIComm(>listen<:60906(0)) - Connection breaked: Connection reset (127.0.0.1)
+L335|2026-12-17 14:15:35,902 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- coletaRetorno:9, coletaSequencial:2
+L336|2026-12-17 14:15:35,917 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 14
+L337|2026-12-17 14:15:35,918 INFO vespague.client.util.LogFormatterUtil [Digital Pagar-vspg-id-6e1bc32d] vspg-id-6e1bc32d: perna: 3, rede: Shipay, versao: 0100, sequencial transacao: 10100017281506, resposta: 078, erro: vespague.exception.VeSPagueClientException: [30007] Transa��o interrompida inesperadamente.
+L338|2026-12-17 14:15:35,932 INFO vespague.client.interaction.VeSPagueClientToServer [Digital Pagar-vspg-id-6e1bc32d] enviando servico [V&SCommService/V&SPagueServer/VeSPague Transacao]
+L339|2026-12-17 14:15:35,934 INFO lib.comm.VeSCommSocket$1 [VBICommSocket.Connect] VBICommSocket(app-partner.destaxa.cloud:60410(0)) - Reconnection on demand in progress ... lib.comm.VeSCommSocket$1@75cffe74
+L340|2026-12-17 14:15:36,097 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Trying with certificate not self signed: false
+L341|2026-12-17 14:15:36,274 INFO lib.comm.VeSComm [VBICommSocket.Connect] VBIComm(app-partner.destaxa.cloud:60410(0)<>16/2026-12-17 14:15:36.156/Socket:SSLSocket[hostname=app-partner.destaxa.cloud, port=60410, Session(1797527736214|TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]SSL/TLS) - Connected successfull
+L342|2026-12-17 14:15:36,274 INFO lib.comm.VeSCommSocket [VBICommSocket.Connect] Tryied with certificate not self signed: true
+L343|2026-12-17 14:15:36,276 ERROR vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] erro durante o processamento
+L344|java.lang.reflect.InvocationTargetException: null
+L345|	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(Unknown Source)
+L346|	at java.base/java.lang.reflect.Method.invoke(Unknown Source)
+L347|	at lib.type.VeSMethod.Invoke(VeSMethod.java:344)
+L348|	at vespague.common.graphic.VSPagueCodigoBarraMostrar.Run(VSPagueCodigoBarraMostrar.java:211)
+L349|	at vespague.client.graphic.transacao.digital.VSPagueBotaoDigitalProcessar.TransactionToServerSendAndReceive(VSPagueBotaoDigitalProcessar.java:205)
+L350|	at vespague.client.graphic.transacao.VeSPagueBotaoBaseProcessarGenerico.DadoConsistir(VeSPagueBotaoBaseProcessarGenerico.java:158)
+L351|	at vespague.client.graphic.transacao.VeSPagueWindowProcessar.DadoConsistirGravar(VeSPagueWindowProcessar.java:705)
+L352|	at vespague.client.graphic.transacao.VeSPagueWindowProcessar.ProximoComponentIr(VeSPagueWindowProcessar.java:651)
+L353|	at vespague.client.graphic.transacao.VeSPagueWindowProcessar.Inicializar(VeSPagueWindowProcessar.java:442)
+L354|	at vespague.client.graphic.transacao.VeSPagueWindowProcessar.Inicializar(VeSPagueWindowProcessar.java:400)
+L355|	at vespague.client.graphic.transacao.VeSPagueWindowTransacaoProcessar.Inicializar(VeSPagueWindowTransacaoProcessar.java:581)
+L356|	at vespague.client.graphic.transacao.digital.VSPagueWindowTransacaoDigitalPagar.Inicializar(VSPagueWindowTransacaoDigitalPagar.java:125)
+L357|	at vespague.client.graphic.transacao.VeSPagueWindowTransacaoProcessar.<init>(VeSPagueWindowTransacaoProcessar.java:372)
+L358|	at vespague.client.graphic.transacao.digital.VSPagueWindowTransacaoDigitalPagar.<init>(VSPagueWindowTransacaoDigitalPagar.java:69)
+L359|	at vespague.client.interaction.VeSPagueClientTransactionManager$2.run(VeSPagueClientTransactionManager.java:392)
+L360|	at java.base/java.lang.Thread.run(Unknown Source)
+L361|	at vespague.client.interaction.VeSPagueClientTransactionManager$36.run(VeSPagueClientTransactionManager.java:2533)
+L362|Caused by: vespague.exception.VeSPagueProcessamentoException: Transa��o cancelada
+L363|	at vespague.client.graphic.transacao.digital.VSPagueBotaoDigitalProcessar.enviarTerceiraPernaNegada(VSPagueBotaoDigitalProcessar.java:409)
+L364|	at vespague.client.graphic.transacao.digital.VSPagueBotaoDigitalProcessar.TransactionReceive(VSPagueBotaoDigitalProcessar.java:344)
+L365|	... 17 common frames omitted
+L366|2026-12-17 14:15:36,278 WARN vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] encontrada mensagem nao processada na fila coletaRetorno:9, coletaSequencial:2
+L367|2026-12-17 14:15:36,282 INFO vespague.automation.VeSPagueClientAutomationInteraction [Digital Pagar-vspg-id-6e1bc32d] -> coletaMensagem:[Transa��o cancelada], coletaRetorno:9, coletaSequencial:3, coletaTransacaoResposta:078
+L368|2026-12-17 14:15:36,283 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Finalizando a comunica��o
+L369|2026-12-17 14:15:36,283 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] -> {commandId:'CLO'}
+L370|2026-12-17 14:15:36,362 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] <- retorno:1, sequencial:6, servico:finalizar
+L371|2026-12-17 14:15:36,363 INFO vespague.automation.VeSPagueClientAutomationInteraction [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] -> retorno:1, sequencial:6, servico:finalizar
+L372|2026-12-17 14:15:36,364 WARN lib.comm.VeSComm [VSPagueClientAutomationInteractionBackground.Receive-vspg-id-6e1bc32d] VBIComm(>listen<:60906(0)) - Connection breaked: Connection breaked (-1) (127.0.0.1)
+L373|2026-12-17 14:15:36,604 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] <- {commandId:'CLO', statusCode='000', isSuccess='true'}
+L374|2026-12-17 14:15:36,605 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Finalizado a comunica��o com sucesso
+L375|2026-12-17 14:15:36,605 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Fechando a porta de comunica��o
+L376|2026-12-17 14:15:36,624 INFO lib.device.pinpad.VeSPinpadCompartilhado [Digital Pagar-vspg-id-6e1bc32d] Fechado a porta de comunica��o com sucesso
+L377|2026-12-17 14:15:36,625 INFO vespague.client.interaction.VeSPagueClientTransactionManager [Digital Pagar-vspg-id-6e1bc32d] Desconectado do V$PagueServer 16
+L378|2026-12-17 14:15:36,632 INFO vespague.client.interaction.VeSPagueClientTransactionManager$36 [Digital Pagar-vspg-id-6e1bc32d] transacao finalizada
+
+=== OBSERVABILITY matches ===
+scannedApproxLines 3060 hits 80
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T15:40:52.586Z","tipo":"nativa.inicio","em":"2026-12-07T15:40:52.586Z","pid":6588,"ppid":12492,"requestId":"2a3cf59c805d6ddc","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T15:40:52.588Z","tipo":"nativa.fim","em":"2026-12-07T15:40:52.588Z","pid":6588,"ppid":12492,"requestId":"2a3cf59c805d6ddc","operation":"TX_FINALIZE","duracaoMs":2,"ok":false,"erro":"HOST_SECURITY_BOOTSTRAP_REQUIRED"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T15:40:52.730Z","tipo":"nativa.inicio","em":"2026-12-07T15:40:52.730Z","pid":6588,"ppid":12492,"requestId":"1fb4b95e8d8e4c10","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T15:40:52.732Z","tipo":"nativa.fim","em":"2026-12-07T15:40:52.732Z","pid":6588,"ppid":12492,"requestId":"1fb4b95e8d8e4c10","operation":"TX_FINALIZE","duracaoMs":2,"ok":false,"erro":"HOST_RECONCILIATION_PENDING"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T22:47:03.567Z","tipo":"host.ref","em":"2026-12-07T22:47:03.567Z","pidPai":228,"pidHost":15460,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T22:47:03.574Z","tipo":"nativa.envio","em":"2026-12-07T22:47:03.573Z","pidPai":228,"pidHost":15460,"estado":"BUSY","requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-07T22:47:03.578Z","requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE","pid":15460,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T22:47:03.579Z","tipo":"ipc.message.sent","em":"2026-12-07T22:47:03.578Z","pidPai":228,"pidHost":15460,"estado":"BUSY","requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T22:47:03.603Z","tipo":"nativa.inicio","em":"2026-12-07T22:47:03.581Z","pid":15460,"ppid":228,"requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T22:47:04.129Z","tipo":"nativa.fim","em":"2026-12-07T22:47:04.113Z","pid":15460,"ppid":228,"requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE","duracaoMs":532,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-07T22:47:04.158Z","requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE","pid":15460,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T22:47:04.163Z","tipo":"ipc.response.received","em":"2026-12-07T22:47:04.163Z","pidPai":228,"pidHost":15460,"estado":"BUSY","requestId":"4aee67c4d57cdb63","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T23:56:13.220Z","tipo":"host.ref","em":"2026-12-07T23:56:13.220Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T23:56:13.224Z","tipo":"nativa.envio","em":"2026-12-07T23:56:13.224Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":"d74e4e2838c93647","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T23:56:13.227Z","tipo":"ipc.message.sent","em":"2026-12-07T23:56:13.226Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":"d74e4e2838c93647","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-07T23:56:13.226Z","requestId":"d74e4e2838c93647","operation":"TX_FINALIZE","pid":16572,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T23:56:13.258Z","tipo":"nativa.inicio","em":"2026-12-07T23:56:13.237Z","pid":16572,"ppid":11084,"requestId":"d74e4e2838c93647","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-07T23:56:13.697Z","tipo":"nativa.fim","em":"2026-12-07T23:56:13.686Z","pid":16572,"ppid":11084,"requestId":"d74e4e2838c93647","operation":"TX_FINALIZE","duracaoMs":449,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-07T23:56:13.701Z","requestId":"d74e4e2838c93647","operation":"TX_FINALIZE","pid":16572,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-07T23:56:13.705Z","tipo":"ipc.response.received","em":"2026-12-07T23:56:13.705Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":"d74e4e2838c93647","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:00:30.402Z","tipo":"host.ref","em":"2026-12-08T00:00:30.402Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:00:30.405Z","tipo":"nativa.envio","em":"2026-12-08T00:00:30.405Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":"f8754de77e99c246","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:00:30.409Z","tipo":"ipc.message.sent","em":"2026-12-08T00:00:30.408Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":"f8754de77e99c246","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T00:00:30.409Z","requestId":"f8754de77e99c246","operation":"TX_FINALIZE","pid":16572,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T00:00:30.436Z","tipo":"nativa.inicio","em":"2026-12-08T00:00:30.417Z","pid":16572,"ppid":11084,"requestId":"f8754de77e99c246","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T00:00:30.827Z","tipo":"nativa.fim","em":"2026-12-08T00:00:30.814Z","pid":16572,"ppid":11084,"requestId":"f8754de77e99c246","operation":"TX_FINALIZE","duracaoMs":397,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T00:00:30.831Z","requestId":"f8754de77e99c246","operation":"TX_FINALIZE","pid":16572,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:00:30.837Z","tipo":"ipc.response.received","em":"2026-12-08T00:00:30.837Z","pidPai":11084,"pidHost":16572,"estado":"BUSY","requestId":"f8754de77e99c246","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:33:05.234Z","tipo":"host.ref","em":"2026-12-08T00:33:05.234Z","pidPai":9696,"pidHost":10568,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:33:05.236Z","tipo":"nativa.envio","em":"2026-12-08T00:33:05.236Z","pidPai":9696,"pidHost":10568,"estado":"BUSY","requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T00:33:05.237Z","requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE","pid":10568,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:33:05.237Z","tipo":"ipc.message.sent","em":"2026-12-08T00:33:05.237Z","pidPai":9696,"pidHost":10568,"estado":"BUSY","requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T00:33:05.251Z","tipo":"nativa.inicio","em":"2026-12-08T00:33:05.239Z","pid":10568,"ppid":9696,"requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T00:33:05.632Z","tipo":"nativa.fim","em":"2026-12-08T00:33:05.612Z","pid":10568,"ppid":9696,"requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE","duracaoMs":373,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T00:33:05.634Z","requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE","pid":10568,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T00:33:05.637Z","tipo":"ipc.response.received","em":"2026-12-08T00:33:05.637Z","pidPai":9696,"pidHost":10568,"estado":"BUSY","requestId":"b7f87122a19ddb79","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:22:40.265Z","tipo":"host.ref","em":"2026-12-08T16:22:40.265Z","pidPai":33028,"pidHost":31120,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:22:40.269Z","tipo":"nativa.envio","em":"2026-12-08T16:22:40.269Z","pidPai":33028,"pidHost":31120,"estado":"BUSY","requestId":"968231337a5dcd12","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:22:40.279Z","tipo":"ipc.message.sent","em":"2026-12-08T16:22:40.279Z","pidPai":33028,"pidHost":31120,"estado":"BUSY","requestId":"968231337a5dcd12","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T16:22:40.280Z","requestId":"968231337a5dcd12","operation":"TX_FINALIZE","pid":31120,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T16:22:40.309Z","tipo":"nativa.inicio","em":"2026-12-08T16:22:40.284Z","pid":31120,"ppid":33028,"requestId":"968231337a5dcd12","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T16:22:40.766Z","tipo":"nativa.fim","em":"2026-12-08T16:22:40.748Z","pid":31120,"ppid":33028,"requestId":"968231337a5dcd12","operation":"TX_FINALIZE","duracaoMs":464,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T16:22:40.770Z","requestId":"968231337a5dcd12","operation":"TX_FINALIZE","pid":31120,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:22:40.782Z","tipo":"ipc.response.received","em":"2026-12-08T16:22:40.782Z","pidPai":33028,"pidHost":31120,"estado":"BUSY","requestId":"968231337a5dcd12","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:37:53.282Z","tipo":"host.ref","em":"2026-12-08T16:37:53.282Z","pidPai":33120,"pidHost":4216,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:37:53.284Z","tipo":"nativa.envio","em":"2026-12-08T16:37:53.284Z","pidPai":33120,"pidHost":4216,"estado":"BUSY","requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:37:53.286Z","tipo":"ipc.message.sent","em":"2026-12-08T16:37:53.286Z","pidPai":33120,"pidHost":4216,"estado":"BUSY","requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T16:37:53.285Z","requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE","pid":4216,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T16:37:53.315Z","tipo":"nativa.inicio","em":"2026-12-08T16:37:53.288Z","pid":4216,"ppid":33120,"requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T16:37:54.417Z","tipo":"nativa.fim","em":"2026-12-08T16:37:54.394Z","pid":4216,"ppid":33120,"requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE","duracaoMs":1106,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T16:37:54.429Z","requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE","pid":4216,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:37:54.433Z","tipo":"ipc.response.received","em":"2026-12-08T16:37:54.433Z","pidPai":33120,"pidHost":4216,"estado":"BUSY","requestId":"8ee8acc271f66a50","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:57:37.731Z","tipo":"host.ref","em":"2026-12-08T16:57:37.731Z","pidPai":30200,"pidHost":37096,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:57:37.733Z","tipo":"nativa.envio","em":"2026-12-08T16:57:37.733Z","pidPai":30200,"pidHost":37096,"estado":"BUSY","requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:57:37.735Z","tipo":"ipc.message.sent","em":"2026-12-08T16:57:37.735Z","pidPai":30200,"pidHost":37096,"estado":"BUSY","requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T16:57:37.739Z","requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE","pid":37096,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T16:57:37.773Z","tipo":"nativa.inicio","em":"2026-12-08T16:57:37.749Z","pid":37096,"ppid":30200,"requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T16:57:38.248Z","tipo":"nativa.fim","em":"2026-12-08T16:57:38.224Z","pid":37096,"ppid":30200,"requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE","duracaoMs":475,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T16:57:38.250Z","requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE","pid":37096,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T16:57:38.253Z","tipo":"ipc.response.received","em":"2026-12-08T16:57:38.253Z","pidPai":30200,"pidHost":37096,"estado":"BUSY","requestId":"e4fca2fad341b7c3","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T19:58:40.742Z","tipo":"host.ref","em":"2026-12-08T19:58:40.742Z","pidPai":7940,"pidHost":47412,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T19:58:40.744Z","tipo":"nativa.envio","em":"2026-12-08T19:58:40.744Z","pidPai":7940,"pidHost":47412,"estado":"BUSY","requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T19:58:40.746Z","tipo":"ipc.message.sent","em":"2026-12-08T19:58:40.746Z","pidPai":7940,"pidHost":47412,"estado":"BUSY","requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T19:58:40.748Z","requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE","pid":47412,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T19:58:40.769Z","tipo":"nativa.inicio","em":"2026-12-08T19:58:40.750Z","pid":47412,"ppid":7940,"requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T19:58:41.163Z","tipo":"nativa.fim","em":"2026-12-08T19:58:41.139Z","pid":47412,"ppid":7940,"requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE","duracaoMs":389,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T19:58:41.165Z","requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE","pid":47412,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T19:58:41.168Z","tipo":"ipc.response.received","em":"2026-12-08T19:58:41.168Z","pidPai":7940,"pidHost":47412,"estado":"BUSY","requestId":"3ffa4b611fe181a8","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:10:17.603Z","tipo":"host.ref","em":"2026-12-08T20:10:17.603Z","pidPai":56840,"pidHost":56568,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:10:17.605Z","tipo":"nativa.envio","em":"2026-12-08T20:10:17.605Z","pidPai":56840,"pidHost":56568,"estado":"BUSY","requestId":"997773f25f90a478","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T20:10:17.653Z","requestId":"997773f25f90a478","operation":"TX_FINALIZE","pid":56568,"messageType":"request"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:10:17.653Z","tipo":"ipc.message.sent","em":"2026-12-08T20:10:17.653Z","pidPai":56840,"pidHost":56568,"estado":"BUSY","requestId":"997773f25f90a478","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T20:10:17.676Z","tipo":"nativa.inicio","em":"2026-12-08T20:10:17.654Z","pid":56568,"ppid":56840,"requestId":"997773f25f90a478","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.lifecycle","registradoEm":"2026-12-08T20:10:18.130Z","tipo":"nativa.fim","em":"2026-12-08T20:10:18.111Z","pid":56568,"ppid":56840,"requestId":"997773f25f90a478","operation":"TX_FINALIZE","duracaoMs":457,"ok":true}
+{"provider":"DESTAXA","evento":"ipc.response.sent","registradoEm":"2026-12-08T20:10:18.132Z","requestId":"997773f25f90a478","operation":"TX_FINALIZE","pid":56568,"hasError":false,"sendInvoked":true}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:10:18.136Z","tipo":"ipc.response.received","em":"2026-12-08T20:10:18.136Z","pidPai":56840,"pidHost":56568,"estado":"BUSY","requestId":"997773f25f90a478","operation":"TX_FINALIZE","resultCode":"00","errorCode":null}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:43:28.615Z","tipo":"host.ref","em":"2026-12-08T20:43:28.615Z","pidPai":31276,"pidHost":58468,"estado":"BUSY","requestId":null,"motivo":"enviar:TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:43:28.617Z","tipo":"nativa.envio","em":"2026-12-08T20:43:28.617Z","pidPai":31276,"pidHost":58468,"estado":"BUSY","requestId":"c0473eb962221fa7","operation":"TX_FINALIZE"}
+{"provider":"DESTAXA","evento":"nativehost.client.lifecycle","registradoEm":"2026-12-08T20:43:28.618Z","tipo":"ipc.message.sent","em":"2026-12-08T20:43:28.618Z","pidPai":31276,"pidHost":58468,"estado":"BUSY","requestId":"c0473eb962221fa7","operation":"TX_FINALIZE","sendInvoked":true}
+{"provider":"DESTAXA","evento":"ipc.message.received","registradoEm":"2026-12-08T20:43:28.618Z","requestId":"c0473eb962221fa7","operation":"TX_FINALIZE","pid":58468,"messageType":"request"}

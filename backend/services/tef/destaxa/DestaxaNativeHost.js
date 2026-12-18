@@ -95,6 +95,8 @@ class DestaxaNativeHostRuntime {
       nativeLoader: criarLoaderInstrumentado(opcoes.loader || destaxaKoffiLoader, this.contadores, this.tripwire)
     });
     this._operacaoAtiva = null;
+    /** TX_CONTINUE async cancelado por FINALIZE(9) — CONTINUE tardio não bloqueia. */
+    this._cancelQrTxId = null;
     this._seqNativo = 0;
     this._encerrando = false;
     this._mock = null;
@@ -242,12 +244,16 @@ class DestaxaNativeHostRuntime {
       messageType: 'request'
     });
     const resposta = this.processar(req);
+    // TX_CONTINUE async: resposta sai depois (libuv) — libera o loop p/ FINALIZE(9).
+    if (resposta && resposta.__continueAsync === true) {
+      return null;
+    }
     this._enviar(resposta);
     destaxaLogger.registrarPersistente('ipc.response.sent', {
       requestId: req?.requestId || null,
       operation: req?.operation || null,
       pid: process.pid,
-      hasError: Boolean(resposta.error),
+      hasError: Boolean(resposta && resposta.error),
       sendInvoked: true
     });
     return resposta;
@@ -300,6 +306,36 @@ class DestaxaNativeHostRuntime {
           this._reconciliationPublicKey,
           this.hostSessionId
         );
+        // Commit INEXISTENT (QR timeout / não realizada): limpa contexto UNKNOWN no host.
+        if (claims
+          && claims.phase === 'commit'
+          && String(claims.transactionId) === String(req.transactionId || '')
+          && claims.financialState === 'INEXISTENT'
+          && (claims.recordStatus === 'nao_realizada'
+            || claims.resultStatus === 'nao_realizada')) {
+          if (this._usedReconciliationAuthorizations.has(claims.authorizationId)) {
+            return criarResponse(req, {
+              error: erroHost(ERROS_HOST.HOST_RECONCILIATION_PENDING, 'Autorização de reconciliação já utilizada')
+            });
+          }
+          const encerrado = this.bridge.getOrquestradorTransacao()
+            .encerrarContextoNaoRealizadaPersistida(claims);
+          if (!encerrado || encerrado.sucesso !== true) {
+            return criarResponse(req, {
+              error: erroHost(
+                ERROS_HOST.HOST_RECONCILIATION_PENDING,
+                encerrado?.codigo || 'Falha ao encerrar contexto não realizada'
+              )
+            });
+          }
+          this._usedReconciliationAuthorizations.add(claims.authorizationId);
+          this._blockedFinancialIdentities.delete(String(claims.transactionId));
+          if (this._blockedFinancialIdentities.size === 0
+            && this._securityBootstrapState === ESTADOS_BOOTSTRAP.BLOCKED) {
+            this._securityBootstrapState = ESTADOS_BOOTSTRAP.VALIDATED;
+          }
+          return criarResponse(req, { output: encerrado });
+        }
         if (!claims
           || claims.phase !== 'release'
           || String(claims.transactionId) !== String(req.transactionId || '')
@@ -444,11 +480,37 @@ class DestaxaNativeHostRuntime {
     }
   }
 
+  _ehFinalizeCancelQrDuranteContinue(req) {
+    if (!this._operacaoAtiva || this._operacaoAtiva.operation !== OPERACOES_HOST.TX_CONTINUE) {
+      return false;
+    }
+    if (req.operation !== OPERACOES_HOST.TX_FINALIZE) return false;
+    const conf = Number(req.payload && req.payload.confirmacao);
+    if (conf !== 9) return false;
+    const txAtiva = this._operacaoAtiva.transactionId;
+    if (txAtiva != null && req.transactionId != null
+      && String(txAtiva) !== String(req.transactionId)) {
+      return false;
+    }
+    return true;
+  }
+
   _processarNativa(req) {
+    // Teste 17: FINALIZE(9) durante CONTINUE async cancela QR na pinpad.
+    if (this._operacaoAtiva && this._ehFinalizeCancelQrDuranteContinue(req)) {
+      return this._processarFinalizeCancelDuranteContinue(req);
+    }
+
     if (this._operacaoAtiva || req.nativeSeq < this._seqNativo) {
       return criarResponse(req, {
         error: erroHost(ERROS_HOST.HOST_BUSY, 'Requisição enviada durante chamada nativa Destaxa ativa — não executada')
       });
+    }
+
+    // CONTINUE em koffi.async: não trava o IPC — FINALIZE(9) pode entrar.
+    if (req.operation === OPERACOES_HOST.TX_CONTINUE
+      && typeof this.bridge.continuarTransacaoDestaxaAsync === 'function') {
+      return this._iniciarContinueAsync(req);
     }
 
     const inicioMs = Date.now();
@@ -495,6 +557,184 @@ class DestaxaNativeHostRuntime {
       this._seqNativo += 1;
       this._operacaoAtiva = null;
       this._concluirEncerramentoAdiadoSePendente();
+    }
+  }
+
+  _iniciarContinueAsync(req) {
+    const inicioMs = Date.now();
+    this._operacaoAtiva = {
+      requestId: req.requestId,
+      operation: req.operation,
+      transactionId: req.transactionId,
+      inicioMs,
+      asyncContinue: true
+    };
+    this._registrarEventoCiclo('nativa.inicio', {
+      operation: req.operation,
+      requestId: req.requestId,
+      transactionId: req.transactionId || null,
+      asyncContinue: true
+    });
+
+    Promise.resolve()
+      .then(() => {
+        if (OPERACOES_TRANSACIONAIS.has(req.operation)) this._autorizarOperacaoTransacional(req);
+        this._exigirFinanceiroConhecido(req.operation);
+        this._validarTransactionId(req.transactionId);
+        return this.bridge.continuarTransacaoDestaxaAsync(req.payload?.resposta || {}, {
+          transactionId: req.transactionId
+        });
+      })
+      .then((output) => ({ ok: true, output }))
+      .catch((error) => ({ ok: false, error }))
+      .then((resultado) => {
+        // Mesma semântica do path sync: incrementa seq ANTES de enviar a resposta.
+        // Senão o próximo TX_CONTINUE (após SECURITY_BOOTSTRAP) vai com nativeSeq
+        // defasado e o host responde HOST_BUSY — UI sai do PIX e o pinpad fica com QR.
+        const canceladoPorFinalize9 = this._operacaoAtiva?.canceladoPorFinalize9 === true
+          || (this._cancelQrTxId
+            && String(this._cancelQrTxId) === String(req.transactionId || ''));
+        this._seqNativo += 1;
+        this._operacaoAtiva = null;
+
+        if (resultado.ok) {
+          const output = resultado.output;
+          if (canceladoPorFinalize9) {
+            try {
+              this.bridge.getOrquestradorTransacao()
+                .limparContextoAposCancelamentoQr(req.transactionId);
+            } catch (_) { /* best-effort */ }
+            this._blockedFinancialIdentities.delete(String(req.transactionId || ''));
+          } else {
+            this._registrarBloqueioSeInconclusivo(req, output);
+          }
+          const transactionId = output?.contexto?.transactionId || req.transactionId;
+          this._registrarEventoCiclo('nativa.fim', {
+            operation: req.operation,
+            requestId: req.requestId,
+            transactionId: transactionId || null,
+            duracaoMs: Date.now() - inicioMs,
+            ok: true,
+            asyncContinue: true,
+            canceladoPorFinalize9: canceladoPorFinalize9 === true
+          });
+          const resposta = criarResponse(req, {
+            output: canceladoPorFinalize9
+              ? { ...output, canceladoPorFinalize9: true, financialState: 'CONFIRMED_CANCELLED' }
+              : output,
+            transactionId
+          });
+          resposta.nativeSeq = this._seqNativo;
+          this._enviar(resposta);
+          destaxaLogger.registrarPersistente('ipc.response.sent', {
+            requestId: req.requestId,
+            operation: req.operation,
+            pid: process.pid,
+            hasError: false,
+            sendInvoked: true,
+            asyncContinue: true
+          });
+        } else {
+          const error = resultado.error;
+          const code = error instanceof ErroHost ? error.code : ERROS_HOST.HOST_INTERNAL_ERROR;
+          this._registrarEventoCiclo('nativa.fim', {
+            operation: req.operation,
+            requestId: req.requestId,
+            transactionId: req.transactionId || null,
+            duracaoMs: Date.now() - inicioMs,
+            ok: false,
+            erro: code,
+            asyncContinue: true,
+            canceladoPorFinalize9: canceladoPorFinalize9 === true
+          });
+          const output = code === ERROS_HOST.HOST_INTERNAL_ERROR
+            ? resultadoHostIndisponivel(code, req.transactionId, error.message)
+            : null;
+          if (!canceladoPorFinalize9) {
+            this._registrarBloqueioSeInconclusivo(req, output);
+          } else {
+            try {
+              this.bridge.getOrquestradorTransacao()
+                .limparContextoAposCancelamentoQr(req.transactionId);
+            } catch (_) { /* best-effort */ }
+            this._blockedFinancialIdentities.delete(String(req.transactionId || ''));
+          }
+          const resposta = criarResponse(req, { output, error: erroHost(code, error.message) });
+          resposta.nativeSeq = this._seqNativo;
+          this._enviar(resposta);
+          destaxaLogger.registrarPersistente('ipc.response.sent', {
+            requestId: req.requestId,
+            operation: req.operation,
+            pid: process.pid,
+            hasError: true,
+            sendInvoked: true,
+            asyncContinue: true
+          });
+        }
+        if (canceladoPorFinalize9
+          && String(this._cancelQrTxId || '') === String(req.transactionId || '')) {
+          this._cancelQrTxId = null;
+        }
+        this._concluirEncerramentoAdiadoSePendente();
+      });
+
+    return { __continueAsync: true, requestId: req.requestId };
+  }
+
+  _processarFinalizeCancelDuranteContinue(req) {
+    const inicioMs = Date.now();
+    this._registrarEventoCiclo('nativa.inicio', {
+      operation: req.operation,
+      requestId: req.requestId,
+      transactionId: req.transactionId || null,
+      cancelDuranteContinue: true
+    });
+    try {
+      // Não exige financeiro "conhecido": QR em leitura ainda é PENDING.
+      this._validarTransactionId(req.transactionId);
+      const output = this.bridge.finalizarTransacaoDestaxa(9, {
+        transactionId: req.transactionId
+      });
+      if (this._operacaoAtiva && this._operacaoAtiva.asyncContinue) {
+        this._operacaoAtiva.canceladoPorFinalize9 = true;
+        this._operacaoAtiva.transactionIdCancel = String(req.transactionId || '');
+      }
+      this._cancelQrTxId = String(req.transactionId || '');
+      this._blockedFinancialIdentities.delete(String(req.transactionId || ''));
+      this._registrarEventoCiclo('nativa.fim', {
+        operation: req.operation,
+        requestId: req.requestId,
+        transactionId: req.transactionId || null,
+        duracaoMs: Date.now() - inicioMs,
+        ok: true,
+        cancelDuranteContinue: true
+      });
+      this._seqNativo += 1;
+      return criarResponse(req, {
+        output: {
+          ...output,
+          cancelConfirmed: output?.cancelConfirmed === true || output?.sucesso === true,
+          cancelDuranteContinue: true
+        },
+        transactionId: req.transactionId,
+        cancelDuranteContinue: true
+      });
+    } catch (error) {
+      const code = error instanceof ErroHost ? error.code : ERROS_HOST.HOST_INTERNAL_ERROR;
+      this._registrarEventoCiclo('nativa.fim', {
+        operation: req.operation,
+        requestId: req.requestId,
+        transactionId: req.transactionId || null,
+        duracaoMs: Date.now() - inicioMs,
+        ok: false,
+        erro: code,
+        cancelDuranteContinue: true
+      });
+      this._seqNativo += 1;
+      return criarResponse(req, {
+        error: erroHost(code, error.message),
+        cancelDuranteContinue: true
+      });
     }
   }
 

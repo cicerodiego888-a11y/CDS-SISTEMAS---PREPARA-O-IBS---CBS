@@ -1,0 +1,312 @@
+﻿TEF [
+  {
+    "id": 189,
+    "venda_id": 230,
+    "tipo": "pix_tef",
+    "valor": 3,
+    "status": "aprovado",
+    "nsu": "27321",
+    "autorizacao": "a6ffae1d6595475ba774f9f80a74bd34",
+    "codigo_resposta": null,
+    "msg": "Transacao aprovada.",
+    "criado_em": "2026-12-17 14:05:43",
+    "atualizado_em": "2026-12-17 14:06:13"
+  },
+  {
+    "id": 190,
+    "venda_id": 231,
+    "tipo": "pix_tef",
+    "valor": 1,
+    "status": "cancelado",
+    "nsu": null,
+    "autorizacao": null,
+    "codigo_resposta": null,
+    "msg": "Cancelamento PIX confirmado pelo Client.",
+    "criado_em": "2026-12-17 14:15:22",
+    "atualizado_em": "2026-12-17 14:15:36"
+  }
+]
+LOG_COLS id,transacao_id,tipo,mensagem,payload,criado_em,hash_integridade
+LOGS [
+  {
+    "id": 3577,
+    "transacao_id": 190,
+    "tipo": "TEF_TRAVA_LIBERADA_SEM_EFEITO",
+    "mensagem": "Trava em memória liberada após tentativa sem NSU/autorização",
+    "payload": "{\"transacaoId\":\"190\",\"status_tef\":\"cancelado\",\"lease\":{\"ok\":false,\"liberados\":[]}}",
+    "criado_em": "2026-12-17 14:15:36",
+    "hash_integridade": "3319a2efe7da9d1dd1c1f3dd7a9387d959c767e3b576e8048057daa4c42672a2"
+  },
+  {
+    "id": 3576,
+    "transacao_id": 190,
+    "tipo": "TEF_FORMA_PAGAMENTO_LIBERADA",
+    "mensagem": "Forma de pagamento liberada; venda preservada para nova tentativa",
+    "payload": "{\"vendaId\":231,\"tef_transacao_id\":190,\"status_tef\":\"cancelado\",\"nsu\":null,\"autorizacao\":null,\"novaCobranca\":true}",
+    "criado_em": "2026-12-17 17:15:36",
+    "hash_integridade": "b1bb1577506f68931f8a1e6929ba59696b8d51d54232f04dd52eb8e6ccce4bb9"
+  },
+  {
+    "id": 3575,
+    "transacao_id": 190,
+    "tipo": "MRT06_LEASE",
+    "mensagem": "Operação financeira inconclusiva — lease de terminal permanece (TEF-14)",
+    "payload": "{\"leaseId\":\"lease_62061294ff5aa184\",\"acao\":\"MARCAR_INCONCLUSIVO\",\"motivo\":null,\"aplicado\":{\"ok\":true,\"lease\":{\"leaseId\":\"lease_62061294ff5aa184\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-17T17:15:22.021Z\",\"expiraEm\":null,\"ocupacaoTimeoutMs\":270000,\"resultadoFinanceiroInconclusivo\":true,\"liberado\":false,\"lib…",
+    "criado_em": "2026-12-17 14:15:36",
+    "hash_integridade": "6700e2eeebb5df2cc66a0667d8eb6cb998ab92f69782ddfaae1d800e099d220f"
+  },
+  {
+    "id": 3574,
+    "transacao_id": 190,
+    "tipo": "ERRO_FINANCEIRO_INCONCLUSIVO",
+    "mensagem": "Atualização TEF concorrente ou registro ausente: 190",
+    "payload": "{\"transactionId\":\"190\",\"provider\":\"destaxa\",\"operation\":\"pix_tef\",\"resultCode\":\"TEF_TRANSACAO_CONCORRENTE\",\"state\":\"UNKNOWN\",\"financialState\":\"UNKNOWN\",\"retryAllowed\":false,\"retryReason\":\"TEF_UNKNOWN_NO_RETRY\",\"timestamp\":\"2026-12-17T17:15:36.517Z\"}",
+    "criado_em": "2026-12-17 14:15:36",
+    "hash_integridade": "8d18426ee376f40bb20c9dd87590d1356f4433012a8be43a0759342d129715ec"
+  },
+  {
+    "id": 3573,
+    "transacao_id": 190,
+    "tipo": "CICLO_CRT",
+    "mensagem": "Orquestração CRT Destaxa",
+    "payload": "{\"passos\":[{\"passo\":\"TX_START\",\"em\":\"2026-12-17T17:15:22.746Z\",\"operacao\":\"PIX\",\"transactionId\":\"190\"},{\"passo\":\"TX_START_RESULT\",\"em\":\"2026-12-17T17:15:26.499Z\",\"codigoDestaxa\":\"99\",\"requerContinuacao\":true,\"sucesso\":false},{\"passo\":\"TX_CONTINUE\",\"em\":\"2026-12-17T17:15:26.597Z\",\"n\":1,\"tipoAcao\":\"DISPLAY\",\"origemResposta\":\"display_ack\",\"softPersist\":false},{\"passo\":\"TX_CONTINUE_RESULT\",\"em\":\"2026-…",
+    "criado_em": "2026-12-17 14:15:36",
+    "hash_integridade": "5d236f2ebd5e59afe5f56d93566e8289201b0fc62cac3798690bf380e99df59f"
+  },
+  {
+    "id": 3572,
+    "transacao_id": 190,
+    "tipo": "PIX_ABORT_FINALIZE9",
+    "mensagem": "Cancelamento PIX confirmado pelo Client.",
+    "payload": "{\"confirmacao\":9}",
+    "criado_em": "2026-12-17 14:15:36",
+    "hash_integridade": "93a9723bb6126d6d73e7fbd2789791efcc610e70fb65acce7d11ef02b48d4824"
+  },
+  {
+    "id": 3571,
+    "transacao_id": 190,
+    "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+    "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+    "payload": "{\"solicitadaEm\":\"2026-12-17T17:15:31.708Z\",\"fingerprint\":\"displayAck\",\"despachoId\":\"36554d3cb454c5001d915511ca9fb817\"}",
+    "criado_em": "2026-12-17 14:15:31",
+    "hash_integridade": "442a4a6ea0c5653990965c8561b21d2aa0272ae3a5ac6e818314760701c42e0b"
+  },
+  {
+    "id": 3570,
+    "transacao_id": 190,
+    "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+    "mensagem": "Resposta de continuidade persistida",
+    "payload": "{\"fingerprint\":\"displayAck\",\"continueCount\":2,\"txStartCount\":1}",
+    "criado_em": "2026-12-17 14:15:31",
+    "hash_integridade": "b080b7c765ffbdfbabf4e6ad8347b041b2b6b3494f9316aac77bf8fd437d9cf3"
+  },
+  {
+    "id": 3569,
+    "transacao_id": 190,
+    "tipo": "MRT39_SOLICITACAO_99",
+    "mensagem": "Solicitação 99/OPCAO persistida",
+    "payload": "{\"chave\":null,\"opcoes\":[],\"timeout\":null}",
+    "criado_em": "2026-12-17 14:15:31",
+    "hash_integridade": "f432b6862208034ed4d1cb8ed0e134945a95e4cee9464102ffd8e540e71b5714"
+  },
+  {
+    "id": 3568,
+    "transacao_id": 190,
+    "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+    "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+    "payload": "{\"solicitadaEm\":\"2026-12-17T17:15:26.500Z\",\"fingerprint\":\"displayAck\",\"despachoId\":\"68d02cbd359d6564c007ce409effdc70\"}",
+    "criado_em": "2026-12-17 14:15:26",
+    "hash_integridade": "ef6b25aa71bc17563a081261964d5e430f6de441c3c8575bbbd4e8a091b4bf50"
+  },
+  {
+    "id": 3567,
+    "transacao_id": 190,
+    "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+    "mensagem": "Resposta de continuidade persistida",
+    "payload": "{\"fingerprint\":\"displayAck\",\"continueCount\":1,\"txStartCount\":1}",
+    "criado_em": "2026-12-17 14:15:26",
+    "hash_integridade": "f7ffd1fc76f1c20a1c76e08d6ebb6ce310fa8542be0b2a8fd488e80c904403d7"
+  },
+  {
+    "id": 3566,
+    "transacao_id": 190,
+    "tipo": "MRT39_SOLICITACAO_99",
+    "mensagem": "Solicitação 99/OPCAO persistida",
+    "payload": "{\"chave\":null,\"opcoes\":[],\"timeout\":null}",
+    "criado_em": "2026-12-17 14:15:26",
+    "hash_integridade": "c1bd9f0bcac0fe16bd6b5ea2934d56360f3b432b1d1dff2880cdb26acc08b099"
+  },
+  {
+    "id": 3565,
+    "transacao_id": 190,
+    "tipo": "INICIO",
+    "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+    "payload": "{\"venda_id\":231,\"tipo\":\"pix_tef\",\"valor\":1,\"parcelas\":1,\"idempotency_key\":\"pdv-op-0173a18e-33e3-4b71-b23d-ea8f4c655e0c\",\"contextoFiscal\":{\"valorCentavos\":100,\"tipo\":\"pix_tef\"},\"pdv_id\":null,\"empresa_id\":null,\"loja_id\":null,\"confirmacao_manual_operador\":true,\"slot_id\":null,\"tef28_slot_id\":null,\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton…",
+    "criado_em": "2026-12-17 14:15:22",
+    "hash_integridade": "deaed7214706eeeec6350a80a6bd1eb3c42fcf31c0cb0f5c46a1dbd9ae4962c3"
+  },
+  {
+    "id": 3564,
+    "transacao_id": 189,
+    "tipo": "MRT06_LEASE",
+    "mensagem": "Resultado financeiro confirmado (sucesso)",
+    "payload": "{\"leaseId\":\"lease_6927591a92226f98\",\"acao\":\"LIBERAR\",\"motivo\":\"SUCESSO_CONFIRMADO\",\"aplicado\":{\"ok\":true,\"codigo\":\"ALLOCATED\",\"mensagem\":\"Lease liberado\",\"lease\":{\"leaseId\":\"lease_6927591a92226f98\",\"terminalTefId\":\"singleton:instalacao\",\"runtimeKey\":\"runtime:destaxa:global\",\"pdvId\":null,\"provedor\":\"destaxa\",\"adquiridoEm\":\"2026-12-17T17:05:41.785Z\",\"expiraEm\":\"2026-12-17T17:10:11.785Z\",\"ocupacaoTim…",
+    "criado_em": "2026-12-17 14:06:13",
+    "hash_integridade": "04a85673b3399a3e3cffefcc1d50aab92c11bcdbd45935a43adaa4c3b1b48be2"
+  },
+  {
+    "id": 3563,
+    "transacao_id": 189,
+    "tipo": "DECISAO_RETRY",
+    "mensagem": "TEF_CONFIRMED_SUCCESS_NO_RETRY",
+    "payload": "{\"transactionId\":\"189\",\"provider\":\"destaxa\",\"operation\":\"pix_tef\",\"resultCode\":\"00\",\"state\":\"SUCCESS\",\"financialState\":\"CONFIRMED_SUCCESS\",\"retryAllowed\":false,\"retryReason\":\"TEF_CONFIRMED_SUCCESS_NO_RETRY\",\"timestamp\":\"2026-12-17T17:06:13.396Z\"}",
+    "criado_em": "2026-12-17 14:06:13",
+    "hash_integridade": "22a676696f40395608146fa8404750e37a959f044e1453a19e2a7e6b2ccd1341"
+  },
+  {
+    "id": 3562,
+    "transacao_id": 189,
+    "tipo": "RETORNO",
+    "mensagem": "Transacao aprovada.",
+    "payload": "{\"sucesso\":true,\"status\":\"aprovado\",\"nsu\":\"*7321\",\"autorizacao\":\"****************************bd34\",\"cnpj_credenciadora\":\"374*********73\",\"provedor\":\"Destaxa\",\"adquirente\":\"Shipay\",\"bandeira\":null,\"comprovanteCliente\":\"/\\\\/\\\\/\\\\/\\\\/\\\\/\\\\/\\\\/\\\\ Destaxa /\\\\/\\\\/\\\\/\\\\/\\\\/\\\\/\\\\/\\\\\\r\\n\\r\\nPIX - Via Estabelecimento\\r\\n\\r\\nDestaxa\\r\\nrua\\r\\nCPF/CNPJ: 18.760.540/0001-39\\r\\n\\r\\nCOMPRA PIX A VISTA\\r\\n\\r\\nVALO…",
+    "criado_em": "2026-12-17 14:06:13",
+    "hash_integridade": "45f48415a9a96602daeb2a421a484fbfaf2038ba4167cd72c1395c30eff7ba2b"
+  },
+  {
+    "id": 3561,
+    "transacao_id": 189,
+    "tipo": "CICLO_CRT",
+    "mensagem": "Orquestração CRT Destaxa",
+    "payload": "{\"passos\":[{\"passo\":\"TX_START\",\"em\":\"2026-12-17T17:05:43.143Z\",\"operacao\":\"PIX\",\"transactionId\":\"189\"},{\"passo\":\"TX_START_RESULT\",\"em\":\"2026-12-17T17:05:47.806Z\",\"codigoDestaxa\":\"99\",\"requerContinuacao\":true,\"sucesso\":false},{\"passo\":\"TX_CONTINUE\",\"em\":\"2026-12-17T17:05:47.899Z\",\"n\":1,\"tipoAcao\":\"DISPLAY\",\"origemResposta\":\"display_ack\",\"softPersist\":false},{\"passo\":\"TX_CONTINUE_RESULT\",\"em\":\"2026-…",
+    "criado_em": "2026-12-17 14:06:13",
+    "hash_integridade": "27814152c99674631acb5d835f5d5337dc6e88b829e920136c8e4ddae04c66ec"
+  },
+  {
+    "id": 3560,
+    "transacao_id": 189,
+    "tipo": "DESTAXA_EVIDENCIAS_00_PERSISTIDAS",
+    "mensagem": "Evidências do retorno 00 persistidas antes do finalize",
+    "payload": "{\"transactionId\":\"189\",\"nsu\":\"27321\",\"evidenceHash\":\"7869ad0833b4723b3890e530a3b97d40b259a1fee774b45e6adc0bad25160829\",\"fase\":\"ANTES_FINALIZE_0\"}",
+    "criado_em": "2026-12-17 14:06:12",
+    "hash_integridade": "3f950f77c14757206587d59cbfa026d06d018c792340f7dbfe5be6701b7be913"
+  },
+  {
+    "id": 3559,
+    "transacao_id": 189,
+    "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+    "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+    "payload": "{\"solicitadaEm\":\"2026-12-17T17:06:11.453Z\",\"fingerprint\":\"displayAck\",\"despachoId\":\"bb945f306f3682af281b94d27c2f7db0\"}",
+    "criado_em": "2026-12-17 14:06:11",
+    "hash_integridade": "7e91d4ae0ee7d9c75161dbd25ba8d8dee672d2c26600adb6734cf527792bbb22"
+  },
+  {
+    "id": 3558,
+    "transacao_id": 189,
+    "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+    "mensagem": "Resposta de continuidade persistida",
+    "payload": "{\"fingerprint\":\"displayAck\",\"continueCount\":3,\"txStartCount\":1}",
+    "criado_em": "2026-12-17 14:06:11",
+    "hash_integridade": "4a85de8bdfc6a08bff09219d4dcfc538a80ac96cfafeef664fd8b0aee4135dcd"
+  },
+  {
+    "id": 3557,
+    "transacao_id": 189,
+    "tipo": "MRT39_SOLICITACAO_99",
+    "mensagem": "Solicitação 99/OPCAO persistida",
+    "payload": "{\"chave\":null,\"opcoes\":[],\"timeout\":null}",
+    "criado_em": "2026-12-17 14:06:11",
+    "hash_integridade": "1c07dd69f04ef254852c6f88f1c8e8d9bbfa22d1b78a0448efd9f69cce69a1d2"
+  },
+  {
+    "id": 3556,
+    "transacao_id": 189,
+    "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+    "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+    "payload": "{\"solicitadaEm\":\"2026-12-17T17:05:53.497Z\",\"fingerprint\":\"displayAck\",\"despachoId\":\"2c14091373b6595548e3f87c9eeef04a\"}",
+    "criado_em": "2026-12-17 14:05:53",
+    "hash_integridade": "60524a9ade985bf06270fc8f9373e69e0b24d95e0f0530c1a3b1e42665ce3bd2"
+  },
+  {
+    "id": 3555,
+    "transacao_id": 189,
+    "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+    "mensagem": "Resposta de continuidade persistida",
+    "payload": "{\"fingerprint\":\"displayAck\",\"continueCount\":2,\"txStartCount\":1}",
+    "criado_em": "2026-12-17 14:05:53",
+    "hash_integridade": "d79cdac3d91cf76a7acda918e788ad33f75fa9af52aa6b15c6aaad083f14f8ea"
+  },
+  {
+    "id": 3554,
+    "transacao_id": 189,
+    "tipo": "MRT39_SOLICITACAO_99",
+    "mensagem": "Solicitação 99/OPCAO persistida",
+    "payload": "{\"chave\":null,\"opcoes\":[],\"timeout\":null}",
+    "criado_em": "2026-12-17 14:05:53",
+    "hash_integridade": "b885d983d94a71a31ab11c43002a56590b4d09209bbcb4ecda487961525d9c4b"
+  },
+  {
+    "id": 3553,
+    "transacao_id": 189,
+    "tipo": "MRT39_DESPACHO_CONTINUIDADE_INICIADO",
+    "mensagem": "Resposta de continuidade reservada para despacho de uso único",
+    "payload": "{\"solicitadaEm\":\"2026-12-17T17:05:47.810Z\",\"fingerprint\":\"displayAck\",\"despachoId\":\"5808f0c0f34a00d6fb63ab12bc6d4bb9\"}",
+    "criado_em": "2026-12-17 14:05:47",
+    "hash_integridade": "07aedb38894b4d049195be257f2d8493543c9ecde65fc54ed6c5caa2d8e50ad4"
+  },
+  {
+    "id": 3552,
+    "transacao_id": 189,
+    "tipo": "MRT39_RESPOSTA_CONTINUIDADE",
+    "mensagem": "Resposta de continuidade persistida",
+    "payload": "{\"fingerprint\":\"displayAck\",\"continueCount\":1,\"txStartCount\":1}",
+    "criado_em": "2026-12-17 14:05:47",
+    "hash_integridade": "c3936845f09408a7850e7ed27ba904bbb9f6c4613e32eaab75cc77c29b252fec"
+  },
+  {
+    "id": 3551,
+    "transacao_id": 189,
+    "tipo": "MRT39_SOLICITACAO_99",
+    "mensagem": "Solicitação 99/OPCAO persistida",
+    "payload": "{\"chave\":null,\"opcoes\":[],\"timeout\":null}",
+    "criado_em": "2026-12-17 14:05:47",
+    "hash_integridade": "eec480db8ca75488281e3a72087ad20aa369de7062f3dd6c87a4160b64461ae5"
+  },
+  {
+    "id": 3550,
+    "transacao_id": 189,
+    "tipo": "INICIO",
+    "mensagem": "Transação TEF iniciada — persistida antes do Adapter/DLL",
+    "payload": "{\"venda_id\":230,\"tipo\":\"pix_tef\",\"valor\":3,\"parcelas\":1,\"idempotency_key\":\"pdv-op-152af0dd-9d09-44d0-9680-48cfdcd90a81\",\"contextoFiscal\":{\"valorCentavos\":300,\"tipo\":\"pix_tef\"},\"pdv_id\":null,\"empresa_id\":null,\"loja_id\":null,\"confirmacao_manual_operador\":true,\"slot_id\":null,\"tef28_slot_id\":null,\"_routeDecision\":{\"sucesso\":true,\"codigo\":\"SINGLETON_FALLBACK\",\"mensagem\":\"Roteamento compatível singleton…",
+    "criado_em": "2026-12-17 14:05:43",
+    "hash_integridade": "c14948498fefa225c87dd1daed52e9bae5a7ba538f4621a0c355d16761cf484a"
+  }
+]
+VENDAS [
+  {
+    "id": 165,
+    "status": "aguardando_pagamento",
+    "status_pagamento": "aguardando_pagamento",
+    "cancelada": 0,
+    "total": 27.4,
+    "tef_transacao_id": null,
+    "created_at": "2026-12-16 09:01:42"
+  },
+  {
+    "id": 230,
+    "status": "concluida",
+    "status_pagamento": "quitada",
+    "cancelada": 0,
+    "total": 3,
+    "tef_transacao_id": 189,
+    "created_at": "2026-12-17 13:57:50"
+  },
+  {
+    "id": 231,
+    "status": "aguardando_pagamento",
+    "status_pagamento": "aguardando_pagamento",
+    "cancelada": 0,
+    "total": 1,
+    "tef_transacao_id": null,
+    "created_at": "2026-12-17 14:15:18"
+  }
+]

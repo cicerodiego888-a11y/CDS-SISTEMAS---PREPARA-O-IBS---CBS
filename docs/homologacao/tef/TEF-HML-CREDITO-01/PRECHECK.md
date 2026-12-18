@@ -71,8 +71,7 @@ Fonte: `EVIDENCIA-PRECHECK.json` + `TEF-CREDITO-PROTOCOLO-01`.
 | Autorização | `transacao_autorizacao` | `tef_transacoes.autorizacao` |
 | Valor | `transacao_valor` / pedido | `tef_transacoes.valor` |
 | Parcelas | pedido PDV | `tef_transacoes.parcelas` |
-| Comprovante 1ª via | `transacao_comprovante_1via` | `comprovante_cliente` |
-| Comprovante 2ª via | `transacao_comprovante_2via` | `comprovante_estabelecimento` |
+| Comprovantes (vias) | `transacao_comprovante_1via` / `2via` | Associação por rótulo semântico (`Via Cliente` / `Via Estabelecimento`) quando inequívoco (REPRINT-09); fallback 1via→`comprovante_cliente` / 2via→`comprovante_estabelecimento` se rótulos ausentes (ex.: cartão) |
 
 ---
 

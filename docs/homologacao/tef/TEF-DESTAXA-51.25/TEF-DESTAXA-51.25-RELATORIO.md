@@ -61,10 +61,9 @@ Extraídos por `extrairEvidenciasRetorno00` a partir da saída oficial:
 | --- | --- |
 | `transacao_nsu` | `nsu` |
 | `transacao_autorizacao` | `autorizacao` |
-| `transacao_comprovante_1via` | `comprovanteCliente` |
-| `transacao_comprovante_2via` | `comprovanteLoja` |
+| `transacao_comprovante_1via` / `2via` | `comprovanteCliente` / `comprovanteLoja` via classificação semântica (REPRINT-09) quando os rótulos `Via Cliente` e `Via Estabelecimento` forem inequívocos; senão fallback legado 1via→cliente / 2via→loja |
 
-Nomes oficiais preservados em `evidenciasDestaxa00` e `parametros`. Sem inventar campos.
+Nomes oficiais Destaxa (`transacao_comprovante_*`) permanecem preservados em `evidenciasDestaxa00` e `parametros`. Sem inventar campos. Histórico não é reescrito.
 
 Persistência completa exige NSU não vazio; ausência/parcialidade bloqueia FINALIZE.
 

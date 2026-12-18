@@ -157,10 +157,89 @@ function reconciliarTentativa(entrada = {}) {
   };
 }
 
+function semCapturaFinanceira(registro = {}) {
+  return !texto(registro.nsu) && !texto(registro.autorizacao);
+}
+
+/**
+ * Nova tentativa na mesma venda só quando a anterior está comprovadamente
+ * não realizada. HTTP 422, código 09, UNKNOWN, pendente e timeout
+ * inconclusivo não liberam por si sós.
+ * Código 09 oficial (Destaxa 1.83): "Transação cancelada pelo Client."
+ */
+function avaliarLiberacaoNovaTentativa(resultado = {}) {
+  const status = texto(resultado.status).toLowerCase();
+  const financeiro = texto(resultado.financialState || resultado.estado_financeiro).toUpperCase();
+  const semCaptura = semCapturaFinanceira(resultado);
+  const decisao = decidirResultado({
+    status,
+    financialState: financeiro,
+    nsu: resultado.nsu,
+    autorizacao: resultado.autorizacao,
+    codigo: resultado.codigoDestaxa || resultado.codigo,
+    parametros: resultado.parametros || null
+  }, null);
+  const bloqueado = resultado.inconclusivo === true
+    || status === 'pendente'
+    || status === 'processando'
+    || financeiro === 'UNKNOWN'
+    || financeiro === 'PENDING'
+    || !semCaptura;
+  const permite = decisao === RESULTADOS.NAO_REALIZADO_CONFIRMADO
+    && status === 'nao_realizada'
+    && semCaptura
+    && !bloqueado;
+  return {
+    resultado_financeiro: decisao,
+    permite_nova_tentativa: permite,
+    sem_captura: semCaptura,
+    venda_cancelada: false,
+    dispara_automatico: false
+  };
+}
+
+function vendaComercialPermiteNovaTentativa(status) {
+  return texto(status).toLowerCase() === 'aguardando_pagamento';
+}
+
+/**
+ * Plano da próxima tentativa. Não cobra, não gera QR e não reutiliza a identidade anterior.
+ */
+function planejarNovaTentativa(anterior = {}, opcoes = {}) {
+  const liberacao = avaliarLiberacaoNovaTentativa(anterior);
+  const vendaId = Number(anterior.venda_id || opcoes.venda_id || 0);
+  const anteriorId = Number(anterior.id || anterior.transacao_id || 0);
+  const statusVenda = opcoes.status_venda != null ? opcoes.status_venda : 'aguardando_pagamento';
+  const vendaOk = vendaComercialPermiteNovaTentativa(statusVenda);
+  const confirmado = opcoes.confirmado_operador === true;
+  const permite = liberacao.permite_nova_tentativa === true && vendaOk && confirmado;
+  return {
+    permite,
+    motivo: !vendaOk
+      ? 'VENDA_COMERCIAL_ENCERRADA'
+      : (!liberacao.permite_nova_tentativa ? liberacao.resultado_financeiro : (confirmado ? null : 'AGUARDA_CONFIRMACAO')),
+    venda_id: vendaId || null,
+    transacao_anterior_id: anteriorId || null,
+    transacao_anterior_preservada: anteriorId > 0,
+    nova_identidade: permite === true,
+    reutiliza_qr: false,
+    reutiliza_idempotencia: false,
+    dispara_automatico: false,
+    produtos_preservados: true,
+    venda_cancelada: false,
+    pix_copia_cola: null,
+    nsu: null,
+    autorizacao: null
+  };
+}
+
 module.exports = {
   RESULTADOS,
   chaveOperacao,
   reterTravaReconciliacao,
   decidirResultado,
-  reconciliarTentativa
+  reconciliarTentativa,
+  avaliarLiberacaoNovaTentativa,
+  vendaComercialPermiteNovaTentativa,
+  planejarNovaTentativa
 };

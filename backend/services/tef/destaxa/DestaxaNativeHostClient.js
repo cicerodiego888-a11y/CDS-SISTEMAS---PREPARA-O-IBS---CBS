@@ -209,6 +209,10 @@ class DestaxaNativeHostClient extends EventEmitter {
     this._iniciando = null;
     this._info = null;
     this._emVoo = null;
+    /** Teste 17 — FINALIZE(9) paralelo ao TX_CONTINUE (não substitui _emVoo). */
+    this._emVooAbort = null;
+    /** Abort pinpad confirmado: CONTINUE tardio UNKNOWN não relatcha. */
+    this._abortPinpadConfirmado = null;
     this._reconciliacaoPendente = null;
     this._ultimaSaida = null;
     this._encerramentoPendente = false;
@@ -757,8 +761,19 @@ class DestaxaNativeHostClient extends EventEmitter {
     if (this._estado === ESTADOS_CLIENTE.CRASHED) {
       return this._respostaLocal(ERROS_HOST.HOST_CRASHED, req, 'TEF Native Host caiu — reinício explícito necessário');
     }
-    if (this._emVoo) {
+    // Teste 17: FINALIZE(9) pode ir em paralelo ao TX_CONTINUE (QR na pinpad).
+    const abortPinpadDuranteContinue = operation === OPERACOES_HOST.TX_FINALIZE
+      && opcoes.abortPinpad === true
+      && this._emVoo
+      && this._emVoo.req
+      && this._emVoo.req.operation === OPERACOES_HOST.TX_CONTINUE
+      && (opcoes.transactionId == null
+        || String(this._emVoo.req.transactionId || '') === String(opcoes.transactionId));
+    if (this._emVoo && !abortPinpadDuranteContinue) {
       return this._respostaLocal(ERROS_HOST.HOST_BUSY, req, 'Chamada nativa Destaxa em andamento — operação não enviada');
+    }
+    if (abortPinpadDuranteContinue) {
+      return this._enviarFinalizeAbortPinpad(req, opcoes);
     }
     if (this._reconciliacaoPendente && OPERACOES_TRANSACIONAIS.has(operation)) {
       return this._respostaLocal(
@@ -792,6 +807,11 @@ class DestaxaNativeHostClient extends EventEmitter {
           req,
           sincronizacao.mensagem || `${operation} sem bootstrap/permit de segurança válido`
         );
+      }
+      // Bootstrap atualiza _nativeSeq; o request foi criado antes — realinha ou o
+      // host trata como nativeSeq defasado (HOST_BUSY) no próximo TX_CONTINUE.
+      if (Number.isInteger(this._nativeSeq) && req.nativeSeq !== this._nativeSeq) {
+        req.nativeSeq = this._nativeSeq;
       }
     }
 
@@ -860,6 +880,62 @@ class DestaxaNativeHostClient extends EventEmitter {
     });
   }
 
+  /**
+   * Teste 17 — envia FINALIZE(9) sem ocupar o slot `_emVoo` do CONTINUE.
+   * O NativeHost cancela o QR na pinpad enquanto continuaTransacao ainda roda.
+   */
+  _enviarFinalizeAbortPinpad(req, opcoes = {}) {
+    if (this._emVooAbort) {
+      return Promise.resolve(this._respostaLocal(
+        ERROS_HOST.HOST_BUSY,
+        req,
+        'Abort pinpad já em andamento'
+      ));
+    }
+    const timeoutMs = opcoes.timeoutMs || 30000;
+    return new Promise((resolve) => {
+      const emVooAbort = {
+        req,
+        inicio: Date.now(),
+        resolve,
+        timer: setTimeout(() => {
+          if (this._emVooAbort === emVooAbort) this._emVooAbort = null;
+          resolve(this._respostaLocal(
+            ERROS_HOST.HOST_TIMEOUT,
+            req,
+            `Sem resposta do FINALIZE(9) abort pinpad em ${timeoutMs}ms`,
+            { executadaTalvez: true }
+          ));
+        }, timeoutMs)
+      };
+      this._emVooAbort = emVooAbort;
+      this._registrarEventoCliente('nativa.envio', {
+        operation: req.operation,
+        requestId: req.requestId,
+        transactionId: req.transactionId || null,
+        abortPinpad: true
+      });
+      try {
+        this._processo.enviar(req);
+        this._registrarEventoCliente('ipc.message.sent', {
+          requestId: req.requestId,
+          operation: req.operation,
+          pidHost: this._info?.pid || this._processo?.pid || null,
+          sendInvoked: true,
+          abortPinpad: true
+        });
+      } catch (error) {
+        clearTimeout(emVooAbort.timer);
+        this._emVooAbort = null;
+        resolve(this._respostaLocal(
+          ERROS_HOST.HOST_UNAVAILABLE,
+          req,
+          `IPC falhou no abort pinpad: ${error.message}`
+        ));
+      }
+    });
+  }
+
   /** Expõe desconexão IPC para testes de ciclo de vida (MRT-26). Não usa em produção. */
   desconectarIpcParaTeste() {
     this._perdaIpcDetectada = true;
@@ -879,9 +955,11 @@ class DestaxaNativeHostClient extends EventEmitter {
     }
     const requestCorrelacionada = this._emVoo?.req?.requestId === mensagem.requestId
       ? this._emVoo.req
-      : (this._bootstrapEmVoo?.req?.requestId === mensagem.requestId
-        ? this._bootstrapEmVoo.req
-        : null);
+      : (this._emVooAbort?.req?.requestId === mensagem.requestId
+        ? this._emVooAbort.req
+        : (this._bootstrapEmVoo?.req?.requestId === mensagem.requestId
+          ? this._bootstrapEmVoo.req
+          : null));
     this._registrarEventoCliente('ipc.response.received', {
       requestId: mensagem.requestId,
       operation: requestCorrelacionada?.operation
@@ -928,6 +1006,36 @@ class DestaxaNativeHostClient extends EventEmitter {
       this._shutdownAcknowledged = true;
       if (mensagem.output?.transacaoPendente) {
         this._registrarReconciliacao(mensagem.output.transacaoPendente.transactionId, 'SHUTDOWN', mensagem.requestId);
+      }
+      return;
+    }
+
+    const emVooAbort = this._emVooAbort;
+    if (emVooAbort && emVooAbort.req.requestId === mensagem.requestId) {
+      clearTimeout(emVooAbort.timer);
+      this._emVooAbort = null;
+      const outAbort = mensagem.output || {};
+      const cancelOk = !mensagem.error
+        && (mensagem.cancelDuranteContinue === true
+          || outAbort.cancelConfirmed === true
+          || outAbort.cancelDuranteContinue === true
+          || outAbort.sucesso === true
+          || ['00', '09', '9'].includes(String(outAbort.codigoDestaxa || outAbort.codigo || '')));
+      if (cancelOk) {
+        const txAbort = String(
+          outAbort.transactionId
+          || mensagem.transactionId
+          || emVooAbort.req.transactionId
+          || ''
+        );
+        this._abortPinpadConfirmado = { transactionId: txAbort, em: Date.now() };
+        if (this._reconciliacaoPendente
+          && String(this._reconciliacaoPendente.transactionId || '') === txAbort) {
+          this._reconciliacaoPendente = null;
+        }
+      }
+      if (typeof emVooAbort.resolve === 'function') {
+        emVooAbort.resolve(mensagem);
       }
       return;
     }
@@ -1047,6 +1155,24 @@ class DestaxaNativeHostClient extends EventEmitter {
     const financialState = mensagem.output?.financialState
       || mensagem.output?.contexto?.financialState
       || mensagem.output?.contexto?.dadosUltimaResposta?.financialState;
+
+    // CONTINUE tardio F1/UNKNOWN após FINALIZE(9) confirmado não deve travar nova cobrança.
+    if (mensagem.output?.canceladoPorFinalize9 === true
+      || financialState === 'CONFIRMED_CANCELLED') {
+      if (this._reconciliacaoPendente
+        && String(this._reconciliacaoPendente.transactionId || '') === String(transactionId || '')) {
+        this._reconciliacaoPendente = null;
+      }
+      return;
+    }
+    if (this._abortPinpadConfirmado
+      && String(this._abortPinpadConfirmado.transactionId || '') === String(transactionId || '')) {
+      if (this._reconciliacaoPendente
+        && String(this._reconciliacaoPendente.transactionId || '') === String(transactionId || '')) {
+        this._reconciliacaoPendente = null;
+      }
+      return;
+    }
 
     if (req && OPERACOES_TRANSACIONAIS.has(req.operation) && financialState === 'UNKNOWN') {
       this._registrarReconciliacao(transactionId, req.operation, mensagem.requestId);
@@ -1485,6 +1611,55 @@ class DestaxaNativeHostClient extends EventEmitter {
     return {
       sucesso: true,
       transactionId: claims.transactionId,
+      financialState: claims.financialState,
+      hostAtualizado: true
+    };
+  }
+
+  /**
+   * Propaga commit INEXISTENT/não realizada ao NativeHost para limpar contexto
+   * UNKNOWN residual (evita HOST_RECONCILIATION_PENDING no próximo TX_START).
+   */
+  async propagarReconciliacaoCommitHost(autorizacao) {
+    const claims = validarAutorizacaoReconciliacao(
+      autorizacao,
+      this._reconciliationPublicKey,
+      this._info?.hostSessionId
+    );
+    if (!claims
+      || claims.phase !== 'commit'
+      || claims.financialState !== 'INEXISTENT'
+      || (claims.recordStatus !== 'nao_realizada' && claims.resultStatus !== 'nao_realizada')
+      || String(claims.transactionId || '') === '') {
+      return { sucesso: false, codigo: ERROS_HOST.HOST_RECONCILIATION_PENDING };
+    }
+    if (this._emVoo
+      || [ESTADOS_CLIENTE.STARTING, ESTADOS_CLIENTE.BUSY, ESTADOS_CLIENTE.SHUTTING_DOWN].includes(this._estado)) {
+      return { sucesso: false, codigo: ERROS_HOST.HOST_BUSY };
+    }
+    if (this._estado !== ESTADOS_CLIENTE.READY || !this._processo) {
+      return { sucesso: false, codigo: ERROS_HOST.HOST_UNAVAILABLE, hostAusente: true };
+    }
+    const id = String(claims.transactionId);
+    const resposta = await this.enviar(
+      OPERACOES_HOST.RECONCILE,
+      { autorizacao },
+      { transactionId: id }
+    );
+    if (resposta.error) {
+      return {
+        sucesso: false,
+        codigo: resposta.error.code,
+        mensagem: resposta.error.message
+      };
+    }
+    if (resposta.output?.sucesso !== true
+      || String(resposta.output.transactionId || '') !== id) {
+      return { sucesso: false, codigo: ERROS_HOST.HOST_RECONCILIATION_PENDING };
+    }
+    return {
+      sucesso: true,
+      transactionId: id,
       financialState: claims.financialState,
       hostAtualizado: true
     };

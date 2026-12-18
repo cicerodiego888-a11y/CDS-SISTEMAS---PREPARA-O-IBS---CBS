@@ -382,7 +382,7 @@ class DestaxaTransacaoOrquestrador {
     return this.iniciarTransacao(OPERACOES.CRT, camposEntrada, opcoes);
   }
 
-  continuarTransacao(respostaEntrada = {}) {
+  _preflightContinuar() {
     if (!this._contexto) {
       return this._falha(
         ERROS.DESTAXA_TRANSACAO_NAO_ENCONTRADA,
@@ -416,6 +416,12 @@ class DestaxaTransacaoOrquestrador {
     if (this._driverNativo() && !this._gateRealOuExcepcionalOk()) {
       return this._bloqueioGateReal();
     }
+    return null;
+  }
+
+  continuarTransacao(respostaEntrada = {}) {
+    const bloqueio = this._preflightContinuar();
+    if (bloqueio) return bloqueio;
 
     const entrada = buildContinuaInput(respostaEntrada);
     const inicio = process.hrtime.bigint();
@@ -424,6 +430,29 @@ class DestaxaTransacaoOrquestrador {
 
     try {
       const resultadoDll = this._driver.continuaTransacaoDestaxa(entrada.texto);
+      return this._montarRespostaDll(resultadoDll, inicio);
+    } catch (error) {
+      return this._montarErroFinanceiro(error, inicio);
+    }
+  }
+
+  /**
+   * Teste 17 — continua em threadpool (koffi.async) para o NativeHost poder
+   * processar FINALIZE(9) e cancelar o QR na pinpad sem esperar o timeout.
+   */
+  async continuarTransacaoAsync(respostaEntrada = {}) {
+    const bloqueio = this._preflightContinuar();
+    if (bloqueio) return bloqueio;
+
+    const entrada = buildContinuaInput(respostaEntrada);
+    const inicio = process.hrtime.bigint();
+    this._log('transacao.continue', { inputKeys: entrada.chaves, async: true });
+
+    try {
+      const chamar = typeof this._driver.continuaTransacaoDestaxaAsync === 'function'
+        ? () => this._driver.continuaTransacaoDestaxaAsync(entrada.texto)
+        : () => Promise.resolve(this._driver.continuaTransacaoDestaxa(entrada.texto));
+      const resultadoDll = await chamar();
       return this._montarRespostaDll(resultadoDll, inicio);
     } catch (error) {
       return this._montarErroFinanceiro(error, inicio);
@@ -565,6 +594,32 @@ class DestaxaTransacaoOrquestrador {
       resposta = this._montarErroFinanceiro(error, inicio);
     }
 
+    if (conf === FINALIZACAO_CANCELAR || conf === 9) {
+      // FINALIZE(9) no QR: DLL pode devolver 00; não é cobrança aprovada.
+      // Limpa contexto para o CONTINUE async tardio (F1/UNKNOWN) não travar TX_START.
+      const codigoDll = String(resposta.codigoDestaxa || resposta.codigo || '');
+      const cancelOk = resposta.sucesso === true
+        || codigoDll === '00'
+        || codigoDll === '09'
+        || codigoDll === '9';
+      if (cancelOk) {
+        const txId = this._contexto?.transactionId || null;
+        this._contexto = null;
+        this._log('transacao.contexto_limpo_apos_cancel_qr', { transactionId: txId });
+        return {
+          ...resposta,
+          sucesso: true,
+          cancelConfirmed: true,
+          status: 'cancelado',
+          financialState: 'CONFIRMED_CANCELLED',
+          codigo: codigoDll || '09',
+          codigoDestaxa: codigoDll || '09',
+          confirmacao: conf,
+          confirmacaoDescricao: 'cancela_desfaz'
+        };
+      }
+    }
+
     if (resposta.sucesso) {
       this._contexto.estado = ESTADOS_TRANSACAO.SUCCESS;
     }
@@ -574,6 +629,19 @@ class DestaxaTransacaoOrquestrador {
       confirmacao: conf,
       confirmacaoDescricao: conf === FINALIZACAO_CONFIRMAR ? 'confirma' : 'cancela_desfaz'
     };
+  }
+
+  /**
+   * Após FINALIZE(9) paralelo ao CONTINUE: se o CONTINUE tardio recriou
+   * contexto UNKNOWN, remove para não bloquear nova cobrança.
+   */
+  limparContextoAposCancelamentoQr(transactionId) {
+    const txId = String(transactionId || '');
+    if (!txId || !this._contexto) return false;
+    if (String(this._contexto.transactionId || '') !== txId) return false;
+    this._contexto = null;
+    this._log('transacao.contexto_limpo_apos_cancel_qr', { transactionId: txId, origem: 'continue_tardio' });
+    return true;
   }
 
   reconciliarTransacao(dados = {}, capability = null) {
@@ -656,6 +724,35 @@ class DestaxaTransacaoOrquestrador {
     }
     this._contexto = null;
     return true;
+  }
+
+  /**
+   * Teste 16/17 — QR expirado / não realizada persistida: encerra o contexto
+   * UNKNOWN residual que bloqueava TX_START (HOST_RECONCILIATION_PENDING).
+   */
+  encerrarContextoNaoRealizadaPersistida(claims = {}) {
+    const txId = String(claims.transactionId || '');
+    if (!txId) return { sucesso: false, codigo: 'SEM_TRANSACTION_ID' };
+    if (claims.financialState !== FINANCIAL_STATES.INEXISTENT
+      && claims.financialState !== 'INEXISTENT') {
+      return { sucesso: false, codigo: 'FINANCIAL_STATE_INVALIDO' };
+    }
+    const status = String(claims.recordStatus || claims.resultStatus || '').toLowerCase();
+    if (status !== 'nao_realizada' && status !== 'não_realizada') {
+      return { sucesso: false, codigo: 'STATUS_INVALIDO' };
+    }
+    const ctx = this._contexto;
+    if (ctx && String(ctx.transactionId || '') !== txId) {
+      return { sucesso: false, codigo: 'HOST_TRANSACTION_MISMATCH', contexto: this.getContexto() };
+    }
+    this._contexto = null;
+    this._log('transacao.contexto_encerrado_nao_realizada', { transactionId: txId });
+    return {
+      sucesso: true,
+      transactionId: txId,
+      financialState: FINANCIAL_STATES.INEXISTENT,
+      contexto: null
+    };
   }
 }
 

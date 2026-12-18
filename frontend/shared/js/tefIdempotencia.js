@@ -66,6 +66,21 @@
       return { estado: ESTADOS.APROVADO, inconclusivo: false, aprovado: true, negado: false };
     }
 
+    const semCaptura = !String(data.nsu || '').trim() && !String(data.autorizacao || '').trim();
+    if (status === 'nao_realizada'
+      && semCaptura
+      && data.inconclusivo !== true
+      && financialState !== 'UNKNOWN'
+      && financialState !== 'PENDING') {
+      return {
+        estado: ESTADOS.NEGADO,
+        inconclusivo: false,
+        aprovado: false,
+        negado: true,
+        naoRealizada: true
+      };
+    }
+
     // Timeout/aborto do Client (09+078) NÃO é recusa nem cancelamento do operador.
     const inconclusivo = data.inconclusivo === true
       || financialState === 'UNKNOWN'

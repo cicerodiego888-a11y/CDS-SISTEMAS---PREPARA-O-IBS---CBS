@@ -1244,9 +1244,45 @@ function capitalize(str) {
 
 function renderizarAbaReimpressaoTEF(conteudo) {
     conteudo.innerHTML = `
+        <div class="card mb-3">
+            <div class="card-body">
+                <h5 class="card-title mb-2">Reimpressão de comprovante específico</h5>
+                <p class="text-muted small mb-3">
+                    Localize pela <strong>Data</strong>, <strong>NSU</strong> e <strong>Valor</strong> (os três obrigatórios).
+                    Em caso de mais de um registro, selecione o correto e <strong>visualize</strong> o comprovante na tela
+                    (impressão física é opcional e separada).
+                </p>
+                <form id="formReimpressaoEspecificaTEF" class="row g-2 align-items-end" onsubmit="return false;">
+                    <div class="col-md-3">
+                        <label for="reimpData" class="form-label fw-bold">Data</label>
+                        <input type="date" id="reimpData" class="form-control" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="reimpNsu" class="form-label fw-bold">NSU</label>
+                        <input type="text" id="reimpNsu" class="form-control" autocomplete="off" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="reimpValor" class="form-label fw-bold">Valor</label>
+                        <input type="number" id="reimpValor" class="form-control" step="0.01" min="0" required>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="button" class="btn btn-primary w-100" onclick="localizarComprovanteEspecificoTEF()">
+                            <i class="fas fa-search"></i> Localizar
+                        </button>
+                    </div>
+                </form>
+                <div id="resultadoReimpressaoEspecificaTEF" class="mt-3"></div>
+            </div>
+        </div>
         <div class="card">
             <div class="card-body">
                 <h5 class="card-title mb-4">Reimpressão de Comprovantes TEF</h5>
+                <p class="text-muted small mb-3">
+                    Visualize na tela as vias originais persistidas (Destaxa):
+                    <strong>Portador (1ª)</strong>, <strong>Lojista (2ª)</strong> ou <strong>Todas</strong>.
+                    Não depende de impressora, não chama a DLL e não se confunde com cupom fiscal/não fiscal do PDV.
+                    A impressão física ESC/POS fica disponível dentro da pré-visualização.
+                </p>
                 <div class="row mb-3">
                     <div class="col-md-6">
                         <button type="button" class="btn btn-primary w-100" onclick="carregarUltimasTransacoesTEF()">
@@ -1264,6 +1300,270 @@ function renderizarAbaReimpressaoTEF(conteudo) {
         </div>
     `;
 }
+
+function _escapeTefHtml(value) {
+    if (typeof escapeHtml === 'function') return escapeHtml(value);
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function _montarAcoesReimpressaoTEF(transacaoId, vias) {
+    const id = Number(transacaoId);
+    const v = vias || {};
+    const btn = (tipo, titulo, icone, label, disabled) => `
+        <button type="button" class="btn btn-outline-${tipo === 'cliente' ? 'primary' : tipo === 'loja' ? 'secondary' : 'dark'} btn-sm"
+            onclick="visualizarComprovanteTEF(${id}, '${tipo}')"
+            title="${titulo}" ${disabled ? 'disabled' : ''}>
+            <i class="fas ${icone}"></i> ${label}
+        </button>`;
+    return `
+        <div class="btn-group btn-group-sm">
+            ${btn('cliente', 'Visualizar Portador — 1ª via', 'fa-user', '1ª', v.cliente === false)}
+            ${btn('loja', 'Visualizar Lojista — 2ª via', 'fa-store', '2ª', v.loja === false)}
+            ${btn('todos', 'Visualizar Todas — 1ª e 2ª vias', 'fa-eye', 'Todas', v.cliente === false || v.loja === false)}
+        </div>`;
+}
+
+function _formatarDataPreviewTEF(valor) {
+    if (valor == null || valor === '') return null;
+    if (typeof formatDateTime === 'function') {
+        try {
+            const f = formatDateTime(valor);
+            if (f && String(f).trim() && f !== '-') return f;
+        } catch (_) { /* fallback manual */ }
+    }
+    const s = String(valor);
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    return s;
+}
+
+function _formatarValorPreviewTEF(valor) {
+    const n = Number(valor);
+    if (!Number.isFinite(n)) return null;
+    return `R$ ${n.toFixed(2).replace('.', ',')}`;
+}
+
+/**
+ * DESTAXA-REPRINT-06/10 — HTML da pré-visualização (texto original, sem inventar campos).
+ * Identificação: DATA | NSU | VALOR. DOC/CV só como complementares.
+ */
+function montarHtmlPreviewComprovanteTEF(payload) {
+    const data = payload || {};
+    const tipo = String(data.tipo || 'cliente').toLowerCase();
+    const viaCliente = data.comprovanteCliente
+        || (tipo === 'cliente' ? data.comprovante : null)
+        || null;
+    const viaLoja = data.comprovanteLoja
+        || (tipo === 'loja' ? data.comprovante : null)
+        || null;
+
+    const bloco = (titulo, texto) => {
+        if (!texto) return '';
+        return `
+            <section class="tef-comprovante-via">
+                <header class="tef-comprovante-via-titulo">${_escapeTefHtml(titulo)}</header>
+                <pre class="tef-comprovante-via-texto">${_escapeTefHtml(texto)}</pre>
+            </section>`;
+    };
+
+    let corpo = '';
+    if (tipo === 'cliente') {
+        corpo = bloco('Portador — 1ª via', viaCliente)
+            || '<div class="alert alert-warning mb-0">Via do portador indisponível nesta transação.</div>';
+    } else if (tipo === 'loja') {
+        corpo = bloco('Lojista — 2ª via', viaLoja)
+            || '<div class="alert alert-warning mb-0">Via do lojista indisponível nesta transação.</div>';
+    } else {
+        const partes = [];
+        if (viaCliente) partes.push(bloco('Portador — 1ª via', viaCliente));
+        if (viaLoja) partes.push(bloco('Lojista — 2ª via', viaLoja));
+        corpo = partes.length
+            ? partes.join('<hr class="tef-comprovante-separador">')
+            : '<div class="alert alert-warning mb-0">Nenhuma via disponível nesta transação.</div>';
+    }
+
+    const dataFmt = _formatarDataPreviewTEF(data.data);
+    const valorFmt = _formatarValorPreviewTEF(data.valor);
+    const nsuOk = data.nsuDisponivel === true && data.nsu != null && String(data.nsu).trim() !== '';
+    const linhasId = [];
+    if (dataFmt) linhasId.push(`DATA: ${_escapeTefHtml(dataFmt)}`);
+    if (nsuOk) {
+        linhasId.push(`NSU: ${_escapeTefHtml(String(data.nsu))}`);
+    } else {
+        linhasId.push('NSU: <span class="text-warning">identificação indisponível</span>');
+    }
+    if (valorFmt) linhasId.push(`VALOR: ${_escapeTefHtml(valorFmt)}`);
+
+    const complementares = [];
+    if (data.docComplementar) complementares.push(`DOC: ${_escapeTefHtml(String(data.docComplementar))}`);
+    if (data.cvComplementar) complementares.push(`CV: ${_escapeTefHtml(String(data.cvComplementar))}`);
+    if (data.transacaoId != null) complementares.push(`TX ${_escapeTefHtml(String(data.transacaoId))}`);
+
+    const avisoNsu = !nsuOk
+        ? `<div class="alert alert-warning py-1 px-2 small mb-2">NSU não persistido nesta transação${
+            data.nsuMotivo ? ` (${_escapeTefHtml(String(data.nsuMotivo))})` : ''
+        }. DOC/CV do comprovante não são usados como NSU.</div>`
+        : '';
+
+    return `
+        <div class="tef-comprovante-preview" data-tipo="${_escapeTefHtml(tipo)}" data-transacao-id="${_escapeTefHtml(String(data.transacaoId || ''))}">
+            <div class="tef-comprovante-identificacao mb-3">
+                ${linhasId.map((l) => `<div class="tef-comprovante-id-linha">${l}</div>`).join('')}
+                ${complementares.length
+                    ? `<div class="tef-comprovante-meta text-muted small mt-1">${complementares.join(' · ')}</div>`
+                    : ''}
+            </div>
+            ${avisoNsu}
+            <div class="tef-comprovante-corpo">${corpo}</div>
+        </div>`;
+}
+
+function _fecharModalPreviewComprovanteTEF() {
+    const el = document.getElementById('modalPreviewComprovanteTEF');
+    if (!el) return;
+    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        const inst = bootstrap.Modal.getInstance(el);
+        if (inst) inst.hide();
+    }
+    el.remove();
+}
+
+function _abrirModalPreviewComprovanteTEF(payload) {
+    _fecharModalPreviewComprovanteTEF();
+    const tipoRaw = String((payload && payload.tipo) || 'cliente').toLowerCase();
+    const tipo = ['cliente', 'loja', 'todos'].includes(tipoRaw) ? tipoRaw : 'cliente';
+    const txId = Number(payload && payload.transacaoId);
+    const rotulo = tipo === 'cliente' ? 'Portador (1ª via)'
+        : tipo === 'loja' ? 'Lojista (2ª via)'
+            : 'Todas as vias';
+
+    const modal = document.createElement('div');
+    modal.id = 'modalPreviewComprovanteTEF';
+    modal.className = 'modal fade';
+    modal.tabIndex = -1;
+    modal.setAttribute('aria-labelledby', 'modalPreviewComprovanteTEFLabel');
+    modal.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalPreviewComprovanteTEFLabel">
+                        Pré-visualização TEF — ${_escapeTefHtml(rotulo)}
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body bg-light">
+                    ${montarHtmlPreviewComprovanteTEF(payload)}
+                </div>
+                <div class="modal-footer flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+                    <button type="button" class="btn btn-primary"
+                        onclick="imprimirComprovanteTEFFisico(${Number.isFinite(txId) ? txId : 0}, '${tipo}')"
+                        title="Envia à impressora térmica (ESC/POS). Independente da visualização.">
+                        <i class="fas fa-print"></i> Imprimir física
+                    </button>
+                </div>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+    modal.addEventListener('hidden.bs.modal', () => {
+        if (modal.parentNode) modal.parentNode.removeChild(modal);
+    });
+    if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modal).show();
+    } else {
+        modal.style.display = 'block';
+        modal.classList.add('show');
+    }
+}
+
+function _renderTabelaCandidatosReimpressaoTEF(candidatos, aviso) {
+    const rows = (candidatos || []).map((t) => `
+        <tr>
+            <td>${escapeHtml(String(t.id))}</td>
+            <td>${formatDateTime(t.criadoEm || t.dataHora || '')}</td>
+            <td>${escapeHtml(t.nsu || '-')}</td>
+            <td>${escapeHtml(t.autorizacao || '-')}</td>
+            <td>R$ ${Number(t.valor || 0).toFixed(2)}</td>
+            <td>${escapeHtml(t.status || '-')}</td>
+            <td>${_montarAcoesReimpressaoTEF(t.id, t.viasDisponiveis)}</td>
+        </tr>
+    `).join('');
+    return `
+        ${aviso ? `<div class="alert alert-warning py-2">${escapeHtml(aviso)}</div>` : ''}
+        <div class="table-responsive">
+            <table class="table table-sm table-striped table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>ID</th><th>Data</th><th>NSU</th><th>Autorização</th>
+                        <th>Valor</th><th>Status</th><th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>`;
+}
+
+async function localizarComprovanteEspecificoTEF() {
+    const alvo = document.getElementById('resultadoReimpressaoEspecificaTEF');
+    if (!alvo) return;
+    const data = document.getElementById('reimpData')?.value || '';
+    const nsu = document.getElementById('reimpNsu')?.value || '';
+    const valor = document.getElementById('reimpValor')?.value || '';
+    alvo.innerHTML = '<div class="text-center py-3"><div class="spinner-border text-primary" role="status"></div></div>';
+
+    try {
+        const response = await fetch(`${API_URL}/tef/reimpressao/localizar`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            },
+            body: JSON.stringify({ data, nsu, valor })
+        });
+        const dataResp = await response.json().catch(() => ({}));
+
+        if (response.status === 404) {
+            alvo.innerHTML = `<div class="alert alert-warning">${escapeHtml(dataResp.error || 'Nenhuma transação encontrada.')}</div>`;
+            return;
+        }
+
+        if (response.status === 409 && Array.isArray(dataResp.candidatos)) {
+            alvo.innerHTML = _renderTabelaCandidatosReimpressaoTEF(
+                dataResp.candidatos,
+                dataResp.error || 'Mais de uma correspondência — selecione o registro.'
+            );
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error(dataResp.error || 'Falha ao localizar comprovante.');
+        }
+
+        if (dataResp.dllChamada === true) {
+            throw new Error('Localização recusada: resposta indicou chamada à DLL.');
+        }
+
+        const candidatos = dataResp.candidatos
+            || (dataResp.candidato ? [dataResp.candidato] : []);
+        alvo.innerHTML = _renderTabelaCandidatosReimpressaoTEF(
+            candidatos,
+            dataResp.mensagem || null
+        );
+    } catch (error) {
+        console.error('Erro ao localizar comprovante TEF:', error);
+        alvo.innerHTML = `<div class="alert alert-danger"><strong>Erro:</strong> ${escapeHtml(error.message || 'Falha na localização')}</div>`;
+        if (typeof showNotification === 'function') {
+            showNotification(error.message || 'Erro ao localizar comprovante TEF', 'danger');
+        }
+    }
+}
+
+window.localizarComprovanteEspecificoTEF = localizarComprovanteEspecificoTEF;
 
 async function carregarUltimasTransacoesTEF() {
     const listaDiv = document.getElementById('listaTransacoesTEF');
@@ -1323,11 +1623,14 @@ async function carregarUltimasTransacoesTEF() {
                             </td>
                             <td>
                                 <div class="btn-group btn-group-sm">
-                                    <button type="button" class="btn btn-outline-primary" onclick="reimprimirComprovanteTEF(${t.id}, 'cliente')" title="Reimprimir Cliente">
-                                        <i class="fas fa-user"></i>
+                                    <button type="button" class="btn btn-outline-primary" onclick="visualizarComprovanteTEF(${t.id}, 'cliente')" title="Visualizar Portador — 1ª via">
+                                        <i class="fas fa-user"></i> 1ª
                                     </button>
-                                    <button type="button" class="btn btn-outline-secondary" onclick="reimprimirComprovanteTEF(${t.id}, 'loja')" title="Reimprimir Loja">
-                                        <i class="fas fa-store"></i>
+                                    <button type="button" class="btn btn-outline-secondary" onclick="visualizarComprovanteTEF(${t.id}, 'loja')" title="Visualizar Lojista — 2ª via">
+                                        <i class="fas fa-store"></i> 2ª
+                                    </button>
+                                    <button type="button" class="btn btn-outline-dark" onclick="visualizarComprovanteTEF(${t.id}, 'todos')" title="Visualizar Todas — 1ª e 2ª vias">
+                                        <i class="fas fa-eye"></i> Todas
                                     </button>
                                 </div>
                             </td>
@@ -1349,26 +1652,18 @@ async function carregarUltimasTransacoesTEF() {
     }
 }
 
-async function reimprimirComprovanteTEF(transacaoId, tipo) {
+/**
+ * DESTAXA-REPRINT-06 — pré-visualização na tela (sem impressora / sem DLL).
+ * Recupera vias originais via POST /tef/transacao/:id/reimprimir (auth REPRINT-03).
+ */
+async function visualizarComprovanteTEF(transacaoId, tipo) {
+    const rotuloTipo = tipo === 'cliente'
+        ? 'portador (1ª via)'
+        : tipo === 'loja'
+            ? 'lojista (2ª via)'
+            : 'todas as vias';
     try {
-        // First, get transaction details to find venda_id
-        const transacaoResponse = await fetch(`${API_URL}/tef/transacao/${transacaoId}`, {
-            method: 'GET',
-            headers: {
-                'Authorization': `Bearer ${localStorage.getItem('token')}`
-            }
-        });
-
-        const transacaoData = await transacaoResponse.json().catch(() => ({}));
-
-        if (transacaoResponse.ok && transacaoData.venda_id) {
-            // Open the sale before reprinting
-            if (typeof loadPage === 'function') {
-                loadPage('venda', { id: transacaoData.venda_id });
-            }
-        }
-
-        const response = await fetch(`${API_URL}/tef/transacao/${transacaoId}/reimprimir`, {
+        const response = await fetch(`${API_URL}/tef/transacao/${Number(transacaoId)}/reimprimir`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -1376,24 +1671,104 @@ async function reimprimirComprovanteTEF(transacaoId, tipo) {
             },
             body: JSON.stringify({ tipo })
         });
-
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-            throw new Error(data.error || 'Erro ao reimprimir comprovante');
+            throw new Error(
+                data.error
+                || data.mensagem
+                || 'Não foi possível recuperar o comprovante para visualização.'
+            );
         }
+
+        if (data.dllChamada === true) {
+            throw new Error('Visualização recusada: resposta indicou chamada à DLL.');
+        }
+
+        _abrirModalPreviewComprovanteTEF({
+            tipo,
+            transacaoId: data.transacaoId || Number(transacaoId),
+            nsu: data.nsu || null,
+            nsuDisponivel: data.nsuDisponivel === true,
+            nsuMotivo: data.nsuMotivo || null,
+            valor: data.valor != null ? data.valor : null,
+            data: data.data || null,
+            docComplementar: data.docComplementar || null,
+            cvComplementar: data.cvComplementar || null,
+            comprovante: data.comprovante || null,
+            comprovanteCliente: data.comprovanteCliente || null,
+            comprovanteLoja: data.comprovanteLoja || null
+        });
 
         if (typeof showNotification === 'function') {
-            showNotification(`Comprovante de ${tipo === 'cliente' ? 'cliente' : 'loja'} reimpresso com sucesso.`, 'success');
+            showNotification(`Comprovante TEF (${rotuloTipo}) aberto na tela.`, 'success');
         }
-
     } catch (error) {
-        console.error('Erro ao reimprimir comprovante:', error);
+        console.error('Erro ao visualizar comprovante TEF:', error);
         if (typeof showNotification === 'function') {
-            showNotification(error.message || 'Erro ao reimprimir comprovante', 'danger');
+            showNotification(error.message || 'Erro ao visualizar comprovante TEF', 'danger');
         }
     }
 }
+
+/** Compat: botões antigos que ainda chamem reimprimir abrem a pré-visualização. */
+async function reimprimirComprovanteTEF(transacaoId, tipo) {
+    return visualizarComprovanteTEF(transacaoId, tipo);
+}
+
+/**
+ * Impressão física ESC/POS — ação explícita e separada da pré-visualização.
+ * DESTAXA-REPRINT-03: só transacaoId + tipo; vias vêm do banco da instalação.
+ */
+async function imprimirComprovanteTEFFisico(transacaoId, tipo) {
+    const rotuloTipo = tipo === 'cliente'
+        ? 'portador (1ª via)'
+        : tipo === 'loja'
+            ? 'lojista (2ª via)'
+            : 'todas as vias';
+    try {
+        const printResponse = await fetch(`${API_URL}/impressao/tef`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            },
+            body: JSON.stringify({
+                transacaoId: Number(transacaoId),
+                tipo
+            })
+        });
+        const printData = await printResponse.json().catch(() => ({}));
+        if (!printResponse.ok) {
+            throw new Error(
+                printData.error
+                || printData.mensagem
+                || 'Falha na comunicação com a impressora térmica.'
+            );
+        }
+
+        if (printData.dllChamada === true) {
+            throw new Error('Impressão física recusada: resposta indicou chamada à DLL.');
+        }
+
+        if (typeof showNotification === 'function') {
+            showNotification(
+                `Reimpressão TEF (${rotuloTipo}) enviada à impressora.`,
+                'success'
+            );
+        }
+    } catch (error) {
+        console.error('Erro ao imprimir comprovante TEF:', error);
+        if (typeof showNotification === 'function') {
+            showNotification(error.message || 'Erro ao imprimir comprovante TEF', 'danger');
+        }
+    }
+}
+
+window.visualizarComprovanteTEF = visualizarComprovanteTEF;
+window.imprimirComprovanteTEFFisico = imprimirComprovanteTEFFisico;
+window.reimprimirComprovanteTEF = reimprimirComprovanteTEF;
+window.montarHtmlPreviewComprovanteTEF = montarHtmlPreviewComprovanteTEF;
 
 function renderizarAbaPlaceholderTEF(conteudo, titulo, descricao) {
     conteudo.innerHTML = `

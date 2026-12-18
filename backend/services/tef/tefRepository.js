@@ -57,7 +57,7 @@ function criarTransacao(dados, callback) {
       payload_retorno,
       criado_em,
       atualizado_em
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime'))
   `, [
     dados.venda_id || null,
     dados.tipo,
@@ -109,7 +109,7 @@ function criarTransacaoExclusiva(dados, callback) {
       criado_em,
       atualizado_em
     )
-    SELECT ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, datetime('now'), datetime('now')
+    SELECT ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime')
     WHERE NOT EXISTS (SELECT 1 FROM tef_transacoes WHERE status = 'pendente')
   `, [
     dados.venda_id || null,
@@ -624,11 +624,15 @@ function atualizarTransacaoNaConexao(dbExec, id, dados, callback, condicoes = {}
     atribuicoes.push(`${campo} = ?`);
     parametros.push(limpar ? null : valor);
   }
+  if (dados.mensagem_resposta) {
+    atribuicoes.push('mensagem_resposta = COALESCE(mensagem_resposta, ?)');
+    parametros.push(String(dados.mensagem_resposta));
+  }
   atribuicoes.push(
     'comprovante_cliente = COALESCE(?, comprovante_cliente)',
     'comprovante_estabelecimento = COALESCE(?, comprovante_estabelecimento)',
     'payload_retorno = COALESCE(?, payload_retorno)',
-    "atualizado_em = datetime('now')"
+    "atualizado_em = datetime('now','localtime')"
   );
   parametros.push(
     camposCriptografados.comprovanteClienteCriptografado,
@@ -683,7 +687,7 @@ function registrarLogNaConexao(dbExec, transacaoId, tipo, mensagem, payload, cal
       payload,
       hash_integridade,
       criado_em
-    ) VALUES (?, ?, ?, ?, ?, datetime('now'))
+    ) VALUES (?, ?, ?, ?, ?, datetime('now','localtime'))
   `, [
     transacaoId || null,
     tipo,
@@ -749,7 +753,7 @@ async function criarTransacaoExclusivaComLogNaConexao(dbExec, dados, evento) {
       criado_em,
       atualizado_em
     )
-    SELECT ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, datetime('now'), datetime('now')
+    SELECT ?, ?, ?, ?, 'pendente', ?, ?, ?, ?, datetime('now','localtime'), datetime('now','localtime')
     WHERE NOT EXISTS (SELECT 1 FROM tef_transacoes WHERE status = 'pendente')
   `, [
     dados.venda_id || null,
@@ -881,7 +885,7 @@ function registrarAcesso(transacaoId, dadosAcesso) {
       user_agent,
       dados_acesso,
       criado_em
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now','localtime'))
   `, [
     transacaoId,
     usuario_id || null,

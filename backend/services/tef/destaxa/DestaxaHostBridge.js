@@ -7,7 +7,7 @@
  */
 
 const { PROVIDER, ESTADOS } = require('./destaxaConstantes');
-const { OPERACOES_HOST, sanitizar } = require('./destaxaNativeHostProtocolo');
+const { OPERACOES_HOST, ERROS_HOST, sanitizar } = require('./destaxaNativeHostProtocolo');
 const { obterClienteCompartilhado } = require('./DestaxaNativeHostClient');
 
 function diagnosticoIndisponivel(error) {
@@ -41,7 +41,11 @@ class DestaxaHostBridge {
   }
 
   _chamar(operacao, payload = {}, transactionId = null, opcoes = {}) {
-    return this._client.enviar(operacao, payload, { transactionId, timeoutMs: opcoes.timeoutMs });
+    return this._client.enviar(operacao, payload, {
+      transactionId,
+      timeoutMs: opcoes.timeoutMs,
+      abortPinpad: opcoes.abortPinpad === true
+    });
   }
 
   _falha(resposta) {
@@ -96,6 +100,11 @@ class DestaxaHostBridge {
       return r.output;
     }
     if (r.output) return r.output;
+    const recusaLocalAntesDoEnvio = r.local === true
+      && r.error.code === ERROS_HOST.HOST_RECONCILIATION_PENDING;
+    const sessao = recusaLocalAntesDoEnvio && this._client && typeof this._client.getEstado === 'function'
+      ? this._client.getEstado().hostSessionId
+      : null;
     return {
       sucesso: false,
       codigo: r.error.code,
@@ -106,6 +115,12 @@ class DestaxaHostBridge {
       retryAllowed: false,
       retryReason: r.error.code,
       requerContinuacao: false,
+      local: r.local === true,
+      origemResposta: r.local === true ? '_respostaLocal' : null,
+      txStartEnviado: recusaLocalAntesDoEnvio ? false : null,
+      inicioNativo: recusaLocalAntesDoEnvio ? false : null,
+      envioExterno: recusaLocalAntesDoEnvio ? false : null,
+      hostSessionId: sessao,
       contexto: transactionId ? { transactionId: String(transactionId) } : null
     };
   }
@@ -144,6 +159,31 @@ class DestaxaHostBridge {
         transactionIdForaDaEntradaDll: true
       });
     } catch (_) { /* instrumentação best-effort */ }
+    try {
+      const {
+        encerrarReconciliacaoNaoRealizadaPersistida,
+        limparContextoHostResiduoNaoRealizada
+      } = require('../encerrarReconciliacaoNaoRealizadaPersistida');
+      const { leitorTransacaoParaReconciliacao } = require('../leitorTransacaoReconciliacao');
+      // vendaId omitido: a trava é da transactionId latched (pode ser venda anterior
+      // cujo QR expirou). Exigir a venda nova bloqueava TX_START com HOST_RECONCILIATION_PENDING.
+      await encerrarReconciliacaoNaoRealizadaPersistida({
+        cliente: this._client,
+        leitor: leitorTransacaoParaReconciliacao,
+        contexto: {
+          vendaId: null,
+          empresaId: null,
+          hostSessionId: this._client && typeof this._client.getEstado === 'function'
+            ? this._client.getEstado().hostSessionId
+            : null
+        }
+      });
+      // Latch local já limpo, mas NativeHost pode manter contexto UNKNOWN do QR.
+      await limparContextoHostResiduoNaoRealizada({
+        cliente: this._client,
+        leitor: leitorTransacaoParaReconciliacao
+      });
+    } catch (_) { /* falha de leitura mantém a trava */ }
     const r = await this._chamar(
       OPERACOES_HOST.TX_START,
       { operacao, campos: sanitizar(camposEntrada) },
@@ -178,7 +218,11 @@ class DestaxaHostBridge {
       OPERACOES_HOST.TX_FINALIZE,
       { confirmacao },
       transactionId,
-      opcoes
+      {
+        ...opcoes,
+        // Teste 17: só marca abortPinpad quando o caller pede (CONTINUE em voo).
+        abortPinpad: opcoes.abortPinpad === true
+      }
     );
     return this._resultadoTransacional(r, transactionId);
   }

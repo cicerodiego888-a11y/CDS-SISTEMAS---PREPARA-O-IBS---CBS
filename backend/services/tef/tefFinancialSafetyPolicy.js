@@ -202,6 +202,17 @@ function _evidenciaTimeoutNoResultado(resultado = {}) {
 }
 
 function classificarResultadoFinanceiro(resultado = {}) {
+  if (resultado.recusaLocalAntesDoEnvio === true
+    && resultado.registroRecusaLocal?.registrado === true
+    && String(resultado.status || '').toLowerCase() === 'nao_realizada'
+    && resultado.financialState === FINANCIAL_STATES.INEXISTENT) {
+    return decisao(
+      FINANCIAL_STATES.INEXISTENT,
+      'INEXISTENT',
+      NO_RETRY_REASONS.UNKNOWN,
+      { resultCode: 'HOST_RECONCILIATION_PENDING', localAntesDoEnvio: true }
+    );
+  }
   const codigo = resultado.codigoDestaxa || resultado.codigo || resultado.resultCode;
   if (_evidenciaTimeoutNoResultado(resultado)) {
     return decisao(

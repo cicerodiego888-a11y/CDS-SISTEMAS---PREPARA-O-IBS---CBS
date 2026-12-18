@@ -76,7 +76,7 @@ O critério 3 do roteiro — sequencial comercial iniciado em zero todos os dias
 | 14 | Múltiplos Cartões Desconectar Rede | Opcional | Sim | Ausente | 1 | 0 | Bloqueado | D-08 |
 | 15 | Timeout na Leitura/Aproximação do cartão | Obrigatório | Sim | Parcial | 1 | 0 | Parcial | Homologação física |
 | 16 | Timeout na Leitura do QrCode | Obrigatório | Sim | Ausente | 1 | 0 | Bloqueado | D-06 |
-| 17 | Cancelar Leitura do QrCode | Obrigatório | Sim | Ausente | 1 | 0 | Bloqueado | D-06 |
+| 17 | Cancelar Leitura do QrCode | Obrigatório | Sim | Presente | 1 | 0 | Parcial | D-06 + `DESTAXA_PIX_ABORT_REAL_ENABLED=1` p/ evidência física |
 | 18 | Falha de Conexão com Pinpad | Obrigatório | Sim | Parcial | 1 | 0 | Parcial | Homologação física e valor oficial R$ 100,00 |
 | 19 | Falha de Comunicação com Client | Obrigatório | Sim | Parcial | 1 | 0 | Parcial | Homologação física |
 | 20 | Falha de Conectividade | Obrigatório | Sim | Parcial | 1 | 0 | Parcial | Homologação física |
@@ -253,13 +253,13 @@ O CRT de débito existe: `transacao_tipo_cartao=Debito`, `transacao_pagamento=A 
 | Teste | 17 — Cancelar Leitura do QrCode |
 | Classificação | Obrigatório |
 | Resposta exigida | Sim |
-| Implementação CDS | Ausente |
-| Evidência localizada | Sem QR Destaxa em execução. Cancelar a leitura do QR não tem fluxo próprio no adaptador |
+| Implementação CDS | Presente (PIX-15 + sinal de abort no ciclo QR / Teste 17) |
+| Evidência localizada | Código: `Cancelar tentativa` → `POST /tef/abortar-pix` → FINALIZE(9) no mesmo ciclo; testes isolados `teste-17-cancelar-qr-pix.test.js`. Sem evidência filmada Destaxa ainda |
 | Evidência exigida | Iniciar PIX e cancelar quando o QR aparecer |
-| Evidência localizada (qtd) | 0 |
-| Prontidão | Bloqueado |
-| Dependência | D-06 |
-| Próxima ação | A mesma do teste 16. O aborto `finaliza(9)` de uma CRT não é cancelamento de leitura de QR PIX |
+| Evidência localizada (qtd) | 0 (física); cobertura de código isolada |
+| Prontidão | Parcial (apto em código; evidência oficial bloqueada) |
+| Dependência | D-06; `DESTAXA_PIX_ABORT_REAL_ENABLED=1` na janela de homologação (auditoria TL) |
+| Próxima ação | Homologação física com gate de abort ON + captura de log V$Pague mostrando `finaliza(9)` |
 
 ### 18 — Falha de conexão com PinPad
 

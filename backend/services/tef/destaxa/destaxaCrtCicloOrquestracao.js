@@ -31,6 +31,8 @@ const {
 } = require('./destaxaProtocolo');
 
 const MAX_CONTINUES_PADRAO = 32;
+/** QR PIX fica na maquineta até o timeout do Client (~3 min). 32 passos encerra antes. */
+const MAX_CONTINUES_QR_PIX = 120;
 
 const CICLO_ERROS = Object.freeze({
   TX_START_REPETIDO: 'DESTAXA_CICLO_TX_START_REPETIDO',
@@ -42,7 +44,9 @@ const CICLO_ERROS = Object.freeze({
   INIT_OU_GATE: 'DESTAXA_CICLO_BLOQUEADO_PRE_TX',
   /** TEF-DESTAXA-51.25 — FINALIZE(0) bloqueado sem evidências 00 persistidas/confirmadas */
   EVIDENCIAS_NAO_PERSISTIDAS: 'DESTAXA_CICLO_EVIDENCIAS_NAO_PERSISTIDAS',
-  A1_BLOQUEADO: 'DESTAXA_CICLO_A1_BLOQUEADO'
+  A1_BLOQUEADO: 'DESTAXA_CICLO_A1_BLOQUEADO',
+  /** Teste 18 — F1/comunicação no TX_START sem captura (PinPad/Client inacessível) */
+  FALHA_PINPAD: ERROS.DESTAXA_PINPAD_COMUNICACAO_FALHOU
 });
 
 function bridgeUsaDriverNativo(bridge) {
@@ -244,6 +248,264 @@ function _parametrosDeResultado(resultado) {
   return parseParametrosDestaxa(resultado?.saida || '');
 }
 
+function ehOperacaoPix(operacao) {
+  return String(operacao || '').toUpperCase().includes('PIX');
+}
+
+function semCaptura(resultado) {
+  return !String(resultado?.nsu || '').trim() && !String(resultado?.autorizacao || '').trim();
+}
+
+/** Teste 16: timeout do Client na leitura do QR, sem NSU. Cartão não entra. */
+function ehTimeoutLeituraQrPix(resultado, operacao) {
+  if (!ehOperacaoPix(operacao) || !semCaptura(resultado)) return false;
+  const bruto = codigoDe(resultado);
+  const num = /^\d+$/.test(bruto) ? (bruto.replace(/^0+/, '') || '0') : bruto;
+  if (num === '99') return false;
+  if (num === '8' || num === '9') return true;
+  const classe = String(resultado?.classificacao || '').toUpperCase();
+  const estado = String(resultado?.estado || resultado?.financialState || '').toUpperCase();
+  if (classe === 'TIMEOUT' || estado === 'TIMEOUT') return true;
+  return evidenciarAbortoTimeoutDestaxa(_parametrosDeResultado(resultado), bruto);
+}
+
+function fecharTimeoutQrPix(resultado, transactionId, ciclo) {
+  return {
+    sucesso: false,
+    conclusivo: true,
+    inconclusivo: false,
+    retryAllowed: false,
+    negado: true,
+    timeoutQrPix: true,
+    status: 'nao_realizada',
+    codigo: codigoDe(resultado) || '09',
+    codigoDestaxa: codigoDe(resultado) || '09',
+    classificacao: 'TIMEOUT',
+    // INEXISTENT: não realizada comprovada (sem NSU). Não deixar TIMEOUT na trava do host.
+    financialState: 'INEXISTENT',
+    mensagem: 'Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.',
+    operacao: 'PIX',
+    tipo: 'pix_tef',
+    transactionId,
+    resultadoUltimo: resultado,
+    ciclo,
+    reconciliacaoObrigatoria: false,
+    finalizeExecutado: false
+  };
+}
+
+/**
+ * Teste 17 — cancelamento voluntário da leitura do QR (FINALIZE 9 no mesmo ciclo).
+ * Distinto do timeout (Teste 16): aqui a aplicação envia o cancelamento do fluxo.
+ */
+function fecharSeAbortQrJaConfirmado(atual, transactionId, cicloBase = {}) {
+  try {
+    const sinalPos = require('./destaxaPixAbortSinal');
+    const abortResolvido = typeof sinalPos.obterResultadoAbortPix === 'function'
+      ? sinalPos.obterResultadoAbortPix(transactionId)
+      : null;
+    if (abortResolvido && abortResolvido.cancelConfirmed === true) {
+      return fecharCancelamentoQrPix(atual, transactionId, {
+        ...cicloBase,
+        finalizado: true,
+        abortSolicitado: true
+      }, {
+        cancelConfirmed: true,
+        dll_chamada: abortResolvido.dll_chamada === true,
+        finalizeExecutado: true,
+        financialState: 'CONFIRMED_CANCELLED',
+        codigo: abortResolvido.codigo || '09',
+        mensagem: abortResolvido.mensagem
+          || 'Leitura do QR Code cancelada pelo operador. Nenhuma cobrança realizada.'
+      });
+    }
+  } catch (_) { /* best-effort */ }
+  if (atual && atual.canceladoPorFinalize9 === true) {
+    return fecharCancelamentoQrPix(atual, transactionId, {
+      ...cicloBase,
+      finalizado: true,
+      abortSolicitado: true
+    }, {
+      cancelConfirmed: true,
+      dll_chamada: true,
+      finalizeExecutado: true,
+      financialState: 'CONFIRMED_CANCELLED',
+      codigo: codigoDe(atual) || '09',
+      mensagem: 'Leitura do QR Code cancelada pelo operador. Nenhuma cobrança realizada.'
+    });
+  }
+  return null;
+}
+
+function fecharCancelamentoQrPix(resultado, transactionId, ciclo, extras = {}) {
+  // Preferir código do abort (ex.: PIX_ABORT_*) ao último 99 do CONTINUE.
+  const codigo = extras.codigo || codigoDe(resultado) || '09';
+  const cancelConfirmed = extras.cancelConfirmed === true
+    || String(resultado?.status || '').toLowerCase() === 'cancelado'
+    || extras.financialState === 'CONFIRMED_CANCELLED';
+  return {
+    sucesso: false,
+    conclusivo: cancelConfirmed === true,
+    inconclusivo: cancelConfirmed !== true,
+    retryAllowed: false,
+    cancelado: cancelConfirmed === true,
+    cancelConfirmed: cancelConfirmed === true,
+    abortQrPix: true,
+    timeoutQrPix: false,
+    status: cancelConfirmed ? 'cancelado' : 'pendente',
+    codigo,
+    codigoDestaxa: codigoDe(resultado) || codigo,
+    classificacao: cancelConfirmed ? 'CANCELADO' : 'UNKNOWN',
+    financialState: cancelConfirmed ? 'CONFIRMED_CANCELLED' : (extras.financialState || 'UNKNOWN'),
+    mensagem: extras.mensagem
+      || (cancelConfirmed
+        ? 'Leitura do QR Code cancelada pelo operador. Nenhuma cobrança realizada.'
+        : 'Cancelamento da leitura do QR solicitado — reconciliação obrigatória'),
+    operacao: 'PIX',
+    tipo: 'pix_tef',
+    transactionId,
+    resultadoUltimo: resultado,
+    ciclo,
+    reconciliacaoObrigatoria: cancelConfirmed !== true,
+    finalizeExecutado: extras.finalizeExecutado === true,
+    confirmacaoEnviada: FINALIZACAO_CANCELAR,
+    dll_chamada: extras.dll_chamada === true
+  };
+}
+
+async function tentarAbortQrPixNoCiclo(ctx) {
+  const {
+    bridge,
+    transactionId,
+    passos,
+    emitir,
+    txStartExecutado,
+    soContinuidade,
+    continues,
+    atual,
+    operacao
+  } = ctx;
+  if (!ehOperacaoPix(operacao) || !transactionId) {
+    return null;
+  }
+  let sinal;
+  try {
+    sinal = require('./destaxaPixAbortSinal');
+  } catch (_) {
+    return null;
+  }
+  const pedido = sinal.consumirAbortPixPendente(transactionId);
+  if (!pedido) {
+    return null;
+  }
+
+  const realAbort = (() => {
+    const v = String(process.env.DESTAXA_PIX_ABORT_REAL_ENABLED || '').trim().toLowerCase();
+    return v === '1' || v === 'true' || v === 'on';
+  })();
+
+  if (!realAbort) {
+    const simulado = {
+      dll_chamada: false,
+      inconclusivo: true,
+      financialState: 'UNKNOWN',
+      codigo: 'PIX_ABORT_REAL_DESABILITADO',
+      status: 'pendente',
+      mensagem: 'FINALIZE(9) no ciclo QR; execução real desabilitada até DESTAXA_PIX_ABORT_REAL_ENABLED=1',
+      confirmacaoEnviada: FINALIZACAO_CANCELAR
+    };
+    sinal.resolverAbortPixNoCiclo(transactionId, simulado);
+    return fecharCancelamentoQrPix(atual, transactionId, {
+      passos,
+      txStartExecutado: txStartExecutado === true,
+      continues,
+      finalizado: false,
+      soContinuidade: soContinuidade === true,
+      abortSolicitado: true
+    }, {
+      cancelConfirmed: false,
+      dll_chamada: false,
+      finalizeExecutado: false,
+      financialState: 'UNKNOWN',
+      codigo: 'PIX_ABORT_REAL_DESABILITADO',
+      mensagem: simulado.mensagem
+    });
+  }
+
+  emitir('TX_FINALIZE', {
+    confirmacao: FINALIZACAO_CANCELAR,
+    motivo: 'teste_17_cancelar_leitura_qr',
+    abortQrPix: true
+  });
+  try {
+    const finalizado = await bridge.finalizarTransacaoDestaxa(FINALIZACAO_CANCELAR, {
+      transactionId
+    });
+    emitir('TX_FINALIZE_RESULT', {
+      confirmacao: FINALIZACAO_CANCELAR,
+      codigoDestaxa: codigoDe(finalizado),
+      abortQrPix: true
+    });
+    const cancelConfirmed = String(finalizado?.status || '').toLowerCase() === 'cancelado'
+      || String(codigoDe(finalizado)) === '09'
+      || String(codigoDe(finalizado)) === '9'
+      || String(codigoDe(finalizado)) === '00'
+      || finalizado?.financialState === 'CONFIRMED_CANCELLED'
+      || finalizado?.cancelConfirmed === true;
+    const payloadAbort = {
+      ...finalizado,
+      dll_chamada: true,
+      confirmacaoEnviada: FINALIZACAO_CANCELAR,
+      cancelConfirmed,
+      financialState: cancelConfirmed
+        ? 'CONFIRMED_CANCELLED'
+        : (finalizado?.financialState || 'UNKNOWN')
+    };
+    sinal.resolverAbortPixNoCiclo(transactionId, payloadAbort);
+    return fecharCancelamentoQrPix(finalizado || atual, transactionId, {
+      passos,
+      txStartExecutado: txStartExecutado === true,
+      continues,
+      finalizado: true,
+      soContinuidade: soContinuidade === true,
+      abortSolicitado: true
+    }, {
+      cancelConfirmed,
+      dll_chamada: true,
+      finalizeExecutado: true,
+      financialState: payloadAbort.financialState,
+      codigo: codigoDe(finalizado) || '09',
+      mensagem: cancelConfirmed
+        ? 'Leitura do QR Code cancelada pelo operador. Nenhuma cobrança realizada.'
+        : (finalizado?.mensagem || 'Cancelamento QR inconclusivo')
+    });
+  } catch (err) {
+    const falha = {
+      dll_chamada: false,
+      inconclusivo: true,
+      financialState: 'UNKNOWN',
+      codigo: 'PIX_ABORT_FALHA_COMUNICACAO',
+      mensagem: err && err.message ? err.message : 'Falha ao FINALIZE(9) no ciclo QR'
+    };
+    sinal.resolverAbortPixNoCiclo(transactionId, falha);
+    return fecharCancelamentoQrPix(atual, transactionId, {
+      passos,
+      txStartExecutado: txStartExecutado === true,
+      continues,
+      finalizado: false,
+      soContinuidade: soContinuidade === true,
+      abortSolicitado: true
+    }, {
+      cancelConfirmed: false,
+      dll_chamada: false,
+      finalizeExecutado: false,
+      financialState: 'UNKNOWN',
+      codigo: falha.codigo,
+      mensagem: falha.mensagem
+    });
+  }
+}
+
 function ehInconclusivo(resultado) {
   const c = codigoDe(resultado);
   if (c === '08') return true;
@@ -255,6 +517,36 @@ function ehInconclusivo(resultado) {
   // 09 + resposta 78 / mensagem de tempo: aborto do Client por timeout — UNKNOWN, não recusa.
   if (evidenciarAbortoTimeoutDestaxa(_parametrosDeResultado(resultado), c)) return true;
   return false;
+}
+
+/** Códigos Destaxa de falha de comunicação no Client (docs/09) — sem captura financeira. */
+function ehFalhaComunicacaoClient(resultado) {
+  const c = codigoDe(resultado);
+  return ['F0', 'F1', 'F2', 'FF', 'FE'].includes(c);
+}
+
+function fecharFalhaComunicacaoPinpad(resultado, transactionId, cicloMeta = {}) {
+  return {
+    sucesso: false,
+    conclusivo: true,
+    inconclusivo: false,
+    retryAllowed: false,
+    codigo: CICLO_ERROS.FALHA_PINPAD,
+    codigoDestaxa: codigoDe(resultado) || 'F1',
+    mensagem: 'Falha de conexão com o PinPad. Transação não realizada — nenhuma cobrança foi enviada.',
+    financialState: 'INEXISTENT',
+    estado: 'ERROR',
+    transactionId: resultado?.contexto?.transactionId || transactionId,
+    resultadoUltimo: resultado,
+    ciclo: {
+      passos: cicloMeta.passos || [],
+      txStartExecutado: cicloMeta.txStartExecutado !== false,
+      continues: cicloMeta.continues || 0,
+      finalizado: true
+    },
+    reconciliacaoObrigatoria: false,
+    falhaComunicacaoPinpad: true
+  };
 }
 
 function ehAcaoRequerida(resultado) {
@@ -682,12 +974,41 @@ async function executarCicloCrt(deps = {}) {
   emitir('TX_START', { operacao, transactionId });
   // 51.05 — cede event loop do Electron main antes da IPC TX_START (evita NOT_RESPONDING)
   await new Promise((r) => setImmediate(r));
-  let atual = await bridge.iniciarTransacaoDestaxa(operacao, camposEntrada, { transactionId });
+  let atual = await bridge.iniciarTransacaoDestaxa(operacao, camposEntrada, {
+    transactionId,
+    vendaId: deps.vendaId != null ? deps.vendaId : camposEntrada.venda_id,
+    empresaId: deps.empresaId != null ? deps.empresaId : camposEntrada.empresa_id
+  });
   emitir('TX_START_RESULT', {
     codigoDestaxa: codigoDe(atual),
     requerContinuacao: ehAcaoRequerida(atual),
     sucesso: atual?.sucesso === true
   });
+
+  const { provaRecusaLocalAntesDoEnvio, montarResultadoCicloRecusaLocal } = require('../registrarRecusaLocalAntesDoEnvio');
+  const provaLocal = provaRecusaLocalAntesDoEnvio({
+    local: atual?.local === true,
+    origem: atual?.origemResposta,
+    codigo: codigoDe(atual),
+    txStartEnviado: atual?.txStartEnviado,
+    inicioNativo: atual?.inicioNativo,
+    envioExterno: atual?.envioExterno,
+    nsu: atual?.nsu,
+    autorizacao: atual?.autorizacao,
+    transacaoId: transactionId,
+    vendaId: deps.vendaId != null ? deps.vendaId : camposEntrada.venda_id,
+    empresaId: deps.empresaId != null ? deps.empresaId : camposEntrada.empresa_id,
+    hostSessionId: atual?.hostSessionId
+  });
+  if (provaLocal.ok) {
+    return montarResultadoCicloRecusaLocal({
+      resultado: atual,
+      transactionId,
+      passos,
+      vendaId: deps.vendaId != null ? deps.vendaId : camposEntrada.venda_id,
+      empresaId: deps.empresaId != null ? deps.empresaId : camposEntrada.empresa_id
+    });
+  }
 
   if (ehHostBusy(atual)) {
     return {
@@ -727,7 +1048,30 @@ async function executarCicloCrt(deps = {}) {
     });
   }
 
+  // Teste 18 — F1/comunicação no TX_START (sem CONTINUE): PinPad/Client inacessível.
+  // Não tratar como UNKNOWN/pendente: sem NSU e sem continuidade, cobrança não existiu.
+  if (ehFalhaComunicacaoClient(atual) && !ehAcaoRequerida(atual)) {
+    emitir('FALHA_PINPAD_TX_START', {
+      codigoDestaxa: codigoDe(atual),
+      transactionId
+    });
+    return fecharFalhaComunicacaoPinpad(atual, transactionId, {
+      passos,
+      txStartExecutado: true,
+      continues
+    });
+  }
+
   if (ehInconclusivo(atual)) {
+    if (ehTimeoutLeituraQrPix(atual, operacao)) {
+      return fecharTimeoutQrPix(atual, transactionId, {
+        passos,
+        txStartExecutado: true,
+        continues,
+        finalizado: true,
+        soContinuidade: false
+      });
+    }
     return fecharInconclusivo(atual, 'Timeout/inconclusivo em TX_START');
   }
 
@@ -882,6 +1226,16 @@ async function continuarCicloCrt(deps = {}) {
     });
   }
 
+  {
+    const fechadoAbort = fecharSeAbortQrJaConfirmado(atual, transactionId, {
+      passos,
+      txStartExecutado: false,
+      continues,
+      soContinuidade: true
+    });
+    if (fechadoAbort) return fechadoAbort;
+  }
+
   if (ehHostBusy(atual)) {
     return {
       sucesso: false,
@@ -920,6 +1274,15 @@ async function continuarCicloCrt(deps = {}) {
   }
 
   if (ehInconclusivo(atual)) {
+    if (ehTimeoutLeituraQrPix(atual, deps.operacao)) {
+      return fecharTimeoutQrPix(atual, transactionId, {
+        passos,
+        txStartExecutado: false,
+        continues,
+        finalizado: true,
+        soContinuidade: true
+      });
+    }
     return fecharInconclusivo(atual, 'Timeout/inconclusivo em TX_CONTINUE');
   }
 
@@ -1145,9 +1508,34 @@ async function prosseguirCicloAposResultado(ctx) {
   let { atual, continues } = ctx;
 
   while (ehAcaoRequerida(atual)) {
+    // Teste 17 — operador cancelou a leitura do QR: FINALIZE(9) no mesmo ciclo (sem HOST_BUSY).
+    const abortQr = await tentarAbortQrPixNoCiclo({
+      bridge: ctx.bridge,
+      transactionId,
+      passos,
+      emitir,
+      txStartExecutado,
+      soContinuidade,
+      continues,
+      atual,
+      operacao
+    });
+    if (abortQr) {
+      return abortQr;
+    }
+
     const solicitadaEm = new Date().toISOString();
     // 99 NÃO é aprovação
-    if (continues >= maxContinues) {
+    if (continues >= (ehOperacaoPix(operacao) ? Math.max(maxContinues, MAX_CONTINUES_QR_PIX) : maxContinues)) {
+      if (ehOperacaoPix(operacao) && semCaptura(atual)) {
+        return fecharTimeoutQrPix(atual, transactionId, {
+          passos,
+          txStartExecutado: txStartExecutado === true,
+          continues,
+          finalizado: true,
+          soContinuidade: soContinuidade === true
+        });
+      }
       return {
         sucesso: false,
         conclusivo: false,
@@ -1238,6 +1626,16 @@ async function prosseguirCicloAposResultado(ctx) {
       requerContinuacao: ehAcaoRequerida(atual)
     });
 
+    {
+      const fechadoAbort = fecharSeAbortQrJaConfirmado(atual, transactionId, {
+        passos,
+        txStartExecutado: txStartExecutado === true,
+        continues,
+        soContinuidade: soContinuidade === true
+      });
+      if (fechadoAbort) return fechadoAbort;
+    }
+
     if (ehHostBusy(atual)) {
       return {
         sucesso: false,
@@ -1288,6 +1686,15 @@ async function prosseguirCicloAposResultado(ctx) {
     }
 
     if (ehInconclusivo(atual)) {
+      if (ehTimeoutLeituraQrPix(atual, operacao)) {
+        return fecharTimeoutQrPix(atual, transactionId, {
+          passos,
+          txStartExecutado: txStartExecutado === true,
+          continues,
+          finalizado: true,
+          soContinuidade: soContinuidade === true
+        });
+      }
       return fecharInconclusivo(atual, 'Timeout/inconclusivo em TX_CONTINUE');
     }
   }
@@ -1471,6 +1878,8 @@ module.exports = {
   respostasContinuidadeEquivalentes,
   validarEvidenciasPixParaFinalize,
   validarPermitPixTef28,
+  fecharCancelamentoQrPix,
+  tentarAbortQrPixNoCiclo,
   CICLO_ERROS,
   MAX_CONTINUES_PADRAO,
   FINALIZACAO_CONFIRMAR,

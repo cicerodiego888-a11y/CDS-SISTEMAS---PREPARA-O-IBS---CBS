@@ -211,6 +211,7 @@ function paraPersistencia(retorno) {
     codigo_transacao: retorno.transacaoId || retorno.codigo_transacao || null,
     comprovante_cliente: retorno.comprovanteCliente || retorno.comprovante_cliente || null,
     comprovante_estabelecimento: retorno.comprovanteLoja || retorno.comprovante_estabelecimento || null,
+    mensagem_resposta: retorno.mensagem || retorno.mensagem_resposta || null,
     payload_retorno: payloadComCnpj
   };
 }

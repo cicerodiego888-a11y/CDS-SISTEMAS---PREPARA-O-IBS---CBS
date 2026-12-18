@@ -109,6 +109,23 @@ function classificarPosAutorizacao(resultado = {}, contexto = {}) {
     || contexto.marcarInconclusivo === true
   );
 
+  const tipo = String(contexto.tipo || resultado.tipo || resultado.operacao || '').toUpperCase();
+  const pixSemCaptura = tipo.includes('PIX')
+    && semEvidenciaFinanceira
+    && resultado.requerContinuacao !== true
+    && contexto.forcarInconclusivo !== true;
+  if (pixSemCaptura && (
+    inconclusivo
+    || status === tefContrato.STATUS.NAO_REALIZADA
+    || financialState === 'TIMEOUT'
+  )) {
+    return {
+      acao: 'LIBERAR',
+      motivo: RELEASE_REASONS.FALHA_CONFIRMADA,
+      mensagem: 'PIX sem NSU (QR não lido ou timeout) — libera o canal Destaxa'
+    };
+  }
+
   if (inconclusivo && (temTransacao || contexto.forcarInconclusivo === true)) {
     // Destaxa 09/78 / TIMEOUT sem NSU: Destaxa pede nova tentativa — não trava o PDV.
     // Continuidade 99 (requerContinuacao) e forçar inconclusivo mantêm o bloqueio.
@@ -208,6 +225,71 @@ function aplicarPosAutorizacao(leaseId, classificacao, opcoes = {}) {
 /**
  * Resolve rota com alocação para autorização (ponto único MRT-06).
  */
+function hostDestaxaOcioso() {
+  const { clienteCompartilhadoExistente } = require('./destaxa/DestaxaNativeHostClient');
+  const cliente = clienteCompartilhadoExistente();
+  if (!cliente || typeof cliente.getEstado !== 'function') return false;
+  const emVoo = cliente.getEstado()?.emVoo;
+  if (emVoo && emVoo.expirado !== true) return false;
+  return true;
+}
+
+/**
+ * QR PIX não lido deixa o lease global sem prazo. Se a maquineta já não está
+ * em chamada e o último TEF é PIX sem NSU, encerra essa tentativa e solta o canal.
+ * Cartão inconclusivo (Teste 14) não entra aqui.
+ */
+async function liberarCanalPixSemCaptura(router) {
+  if (!hostDestaxaOcioso()) return false;
+  const { obterTerminalAllocatorExistente } = require('./terminalAllocator');
+  const allocator = obterTerminalAllocatorExistente();
+  if (!allocator) return false;
+  const runtime = allocator.statusRuntime('runtime:destaxa:global');
+  if (!runtime.ocupado || !runtime.lease) return false;
+
+  const db = require('../../database');
+  const ultimo = await new Promise((resolve) => {
+    db.get(
+      `SELECT id, tipo, status, nsu, autorizacao
+       FROM tef_transacoes ORDER BY id DESC LIMIT 1`,
+      (err, row) => resolve(err ? null : row)
+    );
+  });
+  if (!ultimo) return false;
+  const tipo = String(ultimo.tipo || '').toLowerCase();
+  const status = String(ultimo.status || '').toLowerCase();
+  if (!tipo.includes('pix')) return false;
+  if (String(ultimo.nsu || '').trim() || String(ultimo.autorizacao || '').trim()) return false;
+  if (status !== 'pendente' && status !== 'processando') return false;
+
+  const alterou = await new Promise((resolve) => {
+    db.run(
+      `UPDATE tef_transacoes
+       SET status = 'nao_realizada',
+           mensagem_resposta = ?,
+           atualizado_em = datetime('now','localtime')
+       WHERE id = ?
+         AND nsu IS NULL
+         AND (autorizacao IS NULL OR trim(autorizacao) = '')
+         AND lower(COALESCE(status, '')) IN ('pendente', 'processando')`,
+      [
+        'Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.',
+        ultimo.id
+      ],
+      function onRun(err) {
+        resolve(!err && this.changes === 1);
+      }
+    );
+  });
+  if (!alterou) return false;
+
+  const liberado = allocator.liberar(runtime.lease.leaseId, RELEASE_REASONS.FORCAR_ADMIN, { forcar: true });
+  if (!liberado || liberado.ok !== true) {
+    try { router.liberarAlocacao(runtime.lease.leaseId, RELEASE_REASONS.FORCAR_ADMIN, { forcar: true }); } catch (_) { /* ignore */ }
+  }
+  return true;
+}
+
 async function resolverRotaAutorizacao(dados, dependencias = {}) {
   const router = dependencias.router || obterTerminalRouter();
   const mapaPdvEstacao = await carregarMapaPdvEstacao(dependencias);
@@ -218,7 +300,13 @@ async function resolverRotaAutorizacao(dados, dependencias = {}) {
     exigirDispositivo: dependencias.exigirDispositivo,
     ocupacaoTimeoutMs: dependencias.ocupacaoTimeoutMs
   });
-  const routeDecision = await router.resolve(pedido);
+  let routeDecision = await router.resolve(pedido);
+  if (routeDecision.sucesso !== true && routeDecision.codigo === 'RUNTIME_OCUPADO') {
+    const liberou = await liberarCanalPixSemCaptura(router);
+    if (liberou === true) {
+      routeDecision = await router.resolve(pedido);
+    }
+  }
   const leaseId = routeDecision.sucesso ? extrairLeaseId(routeDecision) : null;
 
   // Blindagem extra: REMOTA_REQUERIDA sem bridge nunca autoriza (mesmo se resolver não bloqueou)

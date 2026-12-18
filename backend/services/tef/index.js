@@ -58,8 +58,27 @@ async function consultarPagamento(transacaoId) {
   return tefManager.consultar(Number(transacaoId));
 }
 
-async function reimprimirPagamento(transacaoId, tipo = 'cliente') {
-  return tefManager.reimprimir(Number(transacaoId), tipo);
+async function reimprimirPagamento(transacaoId, tipo = 'cliente', opcoes = {}) {
+  return tefManager.reimprimir(Number(transacaoId), tipo, opcoes || {});
+}
+
+/**
+ * DESTAXA-REPRINT-02/03 — localiza TX por Data + NSU + Valor no banco da instalação.
+ */
+async function localizarParaReimpressao(criterios = {}, deps = {}) {
+  const {
+    localizarTransacoesPorDataNsuValor
+  } = require('./destaxa/destaxaReimpressaoConsulta');
+  const dbMod = deps.db || require('../../database');
+  const all = deps.all || ((sql, params) => new Promise((resolve, reject) => {
+    dbMod.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
+  }));
+  // empresa_id do cliente é ignorado de propósito (instalação única).
+  return localizarTransacoesPorDataNsuValor({
+    data: criterios.data,
+    nsu: criterios.nsu,
+    valor: criterios.valor
+  }, { all });
 }
 
 module.exports = {
@@ -68,5 +87,6 @@ module.exports = {
   cancelarPagamento,
   abortarPixEmAndamento,
   consultarPagamento,
-  reimprimirPagamento
+  reimprimirPagamento,
+  localizarParaReimpressao
 };

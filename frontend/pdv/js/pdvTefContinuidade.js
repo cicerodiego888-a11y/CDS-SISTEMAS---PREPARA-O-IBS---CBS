@@ -484,6 +484,20 @@
     while (ehContinuidade(atual) && passos < maxPassos) {
       passos += 1;
       const acao = normalizarAcao(atual.acao);
+      const ModalTefVoo = root.PdvTefProcessamentoModal;
+      if (ModalTefVoo && typeof ModalTefVoo.reexibir === 'function') {
+        try { ModalTefVoo.reexibir(); } catch (_) { /* ignore */ }
+      }
+      if (ModalTefVoo && typeof ModalTefVoo.notificar === 'function') {
+        try {
+          ModalTefVoo.notificar({
+            tipo: 'PROCESSANDO',
+            fonte: 'local',
+            mensagem: 'Aguardando na maquineta. Não feche esta tela.',
+            transacaoId: atual.transacao_id || atual.transacaoId || null
+          });
+        } catch (_) { /* ignore */ }
+      }
       if (acao.tipo === TIPOS.COLETA && ehExibicaoQrPix(acao)) {
         // DESTAXA-PIX-12 — displayAck sempre (PinPad via Client). CDS só decide canvas adicional no PC.
         // PINPAD: sem modal PC. TELA_DO_COMPUTADOR (= PINPAD+COMPUTADOR na UI): exibirQrPix (payload DLL intacto).

@@ -19,8 +19,37 @@
   let streamListeners = null;
   let autoFecharTimer = null;
   let stallWatchdogTimer = null;
-  /** Se ficar só em "Aguardando comunicação" sem desfecho, encerra (evita PDV morto). */
+  let stallIniciadoEm = 0;
+  let cancelamentoEmAndamento = false;
+  /** Cartão: se ficar só em "Aguardando comunicação" sem desfecho, encerra (evita PDV morto). */
   const STALL_COMUNICACAO_MS = 95000;
+  /**
+   * PIX: Destaxa mantém o QR na pinpad ~196s; backend espera 270s.
+   * 95s fechava o modal com QR ainda ativo.
+   */
+  const STALL_COMUNICACAO_PIX_MS = 300000;
+  /** Teto absoluto do progresso PIX (backend 270s + margem). */
+  const STALL_PIX_TETO_MS = 360000;
+
+  function modalidadeEhPix() {
+    const mod = String(
+      (sessao && (sessao.modalidade || sessao.tipo))
+      || (root.__pdvTefModalidadePix === true ? 'pix' : '')
+      || ''
+    ).toLowerCase();
+    return mod.includes('pix') || root.__pdvTefModalidadePix === true;
+  }
+
+  function resolverStallComunicacaoMs() {
+    return modalidadeEhPix() ? STALL_COMUNICACAO_PIX_MS : STALL_COMUNICACAO_MS;
+  }
+
+  function aguardandoMaquinetaOuQr(snap) {
+    if (!snap) return false;
+    if (snap.etapa === 'PROCESSANDO' || snap.etapaAtual === 'PROCESSANDO') return true;
+    const msg = String(snap.mensagem || '');
+    return /maquineta|QR PIX|pagamento PIX|leitura do QR/i.test(msg);
+  }
 
   function cancelarAutoFechar() {
     if (autoFecharTimer) {
@@ -38,15 +67,26 @@
 
   function agendarStallWatchdogComunicacao() {
     cancelarStallWatchdog();
+    if (!stallIniciadoEm) stallIniciadoEm = Date.now();
+    const limiteMs = resolverStallComunicacaoMs();
     stallWatchdogTimer = setTimeout(() => {
       stallWatchdogTimer = null;
       if (!sessao) return;
       const snap = Visual.snapshot(sessao);
       if (!snap || snap.encerrarStream || snap.concluido || snap.permitirNovaTentativa) return;
+      const decorrido = Date.now() - (stallIniciadoEm || Date.now());
+      // PIX ainda no HTTP/pinpad: não fechar antes do teto Destaxa.
+      if (modalidadeEhPix()
+        && decorrido < STALL_PIX_TETO_MS
+        && (root.__tefPagamentoEmAndamento === true || aguardandoMaquinetaOuQr(snap))) {
+        agendarStallWatchdogComunicacao();
+        return;
+      }
       const msg = String(snap.mensagem || '');
       const aindaComunicacao = msg.indexOf('Aguardando comunicação') >= 0
         || snap.etapaAtual === 'AGUARDANDO_COMUNICACAO'
-        || snap.etapa === 'AGUARDANDO_COMUNICACAO';
+        || snap.etapa === 'AGUARDANDO_COMUNICACAO'
+        || (modalidadeEhPix() && aguardandoMaquinetaOuQr(snap));
       if (!aindaComunicacao) return;
       try {
         notificar({
@@ -54,12 +94,14 @@
           codigo: 'TIMEOUT_COMUNICACAO_STALL',
           financialState: 'UNKNOWN',
           fonte: 'local',
-          mensagem: 'Comunicação TEF sem resposta — tente novamente. Se o pinpad aprovou, reconcilie o NSU.'
+          mensagem: modalidadeEhPix()
+            ? 'Tempo esgotado aguardando o PIX na maquineta. Se o QR ainda estiver na pinpad, aguarde o fim no aparelho e não cobre de novo.'
+            : 'Comunicação TEF sem resposta — tente novamente. Se o pinpad aprovou, reconcilie o NSU.'
         });
       } catch (_) { /* ignore */ }
       fechamentoPermitido = true;
       agendarAutoEncerrarDesfecho();
-    }, STALL_COMUNICACAO_MS);
+    }, limiteMs);
   }
 
   /** Sucesso comercial: fecha sozinho — operador não precisa clicar em Fechar. */
@@ -220,7 +262,12 @@
     fechamentoPermitido = true;
     if (btnCancelar) {
       btnCancelar.classList.remove('d-none');
-      btnCancelar.disabled = false;
+      // Durante abort PIX o clique era engolido sem feedback — manter desabilitado.
+      btnCancelar.disabled = cancelamentoEmAndamento === true
+        || root.__pdvCancelarTentativaTefEmAndamento === true;
+      btnCancelar.textContent = btnCancelar.disabled
+        ? 'Cancelando...'
+        : 'Cancelar tentativa';
     }
     const btnFechar = el.querySelector('.tef-proc-fechar');
     if (btnFechar) btnFechar.disabled = false;
@@ -318,11 +365,20 @@
       } catch (_) {
         payload = {};
       }
+      // Teste 17 — vínculo antecipado: backend emite tipo=VINCULO_IDENTIDADE no SSE
+      // antes do retorno de /tef/pagar para Cancelar tentativa ter transacaoId.
+      const tipoSse = payload.tipo === 'VINCULO_IDENTIDADE'
+        ? 'VINCULO_IDENTIDADE'
+        : (payload.estado || nome);
+      const tid = payload.transacaoId != null ? payload.transacaoId : payload.transacao_id;
+      if (tipoSse === 'VINCULO_IDENTIDADE' && tid != null) {
+        root.__pdvTefTransacaoIdAtual = tid;
+      }
       notificar({
-        tipo: payload.estado || nome,
+        tipo: tipoSse,
         codigo: payload.codigo,
         financialState: payload.financialState,
-        transacaoId: payload.transacaoId != null ? payload.transacaoId : payload.transacao_id,
+        transacaoId: tid,
         timestamp: payload.timestamp,
         fonte: 'sse'
       });
@@ -375,6 +431,7 @@
   function iniciar(contexto = {}) {
     cancelarAutoFechar();
     cancelarStallWatchdog();
+    stallIniciadoEm = Date.now();
     fecharStream();
     sessao = Visual.criarSessao({
       valor: contexto.valor,
@@ -399,6 +456,10 @@
       fecharStream();
       fechamentoPermitido = true;
       cancelarStallWatchdog();
+    } else if (aguardandoMaquinetaOuQr(snap)) {
+      // QR / pinpad ativo: SSE "Aguardando comunicação" não pode rearmar o corte curto.
+      cancelarStallWatchdog();
+      if (modalidadeEhPix()) agendarStallWatchdogComunicacao();
     } else {
       const msg = String(snap.mensagem || '');
       const aindaComunicacao = msg.indexOf('Aguardando comunicação') >= 0
@@ -478,6 +539,22 @@
     return sessao ? Visual.snapshot(sessao) : null;
   }
 
+  /**
+   * Reabre o progresso se a guarda de overlay o escondeu no meio da cobrança.
+   * Não reinicia a sessão e não mexe em desfecho já concluído.
+   */
+  function reexibir() {
+    const snap = snapshotAtual();
+    if (!snap) return false;
+    if (snap.concluido === true || snap.permitirNovaTentativa === true || snap.autorizacaoNaoIniciada === true) {
+      return false;
+    }
+    const el = garantirModal();
+    if (!el.classList.contains('show')) mostrarBootstrap(el);
+    else elevarSobreRecebimento(el);
+    return true;
+  }
+
   function fechar(forcar) {
     const snap = snapshotAtual();
     // Fechar = apenas visual; não altera estado financeiro.
@@ -552,14 +629,26 @@
     setTimeout(limparBackdropSeLivre, 100);
   }
 
+  function marcarCancelamentoEmAndamento(ativo) {
+    cancelamentoEmAndamento = ativo === true;
+    const el = document.getElementById(modalId);
+    const btn = el && el.querySelector('.tef-proc-cancelar-tentativa');
+    if (btn) {
+      btn.disabled = cancelamentoEmAndamento;
+      btn.textContent = cancelamentoEmAndamento ? 'Cancelando...' : 'Cancelar tentativa';
+    }
+  }
+
   root.PdvTefProcessamentoModal = {
     iniciar,
     notificar,
     exibirQrPix,
     ocultarQrPix,
     snapshot: snapshotAtual,
+    reexibir,
     fechar,
     encerrar,
+    marcarCancelamentoEmAndamento,
     _fecharStream: fecharStream,
     _streamAtivo: () => Boolean(eventSource),
     _streamGeracao: () => streamGeracao

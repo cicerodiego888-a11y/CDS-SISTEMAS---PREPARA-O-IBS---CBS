@@ -511,6 +511,67 @@ class SDKDetector {
     };
   }
 
+  /**
+   * Leitura rápida do mapa SERIALCOMM (sem PowerShell) — usada no pré-check
+   * do pagamento para não congelar o Electron quando o PinPad foi desconectado.
+   * @returns {Array<{ porta: string, nome: string, descricao: string }>}
+   */
+  listarPortasComRegistro() {
+    if (process.platform !== 'win32') {
+      return [];
+    }
+    try {
+      const saida = execFileSync(
+        'reg',
+        ['query', 'HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM'],
+        { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 3000 }
+      );
+      const portas = [];
+      const linhas = String(saida || '').split(/\r?\n/);
+      for (const linha of linhas) {
+        // REG_SZ    COM5
+        const m = /\s(COM\d+)\s*$/i.exec(linha);
+        if (!m) continue;
+        const porta = String(m[1]).toUpperCase();
+        const nomeMatch = /^\s*(.+?)\s+REG_SZ/i.exec(linha);
+        const nome = nomeMatch ? String(nomeMatch[1]).trim() : porta;
+        portas.push({ porta, nome, descricao: nome });
+      }
+      return portas;
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * Confirma se a porta COM configurada está presente (cache → registro).
+   * Não dispara PowerShell.
+   */
+  verificarPortaComPresente(portaConfigurada) {
+    const porta = String(portaConfigurada || '').trim().toUpperCase();
+    if (!porta) {
+      return { presente: false, origem: null, portas: [] };
+    }
+    const cached = this._lerCacheDeteccao('portasCom', { aceitarStale: true });
+    if (Array.isArray(cached) && cached.length) {
+      const hit = cached.some((p) => String(p.porta || '').toUpperCase() === porta);
+      if (hit) {
+        return { presente: true, origem: 'cache', portas: cached.map((p) => ({ ...p })) };
+      }
+      // Cache positivo sem a porta configurada pode estar stale (USB reconectou
+      // em outra COM, ou PinPad voltou após ausência). Confirma no SERIALCOMM.
+    }
+    const registro = this.listarPortasComRegistro();
+    // Atualiza cache com o mapa real — limpa “ausente” após reconectar o cabo.
+    this._gravarCacheDeteccao('portasCom', registro.map((p) => ({ ...p })));
+    const hitReg = registro.some((p) => String(p.porta || '').toUpperCase() === porta);
+    return {
+      presente: hitReg,
+      origem: 'registro',
+      portas: registro
+    };
+  }
+
   _listarPortasCOM(opcoes = {}) {
     if (process.platform !== 'win32') {
       return [];

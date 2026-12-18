@@ -56,7 +56,10 @@
       codigo === 'VALIDACAO_FISCAL_FALHOU'
       || codigo.indexOf('TEF_CONTEXTO_') === 0
       || codigo.indexOf('DESTAXA_AMBIENTE_') === 0
+      || codigo === 'DESTAXA_PINPAD_NAO_DETECTADO'
+      || codigo === 'DESTAXA_PINPAD_COMUNICACAO_FALHOU'
       || /valida[cç][aã]o fiscal falhou/.test(mensagem)
+      || /falha de conex[aã]o com o pinpad|pinpad n[aã]o detectado|porta .* ausente/.test(mensagem)
     ) {
       return {
         estado: ESTADOS.NOT_STARTED,
@@ -77,6 +80,22 @@
         podeNovaCobranca: false,
         preservarEvidencias: true,
         mensagemChave: 'APROVADO'
+      };
+    }
+
+    // Tentativa encerrada sem captura. Código 09 sozinho não basta:
+    // exige status nao_realizada, sem NSU/autorização e fora de UNKNOWN.
+    const semCaptura = !texto(data.nsu) && !texto(data.autorizacao);
+    if (status === 'nao_realizada'
+      && semCaptura
+      && data.inconclusivo !== true
+      && financialState !== 'UNKNOWN'
+      && financialState !== 'PENDING') {
+      return {
+        estado: ESTADOS.CONFIRMED_DECLINED,
+        podeNovaCobranca: true,
+        preservarEvidencias: true,
+        mensagemChave: 'NAO_REALIZADO'
       };
     }
 
@@ -193,10 +212,12 @@
     switch (classificacao.mensagemChave || classificacao.estado) {
       case 'NAO_INICIADO':
       case ESTADOS.NOT_STARTED:
-        return 'Pagamento não iniciado — escolha outra forma de pagamento.';
+        return 'Falha de conexão com o PinPad — verifique o cabo/USB e tente novamente.';
       case 'CANCELADO':
       case ESTADOS.CONFIRMED_CANCELLED:
         return 'Pagamento cancelado — você pode tentar outra forma.';
+      case 'NAO_REALIZADO':
+        return 'Pagamento não realizado. Nenhuma cobrança foi confirmada. A venda foi preservada e você pode tentar novamente.';
       case 'RECUSADO':
       case ESTADOS.CONFIRMED_DECLINED:
         return 'Pagamento recusado — escolha outra forma de pagamento.';

@@ -97,6 +97,10 @@ class DestaxaRealAdapter extends BaseAdapter {
       autoridadeResultado: 'Client Destaxa (DLL)',
       timeoutGlobalDestaxa: DESTAXA_GLOBAL_TIMEOUT_NAO_DOCUMENTADO
     });
+    // DESTAXA-REPRINT-01 — injeção só para testes isolados (sem DLL).
+    this._repositoryInjetado = opcoes.repository || null;
+    this._cryptoServiceInjetado = opcoes.cryptoService || null;
+    this._dbGetInjetado = typeof opcoes.dbGet === 'function' ? opcoes.dbGet : null;
     // Carregados sob demanda: evitam abrir banco/PowerShell em testes de protocolo.
     this._configServiceInjetado = opcoes.configService || null;
     this._sdkDetectorInjetado = opcoes.sdkDetector || null;
@@ -496,6 +500,70 @@ class DestaxaRealAdapter extends BaseAdapter {
       return bloquear(ERROS.DESTAXA_INVALID_CONFIGURATION, 'PinPad não habilitado ou sem porta COM configurada');
     }
 
+    // Teste 18 — PinPad antes de DLL/Client: falha rápida sem abrir canal financeiro.
+    // Cache positivo (porta ok) acelera; cache negativo/stale NÃO bloqueia —
+    // após reconectar o USB o SERIALCOMM muda e o cache de "ausente" ficaria preso.
+    {
+      const detectorPin = this._sdkDetector();
+      const pinpadCache = detectorPin.detectarGertecPPC930({
+        portaConfigurada,
+        aceitarStale: true,
+        somenteCache: true
+      });
+      const portaCache = pinpadCache && pinpadCache.porta
+        ? String(pinpadCache.porta).toUpperCase()
+        : null;
+      const portaCfg = String(portaConfigurada || '').toUpperCase();
+      const cachePositivoOk = pinpadCache
+        && pinpadCache.detectado === true
+        && portaCache
+        && portaCache === portaCfg;
+
+      if (cachePositivoOk) {
+        checks.pinpad = {
+          model: pinpadCache.modelo || null,
+          port: pinpadCache.porta || null,
+          configuredPort: portaConfigurada,
+          detected: true,
+          state: pinpadCache.estado || null,
+          usb: pinpadCache.usb === true,
+          origem: 'cache'
+        };
+      } else {
+        const comCheck = typeof detectorPin.verificarPortaComPresente === 'function'
+          ? detectorPin.verificarPortaComPresente(portaCfg)
+          : { presente: false, origem: null };
+        if (!comCheck || comCheck.presente !== true) {
+          checks.pinpad = {
+            model: null,
+            port: null,
+            configuredPort: portaConfigurada,
+            detected: false,
+            state: 'COM_AUSENTE',
+            usb: null,
+            origem: comCheck?.origem || 'registro'
+          };
+          return bloquear(
+            ERROS.DESTAXA_PINPAD_NAO_DETECTADO,
+            `Falha de conexão com o PinPad: porta ${portaCfg || '(não configurada)'} ausente. Verifique o cabo USB.`
+          );
+        }
+        checks.pinpad = {
+          model: 'GERTEC_PPC930',
+          port: portaConfigurada,
+          configuredPort: portaConfigurada,
+          detected: true,
+          state: 'COM_PRESENTE',
+          usb: null,
+          origem: comCheck.origem || 'registro'
+        };
+        console.log('[TEF-DETECCAO] pinpad.com-presente', {
+          porta: portaConfigurada,
+          origem: comCheck.origem || 'registro'
+        });
+      }
+    }
+
     // TEF-14 — pré-validação passiva (sem API oficial). Bloqueia só com evidência
     // confiável de tabela EMV expirada / timeout cloud recente. Nunca afirma OK de rede.
     // Executada antes de LOAD/INIT/NativeHost para não abrir canal de pagamento.
@@ -629,41 +697,17 @@ class DestaxaRealAdapter extends BaseAdapter {
       });
     }
 
-    const pinpadCache = detector.detectarGertecPPC930({
-      portaConfigurada,
-      aceitarStale: true,
-      somenteCache: true
-    });
-    const portaCache = pinpadCache && pinpadCache.porta
-      ? String(pinpadCache.porta).toUpperCase()
-      : null;
-    const portaCfg = String(portaConfigurada || '').toUpperCase();
-    if (pinpadCache && pinpadCache.detectado === true
-      && portaCache && portaCache === portaCfg) {
+    // PinPad já validado antes de DLL (Teste 18). Mantém checks.pinpad do pré-check.
+    if (!checks.pinpad) {
       checks.pinpad = {
-        model: pinpadCache.modelo || null,
-        port: pinpadCache.porta || null,
-        configuredPort: portaConfigurada,
-        detected: true,
-        state: pinpadCache.estado || null,
-        usb: pinpadCache.usb === true,
-        origem: 'cache'
-      };
-    } else {
-      // Host Destaxa já UP + COM configurada: não bloquear pagamento por miss PnP.
-      checks.pinpad = {
-        model: 'GERTEC_PPC930',
+        model: null,
         port: portaConfigurada,
         configuredPort: portaConfigurada,
         detected: true,
-        state: 'CONFIGURADO',
+        state: 'PRECHECK',
         usb: null,
-        origem: 'porta_configurada'
+        origem: 'precheck'
       };
-      console.log('[TEF-DETECCAO] pinpad.confiar-config', {
-        porta: portaConfigurada,
-        motivo: 'somenteCache_miss_apos_INIT_CLIENT'
-      });
     }
 
     // NÃO aquecer aqui (nem setImmediate): PowerShell sync no event loop do Electron
@@ -1095,6 +1139,7 @@ class DestaxaRealAdapter extends BaseAdapter {
       exceptionalPermit,
       tef28Meta,
       vendaId: dados.venda_id != null ? Number(dados.venda_id) : null,
+      empresaId: dados.empresa_id != null ? dados.empresa_id : null,
       valorCentavos: preparo.contexto.valorCentavos,
       exigirPersistencia: true,
       exigirEvidenciasAntesFinalize: true,
@@ -1163,6 +1208,38 @@ class DestaxaRealAdapter extends BaseAdapter {
       transactionId: ciclo.transactionId || transactionId
     };
 
+    if (ciclo && ciclo.recusaLocalAntesDoEnvio === true) {
+      try {
+        const { registrarRecusaLocalAntesDoEnvio } = require('../registrarRecusaLocalAntesDoEnvio');
+        const { leitorTransacaoParaReconciliacao } = require('../leitorTransacaoReconciliacao');
+        const { gravarRecusaLocalAntesDoEnvio } = require('../gravarRecusaLocalAntesDoEnvio');
+        const sessaoAtual = this.bridge && this.bridge.client && typeof this.bridge.client.getEstado === 'function'
+          ? this.bridge.client.getEstado().hostSessionId
+          : null;
+        ciclo.registroRecusaLocal = await registrarRecusaLocalAntesDoEnvio({
+          transacaoId,
+          evidencia: ciclo.evidenciaRecusaLocal,
+          contexto: {
+            transacaoId,
+            vendaId: dados.venda_id,
+            empresaId: dados.empresa_id != null ? dados.empresa_id : null,
+            hostSessionId: sessaoAtual
+          },
+          leitor: leitorTransacaoParaReconciliacao,
+          gravador: gravarRecusaLocalAntesDoEnvio
+        });
+      } catch (_) {
+        ciclo.registroRecusaLocal = { registrado: false, motivo: 'PERSISTENCIA_FALHOU' };
+      }
+      if (!ciclo.registroRecusaLocal || ciclo.registroRecusaLocal.registrado !== true) {
+        ciclo.recusaLocalAntesDoEnvio = false;
+        ciclo.inconclusivo = true;
+        ciclo.reconciliacaoObrigatoria = true;
+        ciclo.financialState = 'UNKNOWN';
+        ciclo.status = 'pendente';
+      }
+    }
+
     return this._mapearSaidaCiclo(ciclo, preparo.contexto, vinculo, transactionId);
   }
 
@@ -1183,6 +1260,51 @@ class DestaxaRealAdapter extends BaseAdapter {
       normalizarAcaoContinuidade
     } = require('../destaxa/destaxaContinuidadeContrato');
     const { resultadoFonte, evidencias } = this._fonteEvidenciasCiclo(ciclo, transactionId);
+
+    if (ciclo.recusaLocalAntesDoEnvio === true && ciclo.registroRecusaLocal?.registrado === true) {
+      return {
+        sucesso: false,
+        status: tefContrato.STATUS.NAO_REALIZADA,
+        codigo: ciclo.codigo,
+        mensagem: ciclo.mensagem,
+        financialState: 'INEXISTENT',
+        nsu: null,
+        autorizacao: null,
+        retryAllowed: false,
+        inconclusivo: false,
+        reconciliacaoObrigatoria: false,
+        recusaLocalAntesDoEnvio: true,
+        registroRecusaLocal: ciclo.registroRecusaLocal,
+        evidenciaRecusaLocal: ciclo.evidenciaRecusaLocal,
+        transactionAttempted: false,
+        local: true,
+        cicloCrt: ciclo.ciclo,
+        vinculoVendaPdv: vinculo
+      };
+    }
+
+    if (ciclo.falhaComunicacaoPinpad === true
+      || ciclo.codigo === CICLO_ERROS.FALHA_PINPAD
+      || ciclo.codigo === ERROS.DESTAXA_PINPAD_COMUNICACAO_FALHOU) {
+      return {
+        sucesso: false,
+        status: tefContrato.STATUS.NAO_REALIZADA,
+        codigo: ciclo.codigo || ERROS.DESTAXA_PINPAD_COMUNICACAO_FALHOU,
+        codigoDestaxa: ciclo.codigoDestaxa || null,
+        mensagem: ciclo.mensagem
+          || 'Falha de conexão com o PinPad. Transação não realizada — nenhuma cobrança foi enviada.',
+        financialState: 'INEXISTENT',
+        nsu: null,
+        autorizacao: null,
+        retryAllowed: false,
+        inconclusivo: false,
+        reconciliacaoObrigatoria: false,
+        transactionAttempted: true,
+        falhaComunicacaoPinpad: true,
+        cicloCrt: ciclo.ciclo,
+        vinculoVendaPdv: vinculo
+      };
+    }
 
     if (ciclo.inconclusivo === true || ciclo.reconciliacaoObrigatoria === true) {
       const fonte = resultadoFonte || ciclo.resultadoUltimo || {
@@ -1252,6 +1374,31 @@ class DestaxaRealAdapter extends BaseAdapter {
         acao,
         solicitadaEm: ciclo.solicitadaEm || null,
         transactionAttempted: true,
+        cicloCrt: ciclo.ciclo,
+        vinculoVendaPdv: vinculo
+      };
+    }
+
+    if (ciclo.timeoutQrPix === true || (ciclo.status === 'nao_realizada' && ciclo.conclusivo === true)) {
+      const mapeado = this._mapearResultadoCrt(ciclo.resultadoUltimo || {
+        sucesso: false,
+        codigoDestaxa: ciclo.codigoDestaxa || ciclo.codigo,
+        mensagem: ciclo.mensagem,
+        financialState: 'INEXISTENT'
+      }, contextoChecks || {});
+      return {
+        ...mapeado,
+        sucesso: false,
+        status: tefContrato.STATUS.NAO_REALIZADA,
+        codigo: ciclo.codigo || mapeado.codigo,
+        mensagem: ciclo.mensagem || mapeado.mensagem,
+        financialState: 'INEXISTENT',
+        nsu: null,
+        autorizacao: null,
+        timeoutQrPix: true,
+        inconclusivo: false,
+        reconciliacaoObrigatoria: false,
+        retryAllowed: false,
         cicloCrt: ciclo.ciclo,
         vinculoVendaPdv: vinculo
       };
@@ -1876,6 +2023,204 @@ class DestaxaRealAdapter extends BaseAdapter {
       resposta: despacho.resposta,
       transactionId: String(transactionId)
     };
+  }
+
+  /**
+   * DESTAXA-REPRINT-01 — reimpressão local das vias persistidas.
+   * Não chama inicia/continua/finaliza da DLL. Não gera NSU nem nova TX.
+   * Tipos: cliente (1ª via), loja (2ª via), todos (ambas).
+   */
+  async reimprimirComprovante(transacaoId, tipo = 'cliente', opcoes = {}) {
+    const {
+      extrairViasDaLinha,
+      montarRespostaReimpressaoLocal,
+      montarIdentificacaoReimpressao,
+      aplicarClassificacaoSemanticaVias
+    } = require('../destaxa/destaxaReimpressaoLocal');
+    const cryptoService = this._cryptoServiceInjetado
+      || require('../../crypto/cryptoService');
+    const repository = this._repositoryInjetado || require('../tefRepository');
+    const txId = Number(transacaoId);
+
+    const falha = (mensagem, codigo, identificacao = null) => ({
+      ...tefContrato.criarRespostaReimpressao({
+        sucesso: false,
+        suportado: true,
+        tipo: String(tipo || 'cliente').toLowerCase(),
+        mensagem,
+        modo: this.modo
+      }),
+      codigo: codigo || 'TEF_REIMPRESSAO_FALHOU',
+      comprovanteCliente: null,
+      comprovanteLoja: null,
+      vias: { cliente: false, loja: false },
+      dllChamada: false,
+      origem: 'persistencia_local',
+      transacaoId: Number.isFinite(txId) ? txId : null,
+      nsu: identificacao && identificacao.nsu != null ? identificacao.nsu : null,
+      nsuDisponivel: identificacao ? identificacao.nsuDisponivel === true : false,
+      nsuMotivo: identificacao ? identificacao.nsuMotivo : null,
+      valor: identificacao && identificacao.valor != null ? identificacao.valor : null,
+      data: identificacao && identificacao.data != null ? identificacao.data : null
+    });
+
+    // DESTAXA-REPRINT-03 — instalação única: exige autorização da rota autenticada.
+    // empresa_id do cliente NÃO é autoridade (sem multiempresa).
+    const autorizado = opcoes.autorizadoInstalacao === true
+      || opcoes.permitirHarnessTeste === true;
+    if (!autorizado) {
+      return falha(
+        'Reimpressão TEF exige contexto autenticado da instalação.',
+        'TEF_REIMPRESSAO_CONTEXTO_INVALIDO'
+      );
+    }
+
+    if (!Number.isFinite(txId) || txId <= 0) {
+      return falha('Transação TEF inválida para reimpressão.', 'TEF_TRANSACAO_INVALIDA');
+    }
+
+    const sqlBase = `
+      SELECT id, empresa_id, venda_id, nsu, valor, status, provedor,
+             comprovante_cliente, comprovante_estabelecimento
+      FROM tef_transacoes WHERE id = ?`;
+    const sqlComData = `
+      SELECT id, empresa_id, venda_id, nsu, valor, status, provedor, criado_em,
+             comprovante_cliente, comprovante_estabelecimento
+      FROM tef_transacoes WHERE id = ?`;
+
+    const dbGet = (sql, params) => {
+      if (typeof this._dbGetInjetado === 'function') {
+        return this._dbGetInjetado(sql, params);
+      }
+      const db = require('../../../database');
+      return new Promise((resolve, reject) => {
+        db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
+      });
+    };
+
+    const obterPorId = async () => {
+      try {
+        return await dbGet(sqlComData, [txId]);
+      } catch (err) {
+        if (!/no such column:\s*criado_em/i.test(String(err && err.message))) {
+          // tenta SQL mínimo (fixtures isolados)
+          try {
+            return await dbGet(sqlBase, [txId]);
+          } catch (_) {
+            /* repository abaixo */
+          }
+        } else {
+          try {
+            return await dbGet(sqlBase, [txId]);
+          } catch (_) {
+            /* repository abaixo */
+          }
+        }
+      }
+      if (typeof repository.obterTransacaoPorId !== 'function') {
+        throw new Error('obterTransacaoPorId indisponível');
+      }
+      return new Promise((resolve, reject) => {
+        repository.obterTransacaoPorId(txId, (err, row) => (err ? reject(err) : resolve(row || null)));
+      });
+    };
+
+    let linha;
+    try {
+      linha = await obterPorId();
+    } catch (error) {
+      return falha(
+        'Falha ao ler a transação TEF para reimpressão.',
+        error.code || 'TEF_REIMPRESSAO_LEITURA_FALHOU'
+      );
+    }
+
+    if (!linha) {
+      return falha(
+        'Transação TEF não encontrada nesta instalação.',
+        'TEF_TRANSACAO_NAO_ENCONTRADA'
+      );
+    }
+
+    let vias = extrairViasDaLinha(linha, cryptoService);
+    if (vias.ok === true && !vias.cliente && !vias.loja) {
+      // Fallback espelho em venda_pagamentos (mesmo conteúdo original, se existir).
+      try {
+        const espelho = await this._obterComprovantesVendaPagamento(txId, linha.venda_id);
+        if (espelho) {
+          vias = extrairViasDaLinha(espelho, cryptoService);
+        }
+      } catch (_) {
+        // Mantém vias da tef_transacoes.
+      }
+    }
+
+    // DESTAXA-REPRINT-10 — classificação semântica na leitura (não altera banco).
+    const { vias: viasResolvidas, viasClassificacao } = aplicarClassificacaoSemanticaVias(vias);
+    vias = viasResolvidas;
+
+    const identificacao = montarIdentificacaoReimpressao(linha, {
+      cliente: vias && vias.cliente,
+      loja: vias && vias.loja
+    });
+    if (!identificacao.nsuDisponivel) {
+      console.warn('[TEF-REPRINT] nsu indisponivel', {
+        transacaoId: txId,
+        motivo: identificacao.nsuMotivo
+      });
+    }
+
+    if (vias.ok !== true) {
+      console.warn('[TEF-REPRINT] descriptografia falhou', {
+        transacaoId: txId,
+        via: vias.via || null,
+        codigo: vias.codigo || null
+      });
+    } else {
+      console.log('[TEF-REPRINT] vias locais', {
+        transacaoId: txId,
+        tipo: String(tipo || 'cliente').toLowerCase(),
+        lenCliente: vias.meta?.lenCliente || 0,
+        lenLoja: vias.meta?.lenLoja || 0,
+        nsuDisponivel: identificacao.nsuDisponivel,
+        viasClassificacao: viasClassificacao && viasClassificacao.estrategia,
+        dllChamada: false
+      });
+    }
+
+    return montarRespostaReimpressaoLocal({
+      tipo,
+      vias,
+      criarRespostaReimpressao: tefContrato.criarRespostaReimpressao,
+      modo: this.modo,
+      transacaoId: txId,
+      identificacao,
+      viasClassificacao
+    });
+  }
+
+  _obterComprovantesVendaPagamento(tefTransacaoId, vendaId) {
+    const dbGet = this._dbGetInjetado || ((sql, params) => new Promise((resolve, reject) => {
+      const db = require('../../../database');
+      db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row || null)));
+    }));
+    const params = [];
+    let sql = `
+      SELECT tef_comprovante_cliente AS comprovante_cliente,
+             tef_comprovante_estabelecimento AS comprovante_estabelecimento
+      FROM venda_pagamentos
+      WHERE 1 = 1`;
+    if (tefTransacaoId != null) {
+      sql += ' AND tef_transacao_id = ?';
+      params.push(Number(tefTransacaoId));
+    } else if (vendaId != null) {
+      sql += ' AND venda_id = ?';
+      params.push(Number(vendaId));
+    } else {
+      return Promise.resolve(null);
+    }
+    sql += ' ORDER BY id DESC LIMIT 1';
+    return dbGet(sql, params);
   }
 
   /**

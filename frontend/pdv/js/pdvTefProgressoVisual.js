@@ -154,7 +154,21 @@
     }
 
     if (tipo === 'VINCULO_IDENTIDADE') {
-      if (!local || !id) {
+      if (!id) {
+        return { aceitar: false, motivo: 'vinculo_sem_identidade_local' };
+      }
+      // Teste 17: SSE pode vincular cedo (QR em leitura) se ainda não houver identidade.
+      // Fonte local continua preferencial; SSE só preenche lacuna — nunca sobrescreve.
+      if (!local && sessao.transacaoId) {
+        if (String(sessao.transacaoId) !== id) {
+          return { aceitar: false, motivo: 'vinculo_conflito' };
+        }
+        return { aceitar: true, vincular: id };
+      }
+      if (!local && !sessao.transacaoId) {
+        return { aceitar: true, vincular: id };
+      }
+      if (!local) {
         return { aceitar: false, motivo: 'vinculo_sem_identidade_local' };
       }
       if (sessao.transacaoId && String(sessao.transacaoId) !== id) {

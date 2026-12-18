@@ -596,7 +596,7 @@
     const termoDaBusca = String(termo || '').trim();
     if (!termoDaBusca || termoDaBusca.length < 1) {
       fecharLista();
-      return;
+      return Promise.resolve(false);
     }
 
     if (abortBuscaAtual) {
@@ -624,7 +624,7 @@
       return true;
     }
 
-    Promise.resolve()
+    return Promise.resolve()
       .then(() => {
         if (!termoPareceIdentificadorPdv(termoDaBusca)) {
           return { encontrado: false };
@@ -674,7 +674,7 @@
         }));
       })
       .then((out) => {
-        if (!out || out.resolvidoMip || !respostaAindaValida()) return;
+        if (!out || out.resolvidoMip || !respostaAindaValida()) return respostaAindaValida();
         const itensOperacionais = Array.isArray(out.produtos) ? out.produtos.slice() : [];
         const sugestoesMib = Array.isArray(out.sugestoes) ? out.sugestoes.slice() : [];
         const Resolver = global.CdsResolverBuscaCadastroProdutos;
@@ -713,10 +713,11 @@
             : 0)
           : -1;
         renderizarLista();
+        return true;
       })
       .catch((err) => {
-        if (err && (err.name === 'AbortError' || err.code === 20)) return;
-        if (!respostaAindaValida()) return;
+        if (err && (err.name === 'AbortError' || err.code === 20)) return false;
+        if (!respostaAindaValida()) return false;
         ultimoMipBusca = null;
         if (!ehTermoSomenteDigitos(termoDaBusca)) {
           const cache = global.produtosDisponiveis || [];
@@ -728,12 +729,31 @@
             termoDosResultados = termoDaBusca;
             indiceSelecionado = locais.length === 1 ? 0 : -1;
             renderizarLista();
-            return;
+            return true;
           }
         }
         fecharLista('Erro ao buscar produtos.');
         notificar(err.message, 'danger');
+        return false;
       });
+  }
+
+  async function confirmarEntradaAposBusca() {
+    const termo = obterTermoAtualDoInput();
+    if (!termo) return;
+    if (timerBusca) {
+      clearTimeout(timerBusca);
+      timerBusca = null;
+    }
+    if (termoDosResultados !== termo || !resultados.length) {
+      await buscarProdutos(termo);
+    }
+    if (obterTermoAtualDoInput() !== termo) return;
+    if (resultados.length > 0 && termoDosResultados === termo) {
+      if (indiceSelecionado < 0) indiceSelecionado = 0;
+      if (confirmarItemDaLista(indiceSelecionado)) return;
+    }
+    confirmarEntrada();
   }
 
   function onInput() {
@@ -805,7 +825,7 @@
       && typeof global.adicionarProdutoPorCodigo === 'function'
     ) {
       global.adicionarProdutoPorCodigo(termo);
-      limparCampo();
+      limparCampo({ focar: false });
       return true;
     }
 
@@ -860,11 +880,14 @@
     if (event.key === 'Enter') {
       event.preventDefault();
       event.stopPropagation();
-      // Com lista aberta: Enter confirma o item destacado
-      if (listaAberta) {
-        if (indiceSelecionado < 0) indiceSelecionado = 0;
-        if (confirmarItemDaLista(indiceSelecionado)) return;
+      // Enter antes do debounce terminar: busca na hora e confirma — evita 2ª busca.
+      if (timerBusca || !listaAberta) {
+        confirmarEntradaAposBusca();
+        return;
       }
+      // Com lista aberta: Enter confirma o item destacado
+      if (indiceSelecionado < 0) indiceSelecionado = 0;
+      if (confirmarItemDaLista(indiceSelecionado)) return;
       confirmarEntrada();
       return;
     }

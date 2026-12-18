@@ -78,17 +78,76 @@ router.post("/imprimir", async (req, res) => {
   }
 });
 
+/**
+ * DESTAXA-REPRINT-03 — impressão TEF vinculada à transação da instalação.
+ * Auth já exigida em app.use('/api/impressao', verificarToken, ...).
+ * Não aceita texto arbitrário como comprovante autorizado.
+ */
 router.post('/tef', async (req, res) => {
   try {
-
     const {
-      comprovante_cliente,
-      comprovante_estabelecimento
-    } = req.body;
+      obterContextoInstalacao,
+      exigirContextoInstalacaoAutenticado,
+      opcoesSegurancaReimpressao,
+      CODIGOS
+    } = require('../services/tef/destaxa/destaxaReimpressaoSeguranca');
+    const ctx = exigirContextoInstalacaoAutenticado(obterContextoInstalacao(req));
+    if (!ctx.ok) {
+      return res.status(401).json({
+        sucesso: false,
+        error: ctx.mensagem,
+        codigo: ctx.codigo
+      });
+    }
+
+    const body = req.body || {};
+    const transacaoId = Number(body.transacaoId || body.transacao_id);
+    const tipo = String(body.tipo || 'todos').toLowerCase();
+
+    if (!Number.isFinite(transacaoId) || transacaoId <= 0) {
+      return res.status(400).json({
+        sucesso: false,
+        error: 'transacaoId obrigatório. Impressão TEF exige vínculo com transação da instalação.',
+        codigo: CODIGOS.VINCULO_OBRIGATORIO
+      });
+    }
+
+    if (!['cliente', 'loja', 'todos'].includes(tipo)) {
+      return res.status(400).json({
+        sucesso: false,
+        error: 'Tipo inválido. Use "cliente", "loja" ou "todos".'
+      });
+    }
+
+    // Texto enviado pelo cliente NÃO autoriza impressão — só a TX local.
+    const tefService = require('../services/tef');
+    const resultado = await tefService.reimprimirPagamento(
+      transacaoId,
+      tipo,
+      opcoesSegurancaReimpressao(ctx.contexto)
+    );
+
+    if (!resultado || resultado.sucesso !== true) {
+      const status = resultado && resultado.codigo === 'TEF_TRANSACAO_NAO_ENCONTRADA' ? 404 : 400;
+      return res.status(status).json({
+        sucesso: false,
+        error: (resultado && resultado.mensagem) || 'Comprovante não disponível para impressão.',
+        codigo: (resultado && resultado.codigo) || null
+      });
+    }
+
+    const comprovante_cliente = tipo === 'loja'
+      ? null
+      : (resultado.comprovanteCliente || (tipo === 'cliente' ? resultado.comprovante : null));
+    const comprovante_estabelecimento = tipo === 'cliente'
+      ? null
+      : (resultado.comprovanteLoja || (tipo === 'loja' ? resultado.comprovante : null));
 
     if (!comprovante_cliente && !comprovante_estabelecimento) {
       return res.status(400).json({
-        error: 'Nenhum comprovante TEF informado.'
+        sucesso: false,
+        error: 'Nenhuma via imprimível na transação da instalação.',
+        codigo: 'TEF_COMPROVANTES_AUSENTES'
       });
     }
 
@@ -102,12 +161,10 @@ router.post('/tef', async (req, res) => {
     });
 
     device.open((err) => {
-
       if (err) {
         console.error('Erro impressora TEF:', err);
-
         return res.status(500).json({
-          error: err.message
+          error: err.message || 'Falha na comunicação com a impressora térmica.'
         });
       }
 
@@ -121,27 +178,22 @@ router.post('/tef', async (req, res) => {
         .align('LT');
 
       if (comprovante_cliente) {
-
         printer
           .text('VIA CLIENTE')
           .text('------------------------------');
-
-        comprovante_cliente
+        String(comprovante_cliente)
           .split('\n')
-          .forEach(linha => printer.text(linha));
-
+          .forEach((linha) => printer.text(linha));
         printer.text(' ');
       }
 
       if (comprovante_estabelecimento) {
-
         printer
           .text('VIA ESTABELECIMENTO')
           .text('------------------------------');
-
-        comprovante_estabelecimento
+        String(comprovante_estabelecimento)
           .split('\n')
-          .forEach(linha => printer.text(linha));
+          .forEach((linha) => printer.text(linha));
       }
 
       printer
@@ -151,15 +203,16 @@ router.post('/tef', async (req, res) => {
         .close();
 
       res.json({
-        success: true
+        success: true,
+        sucesso: true,
+        transacaoId,
+        tipo,
+        dllChamada: false,
+        nivel: 'instalacao'
       });
-
     });
-
   } catch (error) {
-
     console.error('Erro impressão TEF:', error);
-
     res.status(500).json({
       error: error.message
     });

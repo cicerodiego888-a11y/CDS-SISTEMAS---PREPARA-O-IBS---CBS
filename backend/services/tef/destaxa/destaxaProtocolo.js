@@ -763,9 +763,106 @@ function extrairCnpjCredenciadoraDeParametros(parametros = {}) {
 }
 
 /**
+ * DESTAXA-REPRINT-09 — identifica rótulo semântico no texto da via.
+ * Não altera o conteúdo; só classifica.
+ * @returns {{ rotulo: 'cliente'|'estabelecimento'|null, motivo: string|null }}
+ */
+function identificarRotuloViaComprovante(texto) {
+  if (texto == null || String(texto).trim() === '') {
+    return { rotulo: null, motivo: 'ausente' };
+  }
+  const bruto = String(texto);
+  const temCliente = /via\s+cliente/i.test(bruto);
+  const temEstabelecimento = /via\s+estabelecimento/i.test(bruto);
+  if (temCliente && temEstabelecimento) {
+    return { rotulo: null, motivo: 'conflito_interno' };
+  }
+  if (temCliente) return { rotulo: 'cliente', motivo: null };
+  if (temEstabelecimento) return { rotulo: 'estabelecimento', motivo: null };
+  return { rotulo: null, motivo: 'sem_rotulo' };
+}
+
+/**
+ * DESTAXA-REPRINT-09 — associa vias CDS por rótulo textual, independente da ordem Destaxa.
+ * Conclusivo só com um Cliente e um Estabelecimento inequívocos.
+ * Caso contrário: fallback 1via→cliente / 2via→loja (comportamento legado).
+ */
+function classificarViasComprovanteDestaxa(comprovante1via, comprovante2via) {
+  const texto1 = comprovante1via != null && String(comprovante1via).trim() !== ''
+    ? String(comprovante1via)
+    : null;
+  const texto2 = comprovante2via != null && String(comprovante2via).trim() !== ''
+    ? String(comprovante2via)
+    : null;
+
+  const r1 = identificarRotuloViaComprovante(texto1);
+  const r2 = identificarRotuloViaComprovante(texto2);
+
+  const fallback = {
+    conclusivo: false,
+    estrategia: 'fallback_ordem_destaxa',
+    comprovanteCliente: texto1,
+    comprovanteLoja: texto2,
+    via1Rotulo: r1.rotulo,
+    via2Rotulo: r2.rotulo,
+    via1Motivo: r1.motivo,
+    via2Motivo: r2.motivo,
+    motivo: null
+  };
+
+  if (!texto1 || !texto2) {
+    fallback.motivo = 'incompleto';
+    return fallback;
+  }
+  if (r1.motivo === 'conflito_interno' || r2.motivo === 'conflito_interno') {
+    fallback.motivo = 'rotulo_conflitante';
+    return fallback;
+  }
+  if (!r1.rotulo || !r2.rotulo) {
+    fallback.motivo = r1.motivo === 'sem_rotulo' || r2.motivo === 'sem_rotulo'
+      ? 'rotulo_ausente'
+      : 'incompleto';
+    return fallback;
+  }
+  if (r1.rotulo === r2.rotulo) {
+    fallback.motivo = 'rotulos_duplicados';
+    return fallback;
+  }
+
+  return {
+    conclusivo: true,
+    estrategia: 'rotulo_semantico',
+    comprovanteCliente: r1.rotulo === 'cliente' ? texto1 : texto2,
+    comprovanteLoja: r1.rotulo === 'estabelecimento' ? texto1 : texto2,
+    via1Rotulo: r1.rotulo,
+    via2Rotulo: r2.rotulo,
+    via1Motivo: null,
+    via2Motivo: null,
+    motivo: null
+  };
+}
+
+function registrarDiagnosticoClassificacaoVias(classificacao) {
+  if (!classificacao || classificacao.conclusivo === true) return;
+  try {
+    console.warn('[TEF-VIAS] classificacao nao conclusiva', {
+      motivo: classificacao.motivo || 'inconclusivo',
+      estrategia: classificacao.estrategia,
+      via1Rotulo: classificacao.via1Rotulo,
+      via2Rotulo: classificacao.via2Rotulo,
+      via1Motivo: classificacao.via1Motivo,
+      via2Motivo: classificacao.via2Motivo
+    });
+  } catch (_) {
+    // Diagnóstico nunca interrompe a captura.
+  }
+}
+
+/**
  * TEF-DESTAXA-51.25 — extrai evidências oficiais do retorno 00 (docs/06).
  * TEF-DESTAXA-51.54 — inclui `transacao_rede_cnpj` / cnpj_credenciadora normalizado.
- * Preserva nomes/formatos Destaxa; não inventa campos.
+ * DESTAXA-REPRINT-09 — associa comprovanteCliente/Loja por rótulo semântico quando inequívoco.
+ * Preserva nomes/formatos Destaxa; não inventa campos nem altera textos.
  * @param {object|string|null} resultadoOuSaida - resposta do ciclo (com .saida) ou string chave=valor
  */
 function extrairEvidenciasRetorno00(resultadoOuSaida = null) {
@@ -807,6 +904,12 @@ function extrairEvidenciasRetorno00(resultadoOuSaida = null) {
   const via1Ok = comprovante1via != null && String(comprovante1via).trim() !== '';
   const via2Ok = comprovante2via != null && String(comprovante2via).trim() !== '';
 
+  const viasClassificadas = classificarViasComprovanteDestaxa(
+    via1Ok ? comprovante1via : null,
+    via2Ok ? comprovante2via : null
+  );
+  registrarDiagnosticoClassificacaoVias(viasClassificadas);
+
   return {
     transacao_nsu: nsuOk ? String(nsu) : (nsu == null ? null : String(nsu)),
     transacao_autorizacao: autorizacaoOk ? String(autorizacao) : (autorizacao == null ? null : String(autorizacao)),
@@ -817,8 +920,13 @@ function extrairEvidenciasRetorno00(resultadoOuSaida = null) {
     transacao_administradora: administradora == null ? null : String(administradora).trim() || null,
     nsu: nsuOk ? String(nsu) : null,
     autorizacao: autorizacaoOk ? String(autorizacao) : null,
-    comprovanteCliente: via1Ok ? String(comprovante1via) : null,
-    comprovanteLoja: via2Ok ? String(comprovante2via) : null,
+    comprovanteCliente: viasClassificadas.comprovanteCliente,
+    comprovanteLoja: viasClassificadas.comprovanteLoja,
+    viasClassificacao: {
+      conclusivo: viasClassificadas.conclusivo === true,
+      estrategia: viasClassificadas.estrategia,
+      motivo: viasClassificadas.motivo || null
+    },
     cnpj_credenciadora: cnpjCredenciadora,
     adquirente: rede == null ? null : String(rede).trim() || null,
     bandeira: administradora == null ? null : String(administradora).trim() || null,
@@ -853,6 +961,46 @@ function classificarRetornoA1(origemApi, detalhes = {}) {
   };
 }
 
+/**
+ * Teste 16 — timeout da leitura do QR PIX sem captura.
+ * Código 08/09 (ou TIMEOUT) sem NSU/TXID encerra a transação.
+ * Cartão com 09/UNKNOWN (Teste 14) não entra aqui.
+ */
+function timeoutLeituraQrPixSemCaptura(retornoBruto = {}, tipoOperacao = '') {
+  const tipo = String(
+    tipoOperacao || retornoBruto.tipo || retornoBruto.operacao || retornoBruto.modalidade || ''
+  ).toUpperCase();
+  if (!tipo.includes('PIX')) return false;
+  if (retornoBruto.requerContinuacao === true) return false;
+  if (String(retornoBruto.nsu || '').trim() || String(retornoBruto.autorizacao || '').trim()) return false;
+  const payload = retornoBruto.payloadRetorno || retornoBruto.payload_retorno || {};
+  if (String(retornoBruto.txid || payload.txid || payload.pix_txid || '').trim()) return false;
+  const codigoBruto = String(
+    payload.codigoDestaxa || retornoBruto.codigoDestaxa || ''
+  ).trim().toUpperCase();
+  const codigo = /^\d+$/.test(codigoBruto) ? (codigoBruto.replace(/^0+/, '') || '0') : codigoBruto;
+  if (codigo === '99') return false;
+  const classificacao = String(retornoBruto.classificacao || payload.classificacao || '').toUpperCase();
+  const estado = String(retornoBruto.estado || '').toUpperCase();
+  const financeiro = String(retornoBruto.financialState || '').toUpperCase();
+  const timeoutCliente = codigo === '8' || codigo === '9'
+    || classificacao === 'TIMEOUT'
+    || estado === 'TIMEOUT'
+    || financeiro === 'TIMEOUT'
+    || retornoBruto.timeoutQrPix === true
+    || (financeiro === 'INEXISTENT' && classificacao === 'TIMEOUT')
+    || evidenciarAbortoTimeoutDestaxa(payload.parametros || payload.saida || retornoBruto.saida, codigoBruto);
+  if (!timeoutCliente) return false;
+  retornoBruto.status = 'nao_realizada';
+  retornoBruto.sucesso = false;
+  retornoBruto.inconclusivo = false;
+  retornoBruto.reconciliacaoObrigatoria = false;
+  retornoBruto.timeoutQrPix = true;
+  retornoBruto.financialState = 'INEXISTENT';
+  retornoBruto.mensagem = 'Tempo esgotado na leitura do QR Code. Transação finalizada sem cobrança.';
+  return true;
+}
+
 module.exports = {
   parseParametrosDestaxa,
   detectarEnvelopeQrcodeDestaxa,
@@ -872,12 +1020,15 @@ module.exports = {
   formatarValorDestaxa,
   valorReaisParaCentavos,
   evidenciarAbortoTimeoutDestaxa,
+  timeoutLeituraQrPixSemCaptura,
   classificarCodigoTransacao,
   parseAcaoSolicitada,
   estadoPorAcao,
   extrairQrPixDaAcao,
   ehExibicaoQrPix,
   extrairEvidenciasRetorno00,
+  identificarRotuloViaComprovante,
+  classificarViasComprovanteDestaxa,
   classificarRetornoA1,
   normalizarCnpjCredenciadoraDestaxa,
   extrairCnpjCredenciadoraDeParametros

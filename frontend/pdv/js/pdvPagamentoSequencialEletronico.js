@@ -90,6 +90,14 @@
       return { tipo: 'aprovado', aprovado: true, inconclusivo: false, recusado: false };
     }
     const codigoUp = String(retorno.codigo || '').toUpperCase();
+    const semCaptura = !String(retorno.nsu || '').trim() && !String(retorno.autorizacao || '').trim();
+    if (statusRetorno === 'nao_realizada'
+      && semCaptura
+      && retorno.inconclusivo !== true
+      && financeiro !== 'UNKNOWN'
+      && financeiro !== 'PENDING') {
+      return { tipo: 'recusado', aprovado: false, inconclusivo: false, recusado: true, naoRealizada: true };
+    }
     if (retorno.inconclusivo === true
       || codigoUp.includes('TIMEOUT')
       || String(retorno.status || '').toLowerCase() === 'pendente'

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>DANFE NFC-e</title>
+  <style>
+    @page { size: 80mm auto; margin: 0; }
+    :root { --danfe-width: 72mm; --danfe-papel: 80mm; --danfe-ink: #111; --danfe-muted: #333; --danfe-line: #999; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 72mm; max-width: 72mm;
+      color: var(--danfe-ink); background: #fff;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    body.danfe {
+      width: var(--danfe-width); max-width: var(--danfe-width); margin: 0; padding: 1.2mm 3.5mm 2mm 2mm;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 11px; line-height: 1.25;
+    }
+    .center { text-align: center; }
+    .header { text-align: center; margin: 0 0 2px; }
+    .fantasia { font-size: 18px; font-weight: 800; letter-spacing: 0.2px; line-height: 1.15; text-transform: uppercase; margin: 0; }
+    .razao { font-size: 10.5px; font-weight: 400; color: var(--danfe-muted); margin: 1px 0 0; line-height: 1.2; }
+    .cnpj { margin-top: 3px; font-size: 10.5px; font-weight: 600; }
+    .addr { margin-top: 4px; font-size: 10px; color: var(--danfe-muted); }
+    .addr-line { display: flex; align-items: flex-start; justify-content: center; gap: 4px; margin: 1px 0; }
+    .addr-line span { max-width: 92%; }
+    .ico { width: 9px; height: 9px; flex: 0 0 auto; margin-top: 1px; opacity: 0.85; }
+    .brand-ico { display: inline-block; vertical-align: -1px; margin-right: 3px; }
+    .sep { border: 0; border-top: 1px solid var(--danfe-line); margin: 6px 0; height: 0; }
+    .danfe-title { text-align: center; font-weight: 800; font-size: 12.5px; letter-spacing: 0.4px; margin: 0; }
+    .danfe-sub { text-align: center; font-size: 9px; color: var(--danfe-muted); margin: 2px 0 0; line-height: 1.2; }
+    .meta { text-align: center; margin-top: 4px; font-size: 10px; }
+    .consumer { margin-top: 4px; font-size: 9.5px; }
+    table.items { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 2px 0; font-size: 9.5px; }
+    table.items th { font-weight: 700; border-bottom: 1px solid var(--danfe-line); padding: 2px 1px; text-align: left; }
+    table.items td { padding: 3px 1px; vertical-align: top; word-break: break-word; }
+    .col-cod { width: 12%; }
+    .col-desc { width: 40%; }
+    .col-qtd { width: 12%; text-align: center; }
+    .col-vl { width: 18%; text-align: right; padding-right: 1.5mm; box-sizing: border-box; }
+    .col-tot { width: 18%; text-align: right; font-weight: 600; padding-right: 1.5mm; box-sizing: border-box; }
+    th.col-qtd { text-align: center; }
+    th.col-vl, th.col-tot { text-align: right; padding-right: 1.5mm; box-sizing: border-box; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 2px 0; }
+    .row span:last-child { text-align: right; padding-right: 1.5mm; box-sizing: border-box; max-width: 50%; min-width: 0; overflow-wrap: anywhere; }
+    .total-box { margin: 6px 0 4px; padding: 5px 4px; border-top: 2px solid #000; border-bottom: 2px solid #000; }
+    .total-box .row { font-size: 14px; font-weight: 800; letter-spacing: 0.3px; }
+    .pays { margin: 2px 0 4px; font-size: 10.5px; }
+    .pays .sec-title { font-weight: 800; margin: 2px 0 1px; font-size: 10.5px; text-transform: uppercase; }
+    .pays .parcelamento { font-weight: 600; }
+    .pays .pago { font-weight: 800; margin-top: 1px; }
+    .block.muted { font-size: 9px; color: var(--danfe-muted); }
+    .qr { text-align: center; margin: 10px 0 8px; }
+    .qr img { display: block; margin: 0 auto; width: 42mm; height: 42mm; image-rendering: pixelated; }
+    .qr-caption { margin-top: 4px; font-size: 9px; color: var(--danfe-muted); }
+    .chave { font-size: 9px; text-align: center; word-break: break-word; letter-spacing: 0.3px; margin: 3px 0; }
+    .footer { text-align: center; font-size: 9px; color: var(--danfe-muted); margin-top: 4px; }
+    .thanks { text-align: center; font-weight: 700; margin-top: 6px; font-size: 11px; }
+    .homolog { text-align: center; font-weight: 800; margin: 8px 0 2px; font-size: 10px; border: 1px solid #000; padding: 4px 2px; }
+    .marca-cds {
+      text-align: center;
+      font-weight: 800;
+      font-size: 9px;
+      letter-spacing: 0.4px;
+      margin-top: 8px;
+      line-height: 1.2;
+    }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    @media print { body.danfe { width: var(--danfe-width); } }
+  </style>
+</head>
+<body class="danfe danfe-80">
+  <header class="header">
+    <div class="fantasia"><svg class="ico brand-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 14V4l6-2 6 2v10H9V9H7v5H2zm2-2h2V8h4v4h2V5.2L8 3.4 4 5.2V12z"/></svg>Loja HML</div>
+    <div class="razao">EMPRESA HML LTDA</div>
+    <div class="cnpj">CNPJ: 65.957.340/0001-50</div>
+    <div class="addr"></div>
+  </header>
+  <hr class="sep" />
+  <div class="danfe-title">DANFE NFC-e</div>
+  <div class="danfe-sub">Documento Auxiliar da Nota Fiscal<br/>de Consumidor Eletrônica</div>
+  <div class="meta">NFC-e nº 12001 &nbsp;|&nbsp; Série 1</div>
+  <div class="center consumer">CPF/CNPJ do Consumidor: 529.982.247-25</div>
+  <hr class="sep" />
+  <table class="items">
+    <thead>
+      <tr>
+        <th class="col-cod">Cód</th>
+        <th class="col-desc">Descrição</th>
+        <th class="col-qtd">Qtd</th>
+        <th class="col-vl">Vl.Unit</th>
+        <th class="col-tot">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+    <tr>
+      <td class="col-cod"></td>
+      <td class="col-desc">ITEM HML</td>
+      <td class="col-qtd">1</td>
+      <td class="col-vl">25.00</td>
+      <td class="col-tot">25.00</td>
+    </tr></tbody>
+  </table>
+  <hr class="sep" />
+  <div class="totals">
+    <div class="sr-only">Desconto: R$ 0.00</div>
+    <div class="total-box">
+      <div class="row"><span>TOTAL</span><span>R$ 25,00</span></div>
+    </div>
+    <div class="sr-only">Total: R$ 25.00</div>
+  </div>
+  <div class="pays"><div class="sec-title">PAGAMENTOS</div><div class="row"><span>CARTÃO DÉBITO</span><span>R$ 25,00</span></div><div class="row pago"><span>TOTAL PAGO</span><span>R$ 25,00</span></div><div class="sr-only">Cartão Débito: R$ 25,00</div></div>
+  <hr class="sep" />
+  
+  
+  <div class="center muted" style="font-size:9px;">Consulte pela chave de acesso</div>
+  <div class="chave">2326 0865 9573 4000 0150 6500 1000 0120 0114 3316 2957</div>
+  <div class="sr-only">23260865957340000150650010000120011433162957</div>
+  
+  <div class="footer">
+    <div>Protocolo: 135250000000001</div>
+    <div>2026-12-18 12:00:00</div>
+  </div>
+  <div class="thanks">Obrigado pela preferência!</div>
+  <div class="homolog">EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO — SEM VALOR FISCAL</div>
+  <div class="marca-cds">CDS SISTEMAS</div>
+</body>
+</html>

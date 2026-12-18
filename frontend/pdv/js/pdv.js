@@ -59,6 +59,14 @@ function resetarContextoNovaVendaPdv() {
     limparChaveIdempotenciaVenda();
     window.__pdvVendaAguardandoTefId = null;
     window.__pdvSeqAguardaConfirmacaoMultiTef = null;
+    if (typeof limparCpfConsumidorVendaPdv === 'function') {
+        limparCpfConsumidorVendaPdv();
+    } else if (typeof limparCpfPinpadVendaPdv === 'function') {
+        limparCpfPinpadVendaPdv();
+    } else {
+        window.__pdvCpfConsumidorVenda = null;
+        window.__pdvCpfPinpadIdentificacao = null;
+    }
     if (typeof limparMarcaComposicaoSequencialEletronicaPdv === 'function') {
         limparMarcaComposicaoSequencialEletronicaPdv();
     }
@@ -126,7 +134,11 @@ function snapshotVendaAbertaPdv() {
         pdvTipoVenda: window.pdvTipoVenda || 'BALCAO',
         pdvEntregaConfigurada: window.pdvEntregaConfigurada === true,
         vendaId: vendaIdPersistida,
-        fase
+        fase,
+        // DESTAXA-CPF-04 — CPF único da venda (mesmo campo fiscal cpf_cnpj_nota)
+        cpf_cnpj_nota: (typeof obterCpfConsumidorVendaPdv === 'function'
+            ? obterCpfConsumidorVendaPdv()
+            : null) || window.__pdvCpfConsumidorVenda || null
     };
 }
 
@@ -181,6 +193,13 @@ function restaurarVendaAbertaPdv() {
         vendaPrazoInfo = snap.vendaPrazoInfo || null;
         pdvEmitirFiscalNaVenda = snap.pdvEmitirFiscalNaVenda != null ? snap.pdvEmitirFiscalNaVenda : null;
         pagamentosMistos = Array.isArray(snap.pagamentosMistos) ? snap.pagamentosMistos : [];
+        if (snap.cpf_cnpj_nota || snap.cpfConsumidor) {
+            const doc = String(snap.cpf_cnpj_nota || snap.cpfConsumidor || '').replace(/\D/g, '');
+            if (doc.length === 11) {
+                window.__pdvCpfConsumidorVenda = doc;
+                window.__pdvCpfPinpadIdentificacao = doc;
+            }
+        }
         window.__cdsPdvSnapshotRestaurado = snap;
         sincronizarCarrinhoGlobalPdv();
         return true;
@@ -216,6 +235,10 @@ function aplicarUiVendaRestauradaPdv() {
         if (typeof PdvVendaEntrega.atualizarBotaoEntrega === 'function') {
             PdvVendaEntrega.atualizarBotaoEntrega();
         }
+    }
+    if (typeof obterCpfConsumidorVendaPdv === 'function' && obterCpfConsumidorVendaPdv()
+        && typeof atualizarBadgeCpfConsumidorPdv === 'function') {
+        atualizarBadgeCpfConsumidorPdv(obterCpfConsumidorVendaPdv());
     }
     calcularTotal();
     showNotification('Venda em andamento restaurada.', 'info');
@@ -1707,6 +1730,10 @@ async function confirmarVendaComTefPdv(vendaId, retornoTef, opcoes = {}) {
     const emitirFiscal = opcoes.emitir_fiscal === true
         || opcoes.emitirFiscal === true
         || String(opcoes.fluxo_venda || '').toLowerCase() === 'fiscal';
+    // DESTAXA-CPF-12 — reenvia CPF na confirmação (cobre F5 após persistência F10).
+    const cpfConfirmacao = typeof obterCpfConsumidorVendaPdv === 'function'
+        ? obterCpfConsumidorVendaPdv()
+        : (window.__pdvCpfConsumidorVenda || null);
     let body = {
         origem: 'PDV',
         sequencial: opcoes.sequencial === true,
@@ -1718,7 +1745,8 @@ async function confirmarVendaComTefPdv(vendaId, retornoTef, opcoes = {}) {
         adquirente: tefObj.adquirente,
         tef: tefObj,
         emitir_fiscal: emitirFiscal,
-        fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal'
+        fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal',
+        cpf_cnpj_nota: cpfConfirmacao || null
     };
     if (typeof getTerminalRequestData === 'function') {
         body = getTerminalRequestData(body);
@@ -2812,26 +2840,27 @@ async function processarPagamentoTEF(tipo, valor, parcelas = 1, opcoes = {}) {
 
         showNotification(ehPixTef ? 'PIX TEF aprovado.' : 'Pagamento TEF aprovado.', 'success');
 
+        // TEF-IMPRESSÃO-01 — arma sequência lojista→portador→DANFE na impressora do PDV.
+        // Não usa ESC/POS USB separado; DANFE só após NFC-e (quando fiscal).
         try {
             const txPrintId = data.transacao_id || data.transacaoId || null;
-            if (txPrintId) {
-                await fetch(`${API_URL}/impressao/tef`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${localStorage.getItem('token') || ''}`
-                    },
-                    body: JSON.stringify({
-                        transacaoId: Number(txPrintId),
-                        tipo: 'todos'
-                    })
+            const Cont = window.ImpressaoContinuaTefDanfe;
+            if (txPrintId && Cont && typeof Cont.armarAposTef === 'function') {
+                const aguardarDanfe = opcoes.emitir_fiscal === true
+                    || opcoes.emitirFiscal === true
+                    || window.pdvEmitirFiscalNaVenda === true
+                    || String(opcoes.fluxo_venda || '').toLowerCase() === 'fiscal';
+                const arm = await Cont.armarAposTef({
+                    vendaId: vendaIdValido ? vendaId : (opcoes.venda_id || opcoes.vendaId || null),
+                    transacaoId: Number(txPrintId),
+                    aguardarDanfe
                 });
-                console.log('Comprovante TEF enviado para impressão (vinculado à TX).');
-            } else {
+                console.log('[IMPRESSAO-CONTINUA] pós-TEF', arm && arm.codigo);
+            } else if (!txPrintId) {
                 console.warn('Impressão TEF omitida: transacaoId ausente após aprovação.');
             }
         } catch (printError) {
-            console.error('Erro impressão TEF:', printError);
+            console.error('Erro impressão contínua TEF:', printError);
         }
 
         return data;
@@ -3761,18 +3790,26 @@ function fiscalAutorizadaParaImpressao(fiscal) {
 function processarFiscalPosPagamentoPosVenda(vendaId, resultado) {
     pagamentoFiscalAtual = null;
     const fiscal = resultado?.fiscal;
+    const Cont = window.ImpressaoContinuaTefDanfe;
 
     if (fiscal?.status === 'sem_itens_fiscais') {
         showNotification(
             fiscal.message || 'Venda sem itens fiscais. NFC-e não necessária.',
             'info'
         );
+        if (Cont && typeof Cont.aposSemDanfeAutorizado === 'function') {
+            Cont.aposSemDanfeAutorizado({ vendaId }).catch(() => {});
+        }
         return;
     }
 
     if (fiscal?.success === false) {
         showNotification(fiscal.message || 'Erro ao emitir NFC-e.', 'danger');
         mostrarModalErroNFCe(vendaId, fiscal.message || 'NFC-e não autorizada.');
+        // TEF-IMPRESSÃO-01 — sem DANFE autorizado: imprime só vias TEF pendentes.
+        if (Cont && typeof Cont.aposSemDanfeAutorizado === 'function') {
+            Cont.aposSemDanfeAutorizado({ vendaId }).catch(() => {});
+        }
         return;
     }
 
@@ -4291,6 +4328,7 @@ function inicializarPDV() {
         aplicarUiVendaRestauradaPdv();
         atualizarCarrinho();
     }
+    // DESTAXA-CPF-07 — CPF só sob solicitação do operador (F5); sem modal automático.
     // COR-02: rehidrata proteção multi-TEF após F5/reentrada (hint + backend).
     // Depois oferece continuar venda em recebimento (queda de energia / reinício).
     Promise.resolve()
@@ -5645,6 +5683,15 @@ function bindEventosPDV() {
             } else {
                 showNotification('Nenhum item para alterar quantidade.', 'warning');
             }
+        }
+        // DESTAXA-CPF-07 — F5 estava livre no PDV; atalho de CPF do consumidor.
+        if (e.key === 'F5') {
+            e.preventDefault();
+            e.stopPropagation();
+            if (pdvModalRecebimentoOuTefAberto()) return;
+            if (document.querySelector('.modal.show')) return;
+            void solicitarCpfConsumidorManualPdv();
+            return;
         }
         // Com modal de recebimento aberto, F7/F8 do shell não devem disparar.
         if (e.key === 'F7') {
@@ -8463,6 +8510,428 @@ function validarCpfCnpjNota(valor) {
     return doc.length === 11 || doc.length === 14;
 }
 
+/**
+ * DESTAXA-CPF-04 — CPF único do consumidor (PinPad ou Teclado → vendas.cpf_cnpj_nota).
+ * Alias PinPad (__pdvCpfPinpadIdentificacao) mantido por compatibilidade CPF-02.
+ */
+function calcularDigitoVerificadorCpfPdv(base, pesos) {
+    let soma = 0;
+    for (let i = 0; i < pesos.length; i += 1) {
+        soma += Number(base.charAt(i)) * pesos[i];
+    }
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+}
+
+function validarCpfComDigitosVerificadoresPdv(valor) {
+    const cpf = limparCpfCnpj(valor);
+    if (cpf.length !== 11) return false;
+    if (/^(\d)\1{10}$/.test(cpf)) return false;
+    const d1 = calcularDigitoVerificadorCpfPdv(cpf.slice(0, 9), [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+    const d2 = calcularDigitoVerificadorCpfPdv(cpf.slice(0, 9) + String(d1), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+    return cpf === cpf.slice(0, 9) + String(d1) + String(d2);
+}
+
+function limparCpfConsumidorVendaPdv() {
+    window.__pdvCpfConsumidorVenda = null;
+    window.__pdvCpfPinpadIdentificacao = null;
+    const el = document.getElementById('pdvCpfConsumidorBox') || document.getElementById('pdvCpfPinpadBox');
+    if (el) el.style.display = 'none';
+    const txt = document.getElementById('pdvCpfConsumidorTexto') || document.getElementById('pdvCpfPinpadTexto');
+    if (txt) txt.textContent = '';
+    try { persistirVendaAbertaPdv(); } catch (_) { /* ignore */ }
+}
+
+function limparCpfPinpadVendaPdv() {
+    limparCpfConsumidorVendaPdv();
+}
+
+function obterCpfConsumidorVendaPdv() {
+    const digitos = limparCpfCnpj(
+        window.__pdvCpfConsumidorVenda || window.__pdvCpfPinpadIdentificacao
+    );
+    return digitos.length === 11 && validarCpfComDigitosVerificadoresPdv(digitos) ? digitos : null;
+}
+
+function obterCpfPinpadVendaPdv() {
+    return obterCpfConsumidorVendaPdv();
+}
+
+function atualizarBadgeCpfConsumidorPdv(digitos) {
+    let box = document.getElementById('pdvCpfConsumidorBox') || document.getElementById('pdvCpfPinpadBox');
+    if (!box) {
+        // Visível no painel direito (antes de FINALIZAR) — não ancorar em #pdvClienteBox (display:none).
+        const ancora = document.getElementById('btnFinalizarVendaPdv')
+            || document.querySelector('.total-pdv')
+            || document.querySelector('aside')
+            || document.body;
+        box = document.createElement('div');
+        box.id = 'pdvCpfConsumidorBox';
+        box.className = 'linha-resumo mt-2 mb-2 px-2 py-2 border rounded bg-light';
+        box.setAttribute('role', 'status');
+        box.innerHTML = '<span class="me-1">CPF na nota:</span>'
+            + '<strong id="pdvCpfConsumidorTexto" class="me-2"></strong>'
+            + '<button type="button" class="btn btn-link btn-sm p-0 ms-1" id="btnEditarCpfConsumidorPdv">Alterar</button> '
+            + '<button type="button" class="btn btn-link btn-sm p-0 text-danger" id="btnRemoverCpfConsumidorPdv">Remover</button>';
+        if (ancora && ancora.parentNode && ancora.id === 'btnFinalizarVendaPdv') {
+            ancora.parentNode.insertBefore(box, ancora);
+        } else if (ancora && ancora.parentNode && ancora.classList.contains('total-pdv')) {
+            ancora.parentNode.insertBefore(box, ancora.nextSibling);
+        } else if (ancora) {
+            ancora.appendChild(box);
+        }
+    }
+    box.style.display = '';
+    const txt = document.getElementById('pdvCpfConsumidorTexto') || document.getElementById('pdvCpfPinpadTexto');
+    if (txt) {
+        txt.textContent = digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+    }
+    const btnEdit = document.getElementById('btnEditarCpfConsumidorPdv');
+    const btnRem = document.getElementById('btnRemoverCpfConsumidorPdv');
+    if (btnEdit) {
+        btnEdit.onclick = () => { void solicitarCpfConsumidorManualPdv({ forcar: true }); };
+    }
+    if (btnRem) {
+        btnRem.onclick = () => {
+            limparCpfConsumidorVendaPdv();
+            showNotification('CPF removido da venda.', 'info');
+        };
+    }
+}
+
+function associarCpfConsumidorVendaPdv(cpf) {
+    const digitos = limparCpfCnpj(cpf);
+    if (!validarCpfComDigitosVerificadoresPdv(digitos)) return false;
+    window.__pdvCpfConsumidorVenda = digitos;
+    window.__pdvCpfPinpadIdentificacao = digitos;
+    atualizarBadgeCpfConsumidorPdv(digitos);
+    try { persistirVendaAbertaPdv(); } catch (_) { /* ignore */ }
+    return true;
+}
+
+function associarCpfPinpadVendaPdv(cpf) {
+    return associarCpfConsumidorVendaPdv(cpf);
+}
+
+async function carregarConfigCpfConsumidorPdv() {
+    if (window.__pdvCpfConsumidorConfigCache
+        && (Date.now() - Number(window.__pdvCpfConsumidorConfigCache.ts || 0)) < 30000) {
+        return window.__pdvCpfConsumidorConfigCache.data;
+    }
+    try {
+        const response = await fetch(`${API_URL}/configuracoes/pdv_solicitar_cpf_consumidor`, {
+            headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}` }
+        });
+        const data = await response.json().catch(() => ({}));
+        const cfg = {
+            solicitar: data && data.solicitar === true,
+            modalidade: data && data.modalidade === 'TECLADO' ? 'TECLADO' : 'PINPAD'
+        };
+        window.__pdvCpfConsumidorConfigCache = { ts: Date.now(), data: cfg };
+        return cfg;
+    } catch (_) {
+        return { solicitar: false, modalidade: 'PINPAD' };
+    }
+}
+
+function mostrarModalColetaCpfTecladoPdv(fecharOferta) {
+    if (document.getElementById('cpfTecladoModal')) return;
+    $('#modal-container').append(`
+        <div class="modal fade" id="cpfTecladoModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-sm modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header bg-secondary text-white">
+                        <h5 class="modal-title mb-0">CPF do consumidor</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <label class="form-label">Digite o CPF</label>
+                        <input type="text" id="cpfTecladoInput" class="form-control" maxlength="14" autocomplete="off">
+                        <small class="text-muted d-block mt-2">11 dígitos com validação. Pode dispensar.</small>
+                        <div class="d-grid gap-2 mt-3">
+                            <button type="button" class="btn btn-primary" id="btnCpfTecladoConfirmar">Confirmar</button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnCpfTecladoDispensar">Dispensar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `);
+    const modalEl = document.getElementById('cpfTecladoModal');
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+    const fechar = () => {
+        modal.hide();
+        setTimeout(() => { try { modalEl.remove(); } catch (_) { /* ignore */ } }, 300);
+        if (typeof fecharOferta === 'function') fecharOferta();
+    };
+    $('#cpfTecladoInput').trigger('focus');
+    $('#btnCpfTecladoDispensar').off('click').on('click', () => {
+        limparCpfConsumidorVendaPdv();
+        fechar();
+        focarCampoCodigo({ limpar: true });
+    });
+    $('#btnCpfTecladoConfirmar').off('click').on('click', () => {
+        const raw = $('#cpfTecladoInput').val();
+        if (!validarCpfComDigitosVerificadoresPdv(raw)) {
+            showNotification('CPF inválido. Informe 11 dígitos válidos.', 'warning');
+            $('#cpfTecladoInput').trigger('focus');
+            return;
+        }
+        associarCpfConsumidorVendaPdv(raw);
+        showNotification('CPF informado.', 'success');
+        fechar();
+        focarCampoCodigo({ limpar: true });
+    });
+}
+
+/**
+ * DESTAXA-CPF-07 — acionamento manual (F5 / Alterar).
+ * Usa a modalidade da config do proprietário, sem confirmação intermediária.
+ */
+async function solicitarCpfConsumidorManualPdv(opcoes = {}) {
+    if (pdvModalRecebimentoOuTefAberto && pdvModalRecebimentoOuTefAberto()) return;
+    if (!opcoes.forcar && document.querySelector('.modal.show')) return;
+
+    window.__pdvCpfConsumidorConfigCache = null;
+    const cfg = await carregarConfigCpfConsumidorPdv();
+    if (!cfg || cfg.solicitar !== true) {
+        showNotification('Identificação de CPF do consumidor está desabilitada.', 'info');
+        return;
+    }
+    if (cfg.modalidade === 'TECLADO') {
+        mostrarModalColetaCpfTecladoPdv();
+        return;
+    }
+    await coletarCpfPinpadComConfirmacaoPdv();
+}
+
+function formatarCpfExibicaoPdv(digitos) {
+    const d = String(digitos || '').replace(/\D/g, '');
+    if (d.length !== 11) return d;
+    return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+}
+
+/**
+ * Fecha modal Bootstrap sem remover o DOM no meio da animação
+ * (evita classList null em _hideModal / _isAnimated).
+ */
+function fecharModalBootstrapSeguroPdv(modalEl, instancia) {
+    return new Promise((resolve) => {
+        let concluido = false;
+        const finalizar = () => {
+            if (concluido) return;
+            concluido = true;
+            try {
+                const inst = instancia || (window.bootstrap && bootstrap.Modal.getInstance(modalEl));
+                if (inst) {
+                    try { inst.dispose(); } catch (_) { /* ignore */ }
+                }
+            } catch (_) { /* ignore */ }
+            try { if (modalEl && modalEl.parentNode) modalEl.remove(); } catch (_) { /* ignore */ }
+            try {
+                if (!document.querySelector('.modal.show')) {
+                    document.querySelectorAll('.modal-backdrop').forEach((b) => {
+                        try { b.remove(); } catch (_) { /* ignore */ }
+                    });
+                    document.body.classList.remove('modal-open');
+                    document.body.style.removeProperty('padding-right');
+                    document.body.style.removeProperty('overflow');
+                }
+            } catch (_) { /* ignore */ }
+            resolve();
+        };
+
+        if (!modalEl) {
+            finalizar();
+            return;
+        }
+
+        const aindaVisivel = modalEl.classList.contains('show')
+            || modalEl.classList.contains('showing');
+        if (!aindaVisivel) {
+            finalizar();
+            return;
+        }
+
+        modalEl.addEventListener('hidden.bs.modal', finalizar, { once: true });
+        try {
+            const inst = instancia || (window.bootstrap && bootstrap.Modal.getInstance(modalEl));
+            if (inst) inst.hide();
+            else finalizar();
+        } catch (_) {
+            finalizar();
+        }
+        setTimeout(finalizar, 600);
+    });
+}
+
+/**
+ * Coleta PinPad (CPF-02) e só associa após CONFIRMAR no computador.
+ * Não inventa confirmação na DLL/PinPad.
+ */
+async function coletarCpfPinpadComConfirmacaoPdv() {
+    // Limpa leftovers de tentativa anterior (evita early-return e race Bootstrap).
+    const leftoverAguardando = document.getElementById('cpfPinpadAguardandoModal');
+    const leftoverConfirm = document.getElementById('cpfPinpadConfirmacaoModal');
+    if (leftoverAguardando) {
+        await fecharModalBootstrapSeguroPdv(
+            leftoverAguardando,
+            window.bootstrap && bootstrap.Modal.getInstance(leftoverAguardando)
+        );
+    }
+    if (leftoverConfirm) {
+        await fecharModalBootstrapSeguroPdv(
+            leftoverConfirm,
+            window.bootstrap && bootstrap.Modal.getInstance(leftoverConfirm)
+        );
+    }
+
+    $('#modal-container').append(`
+        <div class="modal fade" id="cpfPinpadAguardandoModal" tabindex="-1" aria-hidden="true"
+             data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog modal-sm modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-body text-center py-4">
+                        <div class="spinner-border text-primary mb-3" role="status"></div>
+                        <p class="mb-0">Aguardando CPF no PinPad…</p>
+                        <small class="text-muted">Operação CPF · sem cobrança</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `);
+    const aguardandoEl = document.getElementById('cpfPinpadAguardandoModal');
+    const aguardando = new bootstrap.Modal(aguardandoEl);
+    aguardando.show();
+
+    try {
+        const response = await fetch(`${API_URL}/tef/cpf/coletar-pinpad`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${localStorage.getItem('token') || ''}`
+            },
+            body: JSON.stringify({ origem: 'pdv_f5_operador' })
+        });
+        const data = await response.json().catch(() => ({}));
+        await fecharModalBootstrapSeguroPdv(aguardandoEl, aguardando);
+
+        if (data && data.sucesso === true && data.cpf) {
+            const digitos = limparCpfCnpj(data.cpf);
+            if (!validarCpfComDigitosVerificadoresPdv(digitos)) {
+                showNotification('CPF retornado pelo PinPad é inválido.', 'warning');
+                focarCampoCodigo({ limpar: true });
+                return;
+            }
+            // Não associa antes da confirmação do operador.
+            await mostrarModalConfirmacaoCpfPinpadPdv(digitos);
+            return;
+        }
+        const msg = (data && (data.mensagem || data.error))
+            || 'Não foi possível coletar o CPF no PinPad.';
+        showNotification(msg, 'warning');
+        focarCampoCodigo({ limpar: true });
+    } catch (_) {
+        await fecharModalBootstrapSeguroPdv(aguardandoEl, aguardando);
+        showNotification('Falha de comunicação na coleta CPF PinPad.', 'danger');
+        focarCampoCodigo({ limpar: true });
+    }
+}
+
+async function mostrarModalConfirmacaoCpfPinpadPdv(digitos) {
+    const existente = document.getElementById('cpfPinpadConfirmacaoModal');
+    if (existente) {
+        await fecharModalBootstrapSeguroPdv(
+            existente,
+            window.bootstrap && bootstrap.Modal.getInstance(existente)
+        );
+    }
+    const formatado = formatarCpfExibicaoPdv(digitos);
+
+    $('#modal-container').append(`
+        <div class="modal fade" id="cpfPinpadConfirmacaoModal" tabindex="-1" aria-hidden="true"
+             data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog modal-sm modal-dialog-centered">
+                <div class="modal-content border-0 shadow">
+                    <div class="modal-header bg-secondary text-white">
+                        <h5 class="modal-title mb-0">Confirmar CPF</h5>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">O CPF está correto?</p>
+                        <p class="fs-5 text-center fw-semibold mb-3" id="cpfPinpadConfirmacaoValor">${formatado}</p>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary" id="btnCpfPinpadConfirmar">Confirmar</button>
+                            <button type="button" class="btn btn-outline-primary" id="btnCpfPinpadCorrigir">Corrigir</button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnCpfPinpadCancelar">Cancelar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `);
+
+    const modalEl = document.getElementById('cpfPinpadConfirmacaoModal');
+    const modal = new bootstrap.Modal(modalEl);
+    modal.show();
+
+    const fechar = () => fecharModalBootstrapSeguroPdv(modalEl, modal);
+
+    $('#btnCpfPinpadConfirmar').off('click').on('click', async () => {
+        if (!associarCpfConsumidorVendaPdv(digitos)) {
+            showNotification('CPF inválido. Não foi associado à venda.', 'warning');
+            await fechar();
+            focarCampoCodigo({ limpar: true });
+            return;
+        }
+        showNotification('CPF confirmado e associado à venda.', 'success');
+        await fechar();
+        focarCampoCodigo({ limpar: true });
+    });
+
+    $('#btnCpfPinpadCorrigir').off('click').on('click', async () => {
+        await fechar();
+        void coletarCpfPinpadComConfirmacaoPdv();
+    });
+
+    $('#btnCpfPinpadCancelar').off('click').on('click', async () => {
+        // Descarta o CPF coletado — não associa.
+        await fechar();
+        focarCampoCodigo({ limpar: true });
+        showNotification('Coleta de CPF cancelada.', 'info');
+    });
+}
+
+/** Compat CPF-04: oferta automática removida (CPF-07). */
+async function oferecerColetaCpfConsumidorSeAplicavelPdv() {
+    return;
+}
+
+function oferecerColetaCpfPinpadSeAplicavelPdv() {
+    return;
+}
+
+/** @deprecated CPF-07 — use solicitarCpfConsumidorManualPdv */
+function mostrarModalOfertaCpfPinpadPdv() {
+    void solicitarCpfConsumidorManualPdv({ forcar: true });
+}
+
+/** @deprecated CPF-07 — confirmação intermediária removida */
+function mostrarModalColetaCpfConsumidorPdv(/* opcoes = {} */) {
+    void solicitarCpfConsumidorManualPdv({ forcar: true });
+}
+
+window.obterCpfConsumidorVendaPdv = obterCpfConsumidorVendaPdv;
+window.limparCpfConsumidorVendaPdv = limparCpfConsumidorVendaPdv;
+window.associarCpfConsumidorVendaPdv = associarCpfConsumidorVendaPdv;
+window.obterCpfPinpadVendaPdv = obterCpfPinpadVendaPdv;
+window.limparCpfPinpadVendaPdv = limparCpfPinpadVendaPdv;
+window.associarCpfPinpadVendaPdv = associarCpfPinpadVendaPdv;
+window.solicitarCpfConsumidorManualPdv = solicitarCpfConsumidorManualPdv;
+window.coletarCpfPinpadComConfirmacaoPdv = coletarCpfPinpadComConfirmacaoPdv;
+window.ofertarColetaCpfPinpadPdv = oferecerColetaCpfConsumidorSeAplicavelPdv;
+window.ofertarColetaCpfConsumidorPdv = oferecerColetaCpfConsumidorSeAplicavelPdv;
+
 function abrirPagamentoMisto() {
     const totalVenda = obterTotalVendaPDV();
 
@@ -8767,6 +9236,15 @@ function mostrarModalCpfCnpjNota() {
     }
 
     pdvEmitirFiscalNaVenda = true;
+
+    // DESTAXA-CPF-04 — se CPF já informado no início, não perguntar de novo.
+    const cpfJaInformado = typeof obterCpfConsumidorVendaPdv === 'function'
+        ? obterCpfConsumidorVendaPdv()
+        : null;
+    if (cpfJaInformado) {
+        executarFinalizacaoVenda(true, cpfJaInformado, formaPagamentoSelecionadaPDV);
+        return;
+    }
 
     $('#modal-container').html(`
         <div class="modal fade" id="cpfCnpjNotaModal" tabindex="-1" aria-hidden="true">
@@ -9119,7 +9597,24 @@ async function executarFinalizacaoVenda(emitirFiscal = false, cpfCnpjNota = null
 
     const deveEmitirFiscal = emitirFiscal && totalFiscal > 0;
     dados.emitir_fiscal = deveEmitirFiscal;
-    dados.cpf_cnpj_nota = deveEmitirFiscal ? cpfCnpjNota : null;
+    // DESTAXA-CPF-04 — campo fiscal único: sessão (início) ou modal; sem sobrescrita silenciosa.
+    const cpfSessao = typeof obterCpfConsumidorVendaPdv === 'function'
+        ? obterCpfConsumidorVendaPdv()
+        : null;
+    const cpfModalLimpo = limparCpfCnpj(cpfCnpjNota);
+    if (cpfSessao && cpfModalLimpo && cpfSessao !== cpfModalLimpo) {
+        vendaEmProcessamento = false;
+        showNotification(
+            'CPF da venda e do modal fiscal divergem. Corrija ou remova um deles.',
+            'warning'
+        );
+        return;
+    }
+    // CPF sessão (11) ou modal (CPF/CNPJ). Campo único vendas.cpf_cnpj_nota.
+    const cpfUnico = cpfSessao || (cpfModalLimpo.length === 11 || cpfModalLimpo.length === 14
+        ? cpfModalLimpo
+        : null);
+    dados.cpf_cnpj_nota = cpfUnico;
 
     if (emitirFiscal && totalFiscal === 0 && totalNaoFiscal > 0) {
         showNotification('Venda sem itens fiscais. NFC-e não será emitida.', 'info');
@@ -9708,6 +10203,8 @@ function finalizarPosVenda() {
     if (typeof loadVendas === 'function' && typeof currentPage !== 'undefined' && currentPage === 'vendas') {
         loadVendas();
     }
+
+    // DESTAXA-CPF-07 — nova venda não oferece CPF automaticamente (use F5).
 }
 
 async function cancelarVendaAtual() {
@@ -11976,6 +12473,11 @@ async function montarPayloadVendaAguardandoTefSequencialPdv() {
         ? aplicarDistribuicaoFiscalNosItensPdv(itensComerciais, distribuicao.itens)
         : itensComerciais;
 
+    // DESTAXA-CPF-12 — mesmo campo fiscal do unitário (PinPad/Teclado → vendas.cpf_cnpj_nota).
+    const cpfSequencial = typeof obterCpfConsumidorVendaPdv === 'function'
+        ? obterCpfConsumidorVendaPdv()
+        : (window.__pdvCpfConsumidorVenda || null);
+
     return {
         cliente_id: clienteId,
         cliente_nome: clienteSelecionado?.nome || null,
@@ -11989,6 +12491,7 @@ async function montarPayloadVendaAguardandoTefSequencialPdv() {
         fluxo_venda: emitirFiscal ? 'fiscal' : 'nao_fiscal',
         origem: 'PDV',
         contrato_recebimento: 'SEQ_02_PAGAMENTO_SEQUENCIAL_PDV',
+        cpf_cnpj_nota: cpfSequencial || null,
         pagamentos: pagamentosParaPrecalculo,
         itens
     };

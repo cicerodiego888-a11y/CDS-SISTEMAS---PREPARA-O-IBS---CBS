@@ -554,6 +554,7 @@ class DestaxaNativeBridge {
 
   limparTransacaoDestaxa() {
     this._orquestrador.reset();
+    this._orquestrador.limparCapabilityCpfColeta();
     this._mockTransacaoDriver = null;
     this._orquestrador.definirDriver(null);
     this._orquestrador.definirPermissaoTransacaoReal(false);
@@ -565,6 +566,141 @@ class DestaxaNativeBridge {
 
   getOrquestradorTransacao() {
     return this._orquestrador;
+  }
+
+  /**
+   * DESTAXA-CPF-11 — arma driver nativo exclusivamente para coleta CPF administrativa.
+   * Não seta _permitirTransacaoReal; não autoriza CRT/PIX; não desliga gate financeiro.
+   * Exige identidade cpf-coleta:*; capability tipada no orquestrador.
+   */
+  habilitarColetaCpfAdministrativa(opcoes = {}) {
+    const {
+      ehIdentidadeCpfColeta,
+      mintCapabilityIdCpfColeta,
+      INTENT_PURPOSE_CPF_COLETA
+    } = require('../tefNativeHostIntentCpf');
+    const { OPERACOES_COLETA_PERMITIDAS } = require('./destaxaConstantes');
+
+    const transactionId = opcoes && opcoes.transactionId != null
+      ? String(opcoes.transactionId).trim()
+      : '';
+    if (!ehIdentidadeCpfColeta(transactionId)) {
+      return {
+        sucesso: false,
+        codigo: 'DESTAXA_CPF_IDENTIDADE_INVALIDA',
+        mensagem: 'ENABLE_CPF_COLETA exige transactionId cpf-coleta:*'
+      };
+    }
+    if (!OPERACOES_COLETA_PERMITIDAS.includes('CPF')) {
+      return {
+        sucesso: false,
+        codigo: 'DESTAXA_CPF_OPERACAO_NAO_PERMITIDA',
+        mensagem: 'CPF fora de OPERACOES_COLETA_PERMITIDAS'
+      };
+    }
+
+    const capabilityId = opcoes && opcoes.capabilityId
+      ? String(opcoes.capabilityId).trim()
+      : mintCapabilityIdCpfColeta();
+
+    // Teste/homologação isolada: driver mock ou driver pré-instalado (sem DLL).
+    const driverExistente = this._orquestrador && this._orquestrador._driver;
+    const mockJaInstalado = Boolean(this._mockTransacaoDriver)
+      || (driverExistente && driverExistente.nome !== 'native');
+    const reutilizarDriver = opcoes.permitirDriverExistente === true && Boolean(driverExistente);
+
+    if (!mockJaInstalado && !reutilizarDriver) {
+      if (!this._dllLoaded || !this._exportsValid || !this._clientInitialized) {
+        return {
+          sucesso: false,
+          codigo: ERROS.DESTAXA_CLIENT_INIT_FAILED,
+          mensagem: 'DLL/Client Destaxa não inicializados — coleta CPF nativa não armada'
+        };
+      }
+      this._mockTransacaoDriver = null;
+      this._orquestrador.definirDriver(criarDriverTransacaoNativo(this._nativo.exports));
+    }
+
+    // Nunca promover a ENABLE_REAL financeiro.
+    const instalacao = this._orquestrador.definirCapabilityCpfColeta({
+      transactionId,
+      capabilityId
+    });
+    if (!instalacao.ok) {
+      if (!this._orquestrador.temPermissaoTransacaoReal()
+        && this._orquestrador._driverNativo
+        && this._orquestrador._driverNativo()) {
+        this._orquestrador.definirDriver(null);
+      }
+      return {
+        sucesso: false,
+        codigo: instalacao.codigo || 'DESTAXA_CPF_CAPABILITY_INVALIDA',
+        mensagem: instalacao.mensagem || 'Falha ao instalar capability CPF'
+      };
+    }
+
+    destaxaLogger.registrar('transacao.cpf_coleta.driver.habilitado', {
+      dllPath: this._dllPath,
+      transactionId,
+      capabilityId,
+      purpose: INTENT_PURPOSE_CPF_COLETA,
+      permitirTransacaoReal: this._orquestrador.temPermissaoTransacaoReal() === true
+    });
+    return {
+      sucesso: true,
+      modo: 'cpf_coleta',
+      transactionId,
+      capabilityId,
+      purpose: INTENT_PURPOSE_CPF_COLETA,
+      permitirTransacaoReal: false
+    };
+  }
+
+  /**
+   * DESTAXA-CPF-11 — remove capability CPF. Se não houver ENABLE_REAL financeiro ativo,
+   * remove também o driver nativo instalado só para coleta.
+   */
+  desarmarColetaCpfAdministrativa(opcoes = {}) {
+    const cap = this._orquestrador.obterCapabilityCpfColeta();
+    if (!cap) {
+      return { sucesso: true, jaLimpo: true };
+    }
+    const transactionId = opcoes && opcoes.transactionId != null
+      ? String(opcoes.transactionId).trim()
+      : '';
+    if (transactionId && String(cap.transactionId) !== transactionId) {
+      return {
+        sucesso: false,
+        codigo: 'DESTAXA_CPF_CAPABILITY_MISMATCH',
+        mensagem: 'DISARM_CPF_COLETA: identidade não corresponde à capability ativa'
+      };
+    }
+    const capabilityId = opcoes && opcoes.capabilityId != null
+      ? String(opcoes.capabilityId).trim()
+      : '';
+    if (capabilityId && String(cap.capabilityId) !== capabilityId) {
+      return {
+        sucesso: false,
+        codigo: 'DESTAXA_CPF_CAPABILITY_MISMATCH',
+        mensagem: 'DISARM_CPF_COLETA: capabilityId não corresponde'
+      };
+    }
+
+    this._orquestrador.limparCapabilityCpfColeta();
+    if (!this._orquestrador.temPermissaoTransacaoReal()
+      && this._orquestrador._driver
+      && this._orquestrador._driver.nome === 'native') {
+      this._orquestrador.definirDriver(null);
+    }
+    destaxaLogger.registrar('transacao.cpf_coleta.driver.desarmado', {
+      transactionId: cap.transactionId,
+      capabilityId: cap.capabilityId
+    });
+    return {
+      sucesso: true,
+      transactionId: cap.transactionId,
+      capabilityId: cap.capabilityId
+    };
   }
 
   /**
@@ -663,6 +799,7 @@ class DestaxaNativeBridge {
   unload() {
     this.limparTransacaoDestaxa();
     try {
+      this._orquestrador.limparCapabilityCpfColeta();
       this._orquestrador.definirPermitExcepcional(null);
       this._orquestrador.definirPermissaoTransacaoReal(false);
     } catch (_) { /* ignore */ }

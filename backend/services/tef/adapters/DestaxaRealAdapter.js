@@ -23,6 +23,7 @@ const {
   ERROS,
   OPERACOES,
   OPERACOES_REAIS_PERMITIDAS,
+  OPERACOES_COLETA_PERMITIDAS,
   OPERACOES_REAIS_SUPORTADAS,
   AMBIENTE_TRANSACAO_REAL,
   ehValorHomologacaoCentavosValido,
@@ -2023,6 +2024,304 @@ class DestaxaRealAdapter extends BaseAdapter {
       resposta: despacho.resposta,
       transactionId: String(transactionId)
     };
+  }
+
+  /**
+   * DESTAXA-CPF-11 — LOAD + INIT_CLIENT antes do armamento tipado.
+   * Mesmo pré-requisito do CRT (sem gate financeiro / sem tef_transacoes).
+   */
+  async _garantirDllEClientParaColetaCpf() {
+    const bridge = this.bridge;
+    if (!bridge) {
+      return {
+        ok: false,
+        codigo: 'DESTAXA_CPF_DRIVER_AUSENTE',
+        mensagem: 'Bridge Destaxa indisponível para coleta CPF.'
+      };
+    }
+
+    if (typeof bridge.isLoaded === 'function' && !(await bridge.isLoaded())) {
+      if (typeof bridge.load !== 'function') {
+        return {
+          ok: false,
+          codigo: ERROS.DESTAXA_DLL_LOAD_FAILED,
+          mensagem: 'Bridge sem LOAD — DLL Destaxa não pode ser carregada para coleta CPF.'
+        };
+      }
+      const carga = await bridge.load();
+      if (!carga || carga.sucesso === false) {
+        return {
+          ok: false,
+          codigo: (carga && carga.codigo) || ERROS.DESTAXA_DLL_LOAD_FAILED,
+          mensagem: (carga && carga.mensagem) || 'Falha ao carregar DLL Destaxa para coleta CPF.'
+        };
+      }
+    }
+
+    let diag = typeof bridge.getDiagnostics === 'function'
+      ? await bridge.getDiagnostics()
+      : null;
+    if (diag && (diag.dllLoaded !== true || diag.exportsValid !== true)) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_EXPORT_MISSING,
+        mensagem: 'DLL Destaxa sem exports válidos para coleta CPF.'
+      };
+    }
+
+    if (!diag || diag.clientInitialized !== true) {
+      if (typeof bridge.iniciarClient !== 'function') {
+        return {
+          ok: false,
+          codigo: ERROS.DESTAXA_CLIENT_INIT_FAILED,
+          mensagem: 'Bridge sem INIT_CLIENT — Client Destaxa não inicializado para coleta CPF.'
+        };
+      }
+      const client = await bridge.iniciarClient(this.config);
+      if (!client || client.sucesso !== true) {
+        return {
+          ok: false,
+          codigo: (client && (client.codigo || client.codigoDestaxa)) || ERROS.DESTAXA_CLIENT_INIT_FAILED,
+          mensagem: (client && client.mensagem)
+            || 'iniciaClientDestaxa falhou — coleta CPF nativa não armada.'
+        };
+      }
+      diag = typeof bridge.getDiagnostics === 'function'
+        ? await bridge.getDiagnostics()
+        : diag;
+    }
+
+    const codigoClient = diag && (diag.clientResultCode || diag.codigoDestaxa) != null
+      ? String(diag.clientResultCode || diag.codigoDestaxa)
+      : null;
+    const clientOk = diag
+      && diag.clientInitialized === true
+      && (diag.estado == null || diag.estado === ESTADOS.CLIENT_INITIALIZED)
+      && (codigoClient == null || codigoClient === CODIGO_CLIENT_OK);
+
+    if (!clientOk) {
+      return {
+        ok: false,
+        codigo: ERROS.DESTAXA_CLIENT_INIT_FAILED,
+        mensagem: `DLL/Client Destaxa não inicializados — coleta CPF nativa não armada`
+          + (codigoClient ? ` (client=${codigoClient})` : '')
+      };
+    }
+
+    return { ok: true, diagnostico: diag };
+  }
+
+  /**
+   * DESTAXA-CPF-11 — arma driver nativo tipado para coleta CPF (via Host ou in-process).
+   * Não chama ENABLE_REAL; não aceita identity/purpose do renderer como autoridade.
+   */
+  async habilitarColetaCpfAdministrativa(opcoes = {}) {
+    const bridge = this.bridge;
+    if (!bridge || typeof bridge.habilitarColetaCpfAdministrativa !== 'function') {
+      return {
+        sucesso: false,
+        codigo: 'DESTAXA_CPF_ARMAMENTO_AUSENTE',
+        mensagem: 'Bridge Destaxa sem habilitarColetaCpfAdministrativa'
+      };
+    }
+    return bridge.habilitarColetaCpfAdministrativa({
+      transactionId: opcoes.transactionId,
+      capabilityId: opcoes.capabilityId,
+      permitirDriverExistente: opcoes.permitirDriverExistente === true
+    });
+  }
+
+  async desarmarColetaCpfAdministrativa(opcoes = {}) {
+    const bridge = this.bridge;
+    if (!bridge || typeof bridge.desarmarColetaCpfAdministrativa !== 'function') {
+      return { sucesso: true, jaLimpo: true };
+    }
+    return bridge.desarmarColetaCpfAdministrativa({
+      transactionId: opcoes.transactionId,
+      capabilityId: opcoes.capabilityId
+    });
+  }
+
+  /**
+   * DESTAXA-CPF-02/11 — coleta CPF PinPad (Novo Fluxo §6).
+   * Não é pagamento: não grava tef_transacoes, não gera NSU financeiro, sem CPFC+.
+   * Armamento tipado ENABLE_CPF_COLETA sob intent Main; limpa em finally.
+   */
+  async coletarCpfPinpad(opcoes = {}) {
+    const { executarCicloCpf } = require('../destaxa/destaxaCpfCicloOrquestracao');
+    const { CONTRATO_CPF_DESTAXA } = require('../destaxa/destaxaCpfContrato');
+    const { parseParametrosDestaxa } = require('../destaxa/destaxaProtocolo');
+    const { mintCapabilityIdCpfColeta } = require('../tefNativeHostIntentCpf');
+
+    if (!OPERACOES_COLETA_PERMITIDAS.includes(OPERACOES.CPF)) {
+      return {
+        sucesso: false,
+        cpf: null,
+        codigo: 'DESTAXA_CPF_OPERACAO_NAO_PERMITIDA',
+        mensagem: 'CPF não está na allowlist de coleta.',
+        financialState: 'UNCHANGED',
+        geraNsuFinanceiro: false,
+        geraPagamento: false,
+        dllChamada: false
+      };
+    }
+
+    const permitirSimulacao = opcoes.permitirSimulacao === true;
+    const permitirExecucaoReal = opcoes.permitirExecucaoReal === true
+      || transacaoRealHabilitada()
+      || homologacaoDiaHabilitada();
+
+    const identidadeCpf = opcoes.transactionId != null
+      ? String(opcoes.transactionId)
+      : (opcoes.identidadeCpfColeta != null ? String(opcoes.identidadeCpfColeta) : null);
+    const capabilityId = opcoes.capabilityId
+      ? String(opcoes.capabilityId)
+      : mintCapabilityIdCpfColeta();
+
+    let armado = false;
+    try {
+      // DESTAXA-CPF-11 — LOAD+INIT_CLIENT, depois armamento tipado (exceto simulação / driver injetado).
+      if (!permitirSimulacao && !opcoes.driver
+        && typeof this.habilitarColetaCpfAdministrativa === 'function') {
+        const prep = await this._garantirDllEClientParaColetaCpf();
+        if (!prep.ok) {
+          return {
+            sucesso: false,
+            cpf: null,
+            codigo: prep.codigo || ERROS.DESTAXA_CLIENT_INIT_FAILED,
+            mensagem: prep.mensagem
+              || 'DLL/Client Destaxa não inicializados — coleta CPF nativa não armada',
+            financialState: 'UNCHANGED',
+            geraNsuFinanceiro: false,
+            geraPagamento: false,
+            dllChamada: false,
+            identidadeCpfColeta: identidadeCpf,
+            capabilityId
+          };
+        }
+
+        const arm = await this.habilitarColetaCpfAdministrativa({
+          transactionId: identidadeCpf,
+          capabilityId,
+          permitirDriverExistente: opcoes.permitirDriverExistente === true
+        });
+        if (!arm || arm.sucesso !== true) {
+          return {
+            sucesso: false,
+            cpf: null,
+            codigo: (arm && arm.codigo) || 'DESTAXA_CPF_ARMAMENTO_RECUSADO',
+            mensagem: (arm && arm.mensagem)
+              || 'Armamento tipado de coleta CPF recusado.',
+            financialState: 'UNCHANGED',
+            geraNsuFinanceiro: false,
+            geraPagamento: false,
+            dllChamada: false,
+            identidadeCpfColeta: identidadeCpf,
+            capabilityId
+          };
+        }
+        armado = true;
+      }
+
+      let driver = opcoes.driver || null;
+      if (!driver && !permitirSimulacao) {
+        const bridge = this.bridge;
+        if (!bridge || typeof bridge.iniciarTransacaoDestaxa !== 'function') {
+          return {
+            sucesso: false,
+            cpf: null,
+            codigo: 'DESTAXA_CPF_DRIVER_AUSENTE',
+            mensagem: 'Bridge Destaxa indisponível para coleta CPF.',
+            financialState: 'UNCHANGED',
+            geraNsuFinanceiro: false,
+            geraPagamento: false,
+            dllChamada: false
+          };
+        }
+        driver = {
+          tipo: 'destaxa_bridge_cpf',
+          nativeHost: true,
+          identidadeCpfColeta: identidadeCpf,
+          async iniciaTransacaoDestaxa({ operacao, entrada, campos }) {
+            const mapa = campos && typeof campos === 'object' && Object.keys(campos).length
+              ? campos
+              : parseParametrosDestaxa(entrada || '');
+            const r = await bridge.iniciarTransacaoDestaxa(
+              operacao || OPERACOES.CPF,
+              mapa && Object.keys(mapa).length ? mapa : { coleta_pinpad_formato: '1' },
+              { transactionId: identidadeCpf }
+            );
+            const codigoDll = r?.codigoDestaxa || r?.codigo || r?.resultado || null;
+            return {
+              codigo: codigoDll,
+              codigoDestaxa: codigoDll,
+              saida: r?.saida != null ? r.saida : (r?.output || ''),
+              requerContinuacao: r?.requerContinuacao === true,
+              error: r?.sucesso === false ? (r?.codigo || r?.error || null) : null,
+              mensagem: r?.mensagem || r?.descricao || null
+            };
+          },
+          async continuaTransacaoDestaxa({ entrada }) {
+            let r;
+            if (typeof bridge.continuarTransacaoDestaxaAsync === 'function') {
+              r = await bridge.continuarTransacaoDestaxaAsync(entrada || '', { transactionId: identidadeCpf });
+            } else {
+              r = await Promise.resolve(
+                bridge.continuarTransacaoDestaxa(entrada || '', { transactionId: identidadeCpf })
+              );
+            }
+            const codigoDll = r?.codigoDestaxa || r?.codigo || r?.resultado || null;
+            return {
+              codigo: codigoDll,
+              codigoDestaxa: codigoDll,
+              saida: r?.saida != null ? r.saida : (r?.output || ''),
+              requerContinuacao: r?.requerContinuacao === true,
+              mensagem: r?.mensagem || r?.descricao || null
+            };
+          },
+          async finalizaTransacaoDestaxa({ confirmacao }) {
+            const r = await Promise.resolve(
+              bridge.finalizarTransacaoDestaxa(confirmacao, { transactionId: identidadeCpf })
+            );
+            const codigoDll = r?.codigoDestaxa || r?.codigo || r?.resultado || null;
+            return {
+              codigo: codigoDll,
+              codigoDestaxa: codigoDll,
+              saida: r?.saida != null ? r.saida : (r?.output || ''),
+              mensagem: r?.mensagem || r?.descricao || null
+            };
+          }
+        };
+      }
+
+      const ciclo = await executarCicloCpf(opcoes.pedido || {}, {
+        driver,
+        permitirSimulacao,
+        permitirExecucaoReal,
+        maxContinues: opcoes.maxContinues
+      });
+
+      return {
+        ...ciclo,
+        contrato: CONTRATO_CPF_DESTAXA.fluxo,
+        dllChamada: permitirSimulacao !== true && ciclo.execucaoRealRecusada !== true,
+        pagamentoCriado: false,
+        nsuFinanceiro: null,
+        identidadeCpfColeta: identidadeCpf || opcoes.identidadeCpfColeta || opcoes.transactionId || null,
+        capabilityId: armado ? capabilityId : null,
+        geraNsuFinanceiro: false,
+        geraPagamento: false
+      };
+    } finally {
+      if (armado) {
+        try {
+          await this.desarmarColetaCpfAdministrativa({
+            transactionId: identidadeCpf,
+            capabilityId
+          });
+        } catch (_) { /* limpeza best-effort */ }
+      }
+    }
   }
 
   /**

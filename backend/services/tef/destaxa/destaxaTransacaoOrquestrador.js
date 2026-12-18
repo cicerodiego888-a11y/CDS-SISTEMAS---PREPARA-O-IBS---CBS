@@ -11,6 +11,7 @@ const {
   FINALIZACAO_CONFIRMAR,
   FINALIZACAO_CANCELAR,
   OPERACOES_REAIS_PERMITIDAS,
+  OPERACOES_COLETA_PERMITIDAS,
   REAL_TRANSACTION_ENV,
   transacaoRealHabilitada,
   criarErro
@@ -30,6 +31,10 @@ const {
   montarLogDecisao
 } = require('../tefFinancialSafetyPolicy');
 const { consumirCapabilityAutorizacaoReconciliacao } = require('./destaxaNativeHostProtocolo');
+const {
+  montarCapabilityCpfColeta,
+  capabilityCpfColetaAutoriza
+} = require('../tefNativeHostIntentCpf');
 
 const ESTADOS_BLOQUEIAM_NOVA = new Set([
   ESTADOS_TRANSACAO.STARTING,
@@ -55,6 +60,8 @@ class DestaxaTransacaoOrquestrador {
     this._contexto = null;
     this._permitirTransacaoReal = opcoes.permitirTransacaoReal === true;
     this._exceptionalPermit = opcoes.exceptionalPermit || null;
+    /** DESTAXA-CPF-11 — capability tipada; nunca implica CRT/PIX. */
+    this._capabilityCpfColeta = null;
   }
 
   definirDriver(driver) {
@@ -65,12 +72,59 @@ class DestaxaTransacaoOrquestrador {
     this._permitirTransacaoReal = permitir === true;
   }
 
+  temPermissaoTransacaoReal() {
+    return this._permitirTransacaoReal === true;
+  }
+
   definirPermitExcepcional(permit) {
     this._exceptionalPermit = permit && permit.exceptional === true ? permit : null;
   }
 
   obterPermitExcepcional() {
     return this._exceptionalPermit || null;
+  }
+
+  /**
+   * Instala capability de coleta CPF. Rejeita se outra identidade já estiver armada.
+   * Não seta _permitirTransacaoReal.
+   */
+  definirCapabilityCpfColeta(dados = {}) {
+    const cap = montarCapabilityCpfColeta(dados);
+    if (!cap) {
+      return {
+        ok: false,
+        codigo: 'DESTAXA_CPF_CAPABILITY_INVALIDA',
+        mensagem: 'Capability CPF exige transactionId cpf-coleta:*'
+      };
+    }
+    if (this._capabilityCpfColeta
+      && String(this._capabilityCpfColeta.transactionId) !== String(cap.transactionId)) {
+      return {
+        ok: false,
+        codigo: 'DESTAXA_CPF_CAPABILITY_EM_USO',
+        mensagem: 'Capability CPF de outra identidade ainda ativa'
+      };
+    }
+    this._capabilityCpfColeta = cap;
+    return { ok: true, capability: cap };
+  }
+
+  limparCapabilityCpfColeta() {
+    const anterior = this._capabilityCpfColeta;
+    this._capabilityCpfColeta = null;
+    return anterior;
+  }
+
+  obterCapabilityCpfColeta() {
+    return this._capabilityCpfColeta ? { ...this._capabilityCpfColeta } : null;
+  }
+
+  _coletaCpfNativaAutorizada(operacao, transactionId) {
+    return capabilityCpfColetaAutoriza({
+      capability: this._capabilityCpfColeta,
+      transactionId,
+      operacao
+    }).ok === true;
   }
 
   _driverNativo() {
@@ -258,57 +312,82 @@ class DestaxaTransacaoOrquestrador {
     }
 
     const op = String(operacao || '').trim().toUpperCase();
+    const txIdPre = opcoes.transactionId != null && String(opcoes.transactionId).trim()
+      ? String(opcoes.transactionId).trim()
+      : null;
 
     if (this._driverNativo()) {
-      if (!this._gateRealOuExcepcionalOk()) {
-        return this._bloqueioGateReal();
-      }
-      if (!this._permitirTransacaoReal) {
-        return this._falha(
-          ERROS.DESTAXA_TRANSACAO_REAL_BLOQUEADA,
-          'iniciaTransacaoDestaxa real não permitido: bridge não liberou o driver nativo',
-          ESTADOS_TRANSACAO.ERROR,
-          { preservarContexto: true }
+      // DESTAXA-CPF-11 — CPF nativo exige capability tipada (não reutiliza ENABLE_REAL).
+      if (op === 'CPF') {
+        if (!this._coletaCpfNativaAutorizada(op, txIdPre)) {
+          return this._falha(
+            ERROS.DESTAXA_TRANSACAO_REAL_BLOQUEADA,
+            'Coleta CPF nativa exige capability tipada (ENABLE_CPF_COLETA); ENABLE_REAL não autoriza CPF',
+            ESTADOS_TRANSACAO.ERROR,
+            { preservarContexto: true }
+          );
+        }
+        if (!OPERACOES_COLETA_PERMITIDAS.includes(op)) {
+          return this._falha(
+            ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+            `Operação coleta ${op || '(vazia)'} fora de OPERACOES_COLETA_PERMITIDAS`,
+            ESTADOS_TRANSACAO.ERROR,
+            { preservarContexto: true }
+          );
+        }
+      } else {
+        // Caminho financeiro — capability CPF não autoriza CRT/PIX/EST.
+        if (!this._gateRealOuExcepcionalOk()) {
+          return this._bloqueioGateReal();
+        }
+        if (!this._permitirTransacaoReal) {
+          return this._falha(
+            ERROS.DESTAXA_TRANSACAO_REAL_BLOQUEADA,
+            'iniciaTransacaoDestaxa real não permitido: bridge não liberou o driver nativo',
+            ESTADOS_TRANSACAO.ERROR,
+            { preservarContexto: true }
+          );
+        }
+        const permitExc = this._exceptionalPermit || null;
+        const permitTef28 = permitExc && permitExc.tef28 === true
+          ? permitExc
+          : null;
+        // EST operacional diário (mintPermitEstornoOperacional): one-shot sem sessão TEF-28.
+        const permitEstOperacional = permitExc
+          && (permitExc.estornoOperacional === true || permitExc.comercialEst === true)
+          && String(permitExc.operacao || '').toUpperCase() === 'EST'
+          ? permitExc
+          : null;
+        // TEF-37 — EST/PIX homologação TEF-28 via permit tipado (sem gate global).
+        // DEVOLUCAO_PIX no ledger autoriza opcode Destaxa EST (reversão por NSU).
+        const operacaoPermit = String(permitTef28?.operacao || '').toUpperCase();
+        const fasePermit = String(permitTef28?.fase || '').toUpperCase();
+        const opPermitidaPorTef28 = Boolean(
+          permitTef28
+          && (operacaoPermit === op
+            || (op === 'EST' && fasePermit === 'DEVOLUCAO_PIX' && operacaoPermit === 'DEVOLUCAO_PIX'))
+          && (op === 'CRT' || op === 'PIX' || op === 'EST')
         );
-      }
-      const permitExc = this._exceptionalPermit || null;
-      const permitTef28 = permitExc && permitExc.tef28 === true
-        ? permitExc
-        : null;
-      // EST operacional diário (mintPermitEstornoOperacional): one-shot sem sessão TEF-28.
-      const permitEstOperacional = permitExc
-        && (permitExc.estornoOperacional === true || permitExc.comercialEst === true)
-        && String(permitExc.operacao || '').toUpperCase() === 'EST'
-        ? permitExc
-        : null;
-      // TEF-37 — EST/PIX homologação TEF-28 via permit tipado (sem gate global).
-      // DEVOLUCAO_PIX no ledger autoriza opcode Destaxa EST (reversão por NSU).
-      const operacaoPermit = String(permitTef28?.operacao || '').toUpperCase();
-      const fasePermit = String(permitTef28?.fase || '').toUpperCase();
-      const opPermitidaPorTef28 = Boolean(
-        permitTef28
-        && (operacaoPermit === op
-          || (op === 'EST' && fasePermit === 'DEVOLUCAO_PIX' && operacaoPermit === 'DEVOLUCAO_PIX'))
-        && (op === 'CRT' || op === 'PIX' || op === 'EST')
-      );
-      const opPermitidaPorEstOperacional = Boolean(permitEstOperacional && op === 'EST');
-      const permitHmlDia = permitExc && permitExc.homologacaoDia === true ? permitExc : null;
-      const opPermitidaPorHomologacaoDia = Boolean(
-        (homologacaoDiaHabilitada() || permitHmlDia)
-        && (op === 'CRT' || op === 'PIX' || op === 'EST')
-      );
-      if (!OPERACOES_REAIS_PERMITIDAS.includes(op)
-        && !opPermitidaPorTef28
-        && !opPermitidaPorEstOperacional
-        && !opPermitidaPorHomologacaoDia) {
-        return this._falha(
-          ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
-          `Operação real ${op || '(vazia)'} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
-            + (permitTef28 ? ' (+ PIX/EST via permit TEF-28)' : '')
-            + (permitEstOperacional ? ' (+ EST operacional)' : ''),
-          ESTADOS_TRANSACAO.ERROR,
-          { preservarContexto: true }
+        const opPermitidaPorEstOperacional = Boolean(permitEstOperacional && op === 'EST');
+        const permitHmlDia = permitExc && permitExc.homologacaoDia === true ? permitExc : null;
+        const opPermitidaPorHomologacaoDia = Boolean(
+          (homologacaoDiaHabilitada() || permitHmlDia)
+          && (op === 'CRT' || op === 'PIX' || op === 'EST')
         );
+        // Financeiro: só OPERACOES_REAIS (+ permits). CPF não entra por este ramo.
+        if (!OPERACOES_REAIS_PERMITIDAS.includes(op)
+          && !opPermitidaPorTef28
+          && !opPermitidaPorEstOperacional
+          && !opPermitidaPorHomologacaoDia) {
+          return this._falha(
+            ERROS.DESTAXA_OPERACAO_NAO_PERMITIDA,
+            `Operação real ${op || '(vazia)'} não permitida; somente ${OPERACOES_REAIS_PERMITIDAS.join(', ')}`
+              + (permitTef28 ? ' (+ PIX/EST via permit TEF-28)' : '')
+              + (permitEstOperacional ? ' (+ EST operacional)' : ''),
+            ESTADOS_TRANSACAO.ERROR,
+            { preservarContexto: true }
+          );
+        }
       }
     }
 
@@ -413,8 +492,14 @@ class DestaxaTransacaoOrquestrador {
       return this._falha(ERROS.DESTAXA_TRANSACAO_REAL_BLOQUEADA, 'Driver ausente', ESTADOS_TRANSACAO.ERROR);
     }
 
-    if (this._driverNativo() && !this._gateRealOuExcepcionalOk()) {
-      return this._bloqueioGateReal();
+    if (this._driverNativo()) {
+      const coletaOk = this._coletaCpfNativaAutorizada(
+        this._contexto?.operacao,
+        this._contexto?.transactionId
+      );
+      if (!coletaOk && !this._gateRealOuExcepcionalOk()) {
+        return this._bloqueioGateReal();
+      }
     }
     return null;
   }
@@ -507,6 +592,7 @@ class DestaxaTransacaoOrquestrador {
       if (recuperacaoTx3.exceptionalPermit) {
         this.definirPermitExcepcional(recuperacaoTx3.exceptionalPermit);
       }
+      // Recuperação TX3 é financeira — capability CPF não se aplica.
       if (this._driverNativo() && !this._gateRealOuExcepcionalOk()) {
         return this._bloqueioGateReal();
       }
@@ -568,8 +654,14 @@ class DestaxaTransacaoOrquestrador {
       return this._falha(ERROS.DESTAXA_TRANSACAO_REAL_BLOQUEADA, 'Driver ausente', ESTADOS_TRANSACAO.ERROR);
     }
 
-    if (this._driverNativo() && !this._gateRealOuExcepcionalOk()) {
-      return this._bloqueioGateReal();
+    if (this._driverNativo()) {
+      const coletaOk = this._coletaCpfNativaAutorizada(
+        this._contexto?.operacao,
+        this._contexto?.transactionId
+      );
+      if (!coletaOk && !this._gateRealOuExcepcionalOk()) {
+        return this._bloqueioGateReal();
+      }
     }
 
     if (conf !== FINALIZACAO_CONFIRMAR && conf !== FINALIZACAO_CANCELAR) {
@@ -592,6 +684,8 @@ class DestaxaTransacaoOrquestrador {
       resposta = this._montarRespostaDll(resultadoDll, inicio);
     } catch (error) {
       resposta = this._montarErroFinanceiro(error, inicio);
+      // DESTAXA-CPF-11 — exceção no finalize limpa capability CPF da identidade.
+      this._limparCapabilityCpfSeContexto();
     }
 
     if (conf === FINALIZACAO_CANCELAR || conf === 9) {
@@ -604,6 +698,7 @@ class DestaxaTransacaoOrquestrador {
         || codigoDll === '9';
       if (cancelOk) {
         const txId = this._contexto?.transactionId || null;
+        this._limparCapabilityCpfSeContexto();
         this._contexto = null;
         this._log('transacao.contexto_limpo_apos_cancel_qr', { transactionId: txId });
         return {
@@ -622,6 +717,7 @@ class DestaxaTransacaoOrquestrador {
 
     if (resposta.sucesso) {
       this._contexto.estado = ESTADOS_TRANSACAO.SUCCESS;
+      this._limparCapabilityCpfSeContexto();
     }
 
     return {
@@ -629,6 +725,16 @@ class DestaxaTransacaoOrquestrador {
       confirmacao: conf,
       confirmacaoDescricao: conf === FINALIZACAO_CONFIRMAR ? 'confirma' : 'cancela_desfaz'
     };
+  }
+
+  _limparCapabilityCpfSeContexto() {
+    if (!this._capabilityCpfColeta || !this._contexto) return;
+    if (String(this._contexto.transactionId || '')
+      !== String(this._capabilityCpfColeta.transactionId || '')) {
+      return;
+    }
+    if (String(this._contexto.operacao || '').toUpperCase() !== 'CPF') return;
+    this.limparCapabilityCpfColeta();
   }
 
   /**
@@ -723,6 +829,7 @@ class DestaxaTransacaoOrquestrador {
       return false;
     }
     this._contexto = null;
+    this.limparCapabilityCpfColeta();
     return true;
   }
 

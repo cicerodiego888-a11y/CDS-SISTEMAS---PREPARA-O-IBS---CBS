@@ -110,6 +110,7 @@ class DestaxaNativeHostRuntime {
     this._usedSecurityBootstrapIds = new Set();
     this._securityPermitUsed = new Set();
     this._securityPermit = null;
+    this._securityBootstrapIssuedAt = null;
     this._blockedFinancialIdentities = new Map();
     /** MRT-26 — disconnect/IPC loss durante nativa: encerra só após a operação. */
     this._encerramentoAposNativa = null;
@@ -411,6 +412,7 @@ class DestaxaNativeHostRuntime {
       claims.blockedIdentities.map((identity) => [identity.transactionId, { ...identity }])
     );
     this._securityPermit = claims.permit ? { ...claims.permit } : null;
+    this._securityBootstrapIssuedAt = Number.isFinite(claims.issuedAt) ? claims.issuedAt : Date.now();
     this._securityBootstrapState = claims.securityState;
     return criarResponse(req, {
       output: {
@@ -431,6 +433,13 @@ class DestaxaNativeHostRuntime {
       );
     }
     const transactionId = String(req.transactionId || '');
+    const {
+      ehIdentidadeCpfColeta,
+      permitCpfExpirado,
+      operacaoCompativelComIdentidadeCpf
+    } = require('../tefNativeHostIntentCpf');
+
+    // Pendências financeiras bloqueiam qualquer TX_START (inclusive CPF) — sem limpeza automática.
     if (req.operation === OPERACOES_HOST.TX_START && this._blockedFinancialIdentities.size > 0) {
       throw new ErroHost(
         ERROS_HOST.HOST_SECURITY_OPERATION_BLOCKED,
@@ -454,6 +463,33 @@ class DestaxaNativeHostRuntime {
         `${req.operation} recusado: autorização de operação ausente, divergente ou já consumida`
       );
     }
+
+    // DESTAXA-CPF-09 — isolamento CPF × financeiro + TTL da coleta.
+    if (ehIdentidadeCpfColeta(transactionId)
+      || ehIdentidadeCpfColeta(permit.transactionId)) {
+      if (permitCpfExpirado({ issuedAt: this._securityBootstrapIssuedAt })) {
+        throw new ErroHost(
+          ERROS_HOST.HOST_SECURITY_OPERATION_BLOCKED,
+          `${req.operation} recusado: permit de coleta CPF expirado`
+        );
+      }
+    }
+    if (req.operation === OPERACOES_HOST.TX_START) {
+      const opDll = req.payload && req.payload.operacao != null
+        ? String(req.payload.operacao)
+        : '';
+      const compat = operacaoCompativelComIdentidadeCpf({
+        transactionId,
+        operacaoDestaxa: opDll
+      });
+      if (!compat.ok) {
+        throw new ErroHost(
+          ERROS_HOST.HOST_SECURITY_OPERATION_BLOCKED,
+          compat.mensagem || `${req.operation} recusado: isolamento CPF/financeiro`
+        );
+      }
+    }
+
     this._securityPermitUsed.add(permit.permitId);
     this._securityPermit = null;
   }
@@ -783,6 +819,34 @@ class DestaxaNativeHostRuntime {
         return this.bridge.habilitarTransacaoReal({
           exceptionalPermit: payload?.exceptionalPermit || null
         });
+      case OPERACOES_HOST.ENABLE_CPF_COLETA: {
+        // DESTAXA-CPF-11 — armamento tipado; não passa por ENABLE_REAL financeiro.
+        if (typeof this.bridge.habilitarColetaCpfAdministrativa !== 'function') {
+          return {
+            sucesso: false,
+            codigo: ERROS_HOST.HOST_OPERATION_NOT_ALLOWED,
+            mensagem: 'Bridge sem habilitarColetaCpfAdministrativa'
+          };
+        }
+        return this.bridge.habilitarColetaCpfAdministrativa({
+          transactionId: payload?.transactionId || transactionId || null,
+          capabilityId: payload?.capabilityId || null,
+          permitirDriverExistente: payload?.permitirDriverExistente === true
+        });
+      }
+      case OPERACOES_HOST.DISARM_CPF_COLETA: {
+        if (typeof this.bridge.desarmarColetaCpfAdministrativa !== 'function') {
+          return {
+            sucesso: true,
+            jaLimpo: true,
+            mensagem: 'Bridge sem desarmarColetaCpfAdministrativa'
+          };
+        }
+        return this.bridge.desarmarColetaCpfAdministrativa({
+          transactionId: payload?.transactionId || transactionId || null,
+          capabilityId: payload?.capabilityId || null
+        });
+      }
       case OPERACOES_HOST.TX_START: {
         this._exigirSemTransacaoAtiva(req.operation);
         // MRT-31 — evidência: Host recebeu TX_START (futuro; não inicia Host nesta sprint)

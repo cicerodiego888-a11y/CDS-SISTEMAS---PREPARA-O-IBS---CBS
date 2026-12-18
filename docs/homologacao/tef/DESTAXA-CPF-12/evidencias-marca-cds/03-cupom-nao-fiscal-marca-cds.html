@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<title>Comprovante não fiscal</title>
+<style>
+  @page { size: 80mm auto; margin: 0; }
+  html, body { margin: 0; padding: 0; width: 72mm; max-width: 72mm; background: #fff; color: #000; }
+  .cds-cupom-termico {
+    width: 72mm; max-width: 72mm;
+    margin: 0;
+    padding: 1.2mm 3.5mm 2mm 2mm;
+    box-sizing: border-box;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 11px;
+    line-height: 1.22; font-weight: 600; color: #000; background: #fff;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .cds-cupom-termico * { box-sizing: border-box; }
+  .empresa { font-size: 18px; font-weight: 800; text-align: center; text-transform: uppercase; overflow-wrap: anywhere; line-height: 1.15; }
+  .meta, .txt { text-align: center; overflow-wrap: anywhere; }
+  .titulo { font-size: 16px; font-weight: 800; text-align: center; }
+  .sec { font-size: 12px; font-weight: 800; text-align: center; margin: 1.2mm 0 0.4mm; }
+  .aviso { text-align: center; font-weight: 800; overflow-wrap: anywhere; }
+  .sep { border: 0; border-top: 1px solid #000; margin: 0.8mm 0; }
+  .row, .item-linha { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5mm; width: 100%; max-width: 100%; min-width: 0; }
+  .rotulo, .item-nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .txt { min-width: 0; overflow-wrap: anywhere; }
+  .valor { flex: 0 1 auto; max-width: 50%; min-width: 0; text-align: right; font-weight: 700; overflow-wrap: anywhere; padding-right: 1.5mm; box-sizing: border-box; }
+  .item { margin: 0 0 0.8mm; width: 100%; }
+  .item-nome { font-weight: 700; }
+  .total .rotulo, .total .valor { font-size: 16px; font-weight: 700; }
+  .marca-cds {
+    text-align: center;
+    font-weight: 800;
+    font-size: 9px;
+    letter-spacing: 0.4px;
+    line-height: 1.2;
+    margin-top: 1.6mm;
+  }
+</style>
+</head>
+<body class="cupom-nao-fiscal-80">
+<main class="cds-cupom-termico">
+<div class="empresa">Loja HML</div>
+<div class="meta">Rua Teste, 100</div>
+<div class="titulo">COMPROVANTE NÃO FISCAL</div>
+<div class="txt">Venda #999</div>
+<div class="txt">18/12/2026, 12:00:00</div>
+<hr class="sep">
+<div class="sec">ITENS</div>
+<div class="item"><div class="item-nome">ITEM HML</div><div class="item-linha"><span class="rotulo">1 x R$ 25,00</span><span class="valor">R$ 25,00</span></div></div>
+<hr class="sep">
+<div class="row total"><span class="rotulo">Total:</span><span class="valor">R$ 25,00</span></div>
+<div class="row"><span class="rotulo">Desconto:</span><span class="valor">R$ 0,00</span></div>
+<div class="row"><span class="rotulo">Forma pag.:</span><span class="valor">Dinheiro</span></div>
+<div class="row"><span class="rotulo">Valor entregue:</span><span class="valor">R$ 30,00</span></div><div class="row"><span class="rotulo">Troco:</span><span class="valor">R$ 5,00</span></div>
+
+<hr class="sep">
+<div class="aviso">ESTE COMPROVANTE NÃO POSSUI VALOR FISCAL</div>
+<div class="aviso">OBRIGADO PELA PREFERÊNCIA!</div>
+<div class="aviso">VOLTE SEMPRE.</div>
+<div class="marca-cds">CDS SISTEMAS</div>
+</main>
+</body>
+</html>

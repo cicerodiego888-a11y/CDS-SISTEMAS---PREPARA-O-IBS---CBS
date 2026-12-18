@@ -2612,6 +2612,54 @@ router.post('/reimpressao/localizar', verificarToken, async (req, res) => {
   }
 });
 
+/**
+ * DESTAXA-CPF-02 — Coleta CPF pelo PinPad (Novo Fluxo).
+ * Não cria pagamento, NSU financeiro nem grava tef_transacoes.
+ */
+router.post('/cpf/coletar-pinpad', verificarToken, async (req, res) => {
+  try {
+    const body = req.body || {};
+    // Produção: DLL só com gate/homolog. Testes/harness: permitirSimulacao + driver injetável não expostos na API.
+    const resultado = await tefService.coletarCpfPinpad({
+      permitirSimulacao: false,
+      pedido: {
+        origem: 'pdv',
+        venda_contexto: body.venda_contexto || null
+      }
+    });
+
+    const status = resultado.sucesso === true ? 200 : 400;
+    return res.status(status).json({
+      sucesso: resultado.sucesso === true,
+      cpf: resultado.cpf || null,
+      codigo: resultado.codigo || null,
+      mensagem: resultado.mensagem || null,
+      estado: resultado.estado || null,
+      financialState: resultado.financialState || 'UNCHANGED',
+      geraNsuFinanceiro: false,
+      geraPagamento: false,
+      pagamentoCriado: false,
+      nsu: null,
+      dllChamada: resultado.dllChamada === true,
+      finalizaChamado: resultado.finalizaChamado === true,
+      comportamentoObservado: resultado.comportamentoObservado || null,
+      fluxo: 'novo_fluxo_secao_6',
+      usaCpfcPlus: false
+    });
+  } catch (error) {
+    console.error('Erro na coleta CPF PinPad:', error);
+    return res.status(500).json({
+      sucesso: false,
+      cpf: null,
+      error: error.message || 'Erro na coleta CPF PinPad.',
+      codigo: error.codigo || 'DESTAXA_CPF_ERRO',
+      geraNsuFinanceiro: false,
+      geraPagamento: false,
+      dllChamada: false
+    });
+  }
+});
+
 router.post('/transacao/:id/reimprimir', verificarToken, async (req, res) => {
   try {
     const {

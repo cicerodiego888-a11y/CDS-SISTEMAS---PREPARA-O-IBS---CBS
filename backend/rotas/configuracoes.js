@@ -8,6 +8,7 @@ const { gravarAuditoria } = require('../services/auditoria');
 const cfgTransferenciaPdv = require('../services/estoque/pdvTransferenciaNaoFiscalFiscalConfig');
 const cfgEditarPrecoUnitarioPdv = require('../services/estoque/pdvEditarPrecoUnitarioConfig');
 const cfgExigirNcmPdv = require('../services/estoque/pdvExigirNcmCadastroConfig');
+const cfgSolicitarCpfConsumidor = require('../services/estoque/pdvSolicitarCpfConsumidorConfig');
 const cfgImprimirCupomPdv = require('../services/estoque/pdvImprimirCupomConfig');
 const cfgCupomPrintPolicy = require('../services/impressao/CupomPrintPolicy');
 const cfgComposicaoItensPdv = require('../services/estoque/pdvComposicaoItensConfig');
@@ -23,6 +24,7 @@ function chaveReservadaSuperAdmin(chave) {
   return cfgTransferenciaPdv.ehChave(chave)
     || cfgEditarPrecoUnitarioPdv.ehChave(chave)
     || cfgExigirNcmPdv.ehChave(chave)
+    || cfgSolicitarCpfConsumidor.ehChave(chave)
     || cfgImprimirCupomPdv.ehChave(chave)
     || cfgCupomPrintPolicy.ehChave(chave)
     || cfgComposicaoItensPdv.ehChave(chave)
@@ -585,6 +587,40 @@ router.put(
   }
 );
 
+/** DESTAXA-CPF-04 — Solicitar CPF consumidor (início da venda). Somente SUPER_ADMIN altera. */
+router.get('/pdv_solicitar_cpf_consumidor', (req, res) => {
+  cfgSolicitarCpfConsumidor.ler(db, (err, dados) => {
+    if (err) {
+      return res.status(500).json({ error: err.message });
+    }
+    res.json(dados);
+  });
+});
+
+router.put(
+  '/pdv_solicitar_cpf_consumidor',
+  cfgSolicitarCpfConsumidor.exigirSuperAdminAlteracao,
+  (req, res) => {
+    const body = req.body || {};
+    cfgSolicitarCpfConsumidor.salvar(db, body, (err, dados) => {
+      if (err) {
+        const status = err.status || 500;
+        return res.status(status).json({ error: err.message });
+      }
+      auditarConfiguracao(req, 'atualizar_configuracao', cfgSolicitarCpfConsumidor.CHAVE, {
+        solicitar: dados.solicitar,
+        modalidade: dados.modalidade
+      });
+      res.json({
+        message: dados.solicitar
+          ? `Solicitação de CPF no início da venda ATIVADA (${dados.modalidade}).`
+          : 'Solicitação de CPF no início da venda DESATIVADA.',
+        ...dados
+      });
+    });
+  }
+);
+
 router.get('/fechamento_fiscal_do_dia', (req, res) => {
   cfgFechamentoFiscalDia.ler(db, (err, dados) => {
     if (err) {
@@ -740,6 +776,22 @@ router.put('/:chave', (req, res) => {
           return res.status(status).json({ error: err.message });
         }
         auditarConfiguracao(req, 'atualizar_configuracao', chave, { valor: dados.valor });
+        res.json({ message: 'Configuração atualizada com sucesso', ...dados });
+      });
+    });
+  }
+
+  if (cfgSolicitarCpfConsumidor.ehChave(chave)) {
+    return cfgSolicitarCpfConsumidor.exigirSuperAdminAlteracao(req, res, () => {
+      cfgSolicitarCpfConsumidor.salvar(db, req.body || valor, (err, dados) => {
+        if (err) {
+          const status = err.status || 500;
+          return res.status(status).json({ error: err.message });
+        }
+        auditarConfiguracao(req, 'atualizar_configuracao', chave, {
+          solicitar: dados.solicitar,
+          modalidade: dados.modalidade
+        });
         res.json({ message: 'Configuração atualizada com sucesso', ...dados });
       });
     });

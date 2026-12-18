@@ -62,6 +62,11 @@ async function reimprimirPagamento(transacaoId, tipo = 'cliente', opcoes = {}) {
   return tefManager.reimprimir(Number(transacaoId), tipo, opcoes || {});
 }
 
+/** DESTAXA-CPF-02 — coleta CPF PinPad (não financeira). */
+async function coletarCpfPinpad(opcoes = {}) {
+  return tefManager.coletarCpfPinpad(opcoes || {});
+}
+
 /**
  * DESTAXA-REPRINT-02/03 — localiza TX por Data + NSU + Valor no banco da instalação.
  */
@@ -88,5 +93,6 @@ module.exports = {
   abortarPixEmAndamento,
   consultarPagamento,
   reimprimirPagamento,
-  localizarParaReimpressao
+  localizarParaReimpressao,
+  coletarCpfPinpad
 };

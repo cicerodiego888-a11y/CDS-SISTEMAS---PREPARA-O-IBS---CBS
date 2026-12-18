@@ -1,0 +1,35 @@
+[
+  {
+    "perfil": "ADMIN",
+    "status": 403,
+    "body": {
+      "error": "Apenas SUPER USUÁRIO (proprietário) pode alterar esta configuração.",
+      "erro": "Apenas SUPER USUÁRIO (proprietário) pode alterar esta configuração."
+    }
+  },
+  {
+    "perfil": "OPERADOR",
+    "status": 403,
+    "body": {
+      "error": "Apenas SUPER USUÁRIO (proprietário) pode alterar esta configuração.",
+      "erro": "Apenas SUPER USUÁRIO (proprietário) pode alterar esta configuração."
+    }
+  },
+  {
+    "perfil": "GERENTE",
+    "status": 403,
+    "body": {
+      "error": "Apenas SUPER USUÁRIO (proprietário) pode alterar esta configuração.",
+      "erro": "Apenas SUPER USUÁRIO (proprietário) pode alterar esta configuração."
+    }
+  },
+  {
+    "perfil": "SUPER_ADMIN",
+    "status": 200,
+    "body": {
+      "message": "Solicitação de CPF no início da venda ATIVADA (TECLADO).",
+      "solicitar": true,
+      "modalidade": "TECLADO"
+    }
+  }
+]

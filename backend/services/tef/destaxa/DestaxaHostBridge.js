@@ -91,6 +91,39 @@ class DestaxaHostBridge {
   }
 
   /**
+   * DESTAXA-CPF-11 — solicita ao Native Host o armamento tipado de coleta CPF.
+   * Renderer não chama isto diretamente; só Main/Adapter sob intent.
+   */
+  async habilitarColetaCpfAdministrativa(opcoes = {}) {
+    const payload = {
+      transactionId: opcoes.transactionId != null ? String(opcoes.transactionId) : null,
+      capabilityId: opcoes.capabilityId != null ? String(opcoes.capabilityId) : null
+    };
+    if (opcoes.permitirDriverExistente === true) {
+      payload.permitirDriverExistente = true;
+    }
+    const r = await this._chamar(
+      OPERACOES_HOST.ENABLE_CPF_COLETA,
+      sanitizar(payload),
+      payload.transactionId
+    );
+    return r.error ? this._falha(r) : r.output;
+  }
+
+  async desarmarColetaCpfAdministrativa(opcoes = {}) {
+    const payload = {
+      transactionId: opcoes.transactionId != null ? String(opcoes.transactionId) : null,
+      capabilityId: opcoes.capabilityId != null ? String(opcoes.capabilityId) : null
+    };
+    const r = await this._chamar(
+      OPERACOES_HOST.DISARM_CPF_COLETA,
+      sanitizar(payload),
+      payload.transactionId
+    );
+    return r.error ? this._falha(r) : (r.output || { sucesso: true });
+  }
+
+  /**
    * Resultado transacional: resposta do host, UNKNOWN (timeout/queda: output do
    * cliente) ou "não executada" (ocupado/offline) — nunca aprovado/negado inferido.
    */
@@ -127,23 +160,42 @@ class DestaxaHostBridge {
 
   async iniciarTransacaoDestaxa(operacao, camposEntrada = {}, opcoes = {}) {
     const transactionId = opcoes.transactionId != null ? String(opcoes.transactionId) : null;
-    // MRT-27 — com gate financeiro ON, TX_START exige identidade persistida
-    const { validarTxStartComPersistencia } = require('../tefPersistenciaObrigatoria');
-    const guardTx = validarTxStartComPersistencia({ transactionId }, null);
-    if (!guardTx.ok) {
+    // DESTAXA-CPF-09 — identidade cpf-coleta:* é administrativa (não exige tef_transacoes).
+    const { ehIdentidadeCpfColeta } = require('../tefNativeHostIntentCpf');
+    const coletaCpf = ehIdentidadeCpfColeta(transactionId);
+    // MRT-27 — com gate financeiro ON, TX_START financeiro exige identidade persistida
+    if (!coletaCpf) {
+      const { validarTxStartComPersistencia } = require('../tefPersistenciaObrigatoria');
+      const guardTx = validarTxStartComPersistencia({ transactionId }, null);
+      if (!guardTx.ok) {
+        return {
+          sucesso: false,
+          codigo: guardTx.codigo,
+          codigoDestaxa: guardTx.codigo,
+          mensagem: guardTx.mensagem,
+          estado: null,
+          naoExecutada: true,
+          retryAllowed: false,
+          retryReason: guardTx.codigo,
+          requerContinuacao: false,
+          contexto: null
+        };
+      }
+    } else if (!transactionId) {
       return {
         sucesso: false,
-        codigo: guardTx.codigo,
-        codigoDestaxa: guardTx.codigo,
-        mensagem: guardTx.mensagem,
+        codigo: 'DESTAXA_CPF_IDENTIDADE_AUSENTE',
+        codigoDestaxa: 'DESTAXA_CPF_IDENTIDADE_AUSENTE',
+        mensagem: 'Coleta CPF exige identidade não financeira cpf-coleta:*.',
         estado: null,
         naoExecutada: true,
         retryAllowed: false,
-        retryReason: guardTx.codigo,
+        retryReason: 'DESTAXA_CPF_IDENTIDADE_AUSENTE',
         requerContinuacao: false,
         contexto: null
       };
     }
+    if (transactionId) this._transactionId = transactionId;
     // MRT-31 — documenta envelope IPC (transactionId ≠ campos DLL); não altera envio
     try {
       const { montarEnvelopeIpcTxStart } = require('./destaxaFluxoInstrumentacao');

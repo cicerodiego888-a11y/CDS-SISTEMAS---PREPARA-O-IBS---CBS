@@ -1,4 +1,7 @@
 const QRCodeService = require('../qrcode/QRCodeService');
+const {
+  extrairCpfCnpjDestinatarioXml
+} = require('../pdv/pdvCpfConsumidorLogica');
 
 /**
  * PRINT-RC1.0 — Layout visual do Cupom Fiscal (DANFE NFC-e).
@@ -414,7 +417,11 @@ async function montarDadosDanfe({
     : (valorRecebido > valorTotalVenda ? valorRecebido - valorTotalVenda : 0);
   const totalPago = somarPagamentosDanfe(pagamentos);
 
-  const consumidorDoc = venda.cpf_cnpj_nota || venda.cliente_cpf || '';
+  // DESTAXA-CPF-12 — preferência: coluna da venda; fallback: <dest> do XML autorizado (somente leitura).
+  const xmlNota = nota?.xml_autorizado || nota?.xml_assinado || nota?.xml_enviado || '';
+  const consumidorDoc = String(
+    venda.cpf_cnpj_nota || venda.cliente_cpf || extrairCpfCnpjDestinatarioXml(xmlNota) || ''
+  ).replace(/\D/g, '');
 
   return {
     papelMm,
@@ -611,6 +618,14 @@ async function gerarDanfeHtml(args = {}) {
     .footer { text-align: center; font-size: ${papelMm === 58 ? '8px' : '9px'}; color: var(--danfe-muted); margin-top: 4px; }
     .thanks { text-align: center; font-weight: 700; margin-top: 6px; font-size: ${papelMm === 58 ? '9.5px' : '11px'}; }
     .homolog { text-align: center; font-weight: 800; margin: 8px 0 2px; font-size: ${papelMm === 58 ? '8.5px' : '10px'}; border: 1px solid #000; padding: 4px 2px; }
+    .marca-cds {
+      text-align: center;
+      font-weight: 800;
+      font-size: ${papelMm === 58 ? '8px' : '9px'};
+      letter-spacing: 0.4px;
+      margin-top: 8px;
+      line-height: 1.2;
+    }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
     @media print { body.danfe { width: var(--danfe-width); } }
   </style>
@@ -668,6 +683,7 @@ async function gerarDanfeHtml(args = {}) {
   </div>
   <div class="thanks">Obrigado pela preferência!</div>
   ${avisoHomologacao}
+  <div class="marca-cds">CDS SISTEMAS</div>
 </body>
 </html>`;
 }

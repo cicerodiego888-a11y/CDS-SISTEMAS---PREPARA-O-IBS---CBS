@@ -1,6 +1,15 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../database");
+const { montarHtmlViaTef } = require("../services/impressao/htmlViaTef");
+const { criarFilaImpressaoCupom } = require("../services/impressao/filaImpressaoCupom");
+const {
+  imprimirHtmlCupomElectron,
+  obterImpressoraCupomAsync,
+  nomeImpressoraValido
+} = require("../services/impressao/imprimirHtmlCupomElectron");
+
+const filaCupom = criarFilaImpressaoCupom();
 
 // 🔎 detectar impressora automaticamente
 function detectarImpressoraCupom(impressoras) {
@@ -79,9 +88,48 @@ router.post("/imprimir", async (req, res) => {
 });
 
 /**
- * DESTAXA-REPRINT-03 — impressão TEF vinculada à transação da instalação.
- * Auth já exigida em app.use('/api/impressao', verificarToken, ...).
- * Não aceita texto arbitrário como comprovante autorizado.
+ * Monta etapas HTML das vias TEF (texto original).
+ * Ordem contínua: loja (estabelecimento) → cliente (portador).
+ */
+function montarEtapasViasTef({ tipo, comprovanteCliente, comprovanteLoja, papelMm }) {
+  const tipoNorm = String(tipo || 'todos').toLowerCase();
+  const etapas = [];
+  if (tipoNorm === 'loja' || tipoNorm === 'todos') {
+    if (comprovanteLoja) {
+      etapas.push({
+        id: 'loja',
+        html: montarHtmlViaTef({
+          titulo: 'VIA ESTABELECIMENTO',
+          texto: comprovanteLoja,
+          papelMm
+        })
+      });
+    }
+  }
+  if (tipoNorm === 'cliente' || tipoNorm === 'todos') {
+    if (comprovanteCliente) {
+      etapas.push({
+        id: 'cliente',
+        html: montarHtmlViaTef({
+          titulo: 'VIA PORTADOR',
+          texto: comprovanteCliente,
+          papelMm
+        })
+      });
+    }
+  }
+  return etapas;
+}
+
+/**
+ * TEF-IMPRESSÃO-01 / DESTAXA-REPRINT-03 —
+ * Impressão TEF na impressora de cupom do PDV (Electron), sem ESC/POS USB.
+ * Body:
+ *  - transacaoId, tipo: cliente|loja|todos
+ *  - concluidas?: etapas já ok (não duplica)
+ *  - danfeHtml?: opcional (sequência contínua com DANFE)
+ *  - somenteHtml?: true → devolve HTMLs sem imprimir
+ *  - jobId?: chave de fila
  */
 router.post('/tef', async (req, res) => {
   try {
@@ -103,6 +151,11 @@ router.post('/tef', async (req, res) => {
     const body = req.body || {};
     const transacaoId = Number(body.transacaoId || body.transacao_id);
     const tipo = String(body.tipo || 'todos').toLowerCase();
+    const somenteHtml = body.somenteHtml === true || body.modo === 'html';
+    const papelMm = Number(body.papelMm) === 58 ? 58 : 80;
+    const concluidas = Array.isArray(body.concluidas) ? body.concluidas : [];
+    const danfeHtml = body.danfeHtml ? String(body.danfeHtml) : '';
+    const jobId = String(body.jobId || `tef-${transacaoId}-${Date.now()}`);
 
     if (!Number.isFinite(transacaoId) || transacaoId <= 0) {
       return res.status(400).json({
@@ -112,18 +165,17 @@ router.post('/tef', async (req, res) => {
       });
     }
 
-    if (!['cliente', 'loja', 'todos'].includes(tipo)) {
+    if (!['cliente', 'loja', 'todos'].includes(tipo) && !danfeHtml) {
       return res.status(400).json({
         sucesso: false,
         error: 'Tipo inválido. Use "cliente", "loja" ou "todos".'
       });
     }
 
-    // Texto enviado pelo cliente NÃO autoriza impressão — só a TX local.
     const tefService = require('../services/tef');
     const resultado = await tefService.reimprimirPagamento(
       transacaoId,
-      tipo,
+      tipo === 'danfe' ? 'todos' : tipo,
       opcoesSegurancaReimpressao(ctx.contexto)
     );
 
@@ -143,7 +195,18 @@ router.post('/tef', async (req, res) => {
       ? null
       : (resultado.comprovanteLoja || (tipo === 'loja' ? resultado.comprovante : null));
 
-    if (!comprovante_cliente && !comprovante_estabelecimento) {
+    const etapas = montarEtapasViasTef({
+      tipo: tipo === 'danfe' ? 'todos' : tipo,
+      comprovanteCliente: comprovante_cliente,
+      comprovanteLoja: comprovante_estabelecimento,
+      papelMm
+    });
+
+    if (danfeHtml.trim()) {
+      etapas.push({ id: 'danfe', html: danfeHtml });
+    }
+
+    if (!etapas.length) {
       return res.status(400).json({
         sucesso: false,
         error: 'Nenhuma via imprimível na transação da instalação.',
@@ -151,72 +214,76 @@ router.post('/tef', async (req, res) => {
       });
     }
 
-    const escpos = require('escpos');
-    escpos.USB = require('escpos-usb');
-
-    const device = new escpos.USB();
-
-    const printer = new escpos.Printer(device, {
-      encoding: 'GB18030'
-    });
-
-    device.open((err) => {
-      if (err) {
-        console.error('Erro impressora TEF:', err);
-        return res.status(500).json({
-          error: err.message || 'Falha na comunicação com a impressora térmica.'
-        });
-      }
-
-      printer
-        .align('CT')
-        .style('B')
-        .size(1, 1)
-        .text('COMPROVANTE TEF')
-        .text('------------------------------')
-        .style('NORMAL')
-        .align('LT');
-
-      if (comprovante_cliente) {
-        printer
-          .text('VIA CLIENTE')
-          .text('------------------------------');
-        String(comprovante_cliente)
-          .split('\n')
-          .forEach((linha) => printer.text(linha));
-        printer.text(' ');
-      }
-
-      if (comprovante_estabelecimento) {
-        printer
-          .text('VIA ESTABELECIMENTO')
-          .text('------------------------------');
-        String(comprovante_estabelecimento)
-          .split('\n')
-          .forEach((linha) => printer.text(linha));
-      }
-
-      printer
-        .text(' ')
-        .text(' ')
-        .cut()
-        .close();
-
-      res.json({
-        success: true,
+    if (somenteHtml) {
+      return res.json({
         sucesso: true,
         transacaoId,
         tipo,
         dllChamada: false,
-        nivel: 'instalacao'
+        motor: 'html',
+        impressora: null,
+        etapas: etapas.map((e) => ({ id: e.id, html: e.html })),
+        concluidas
       });
+    }
+
+    let deviceName = null;
+    try {
+      deviceName = await obterImpressoraCupomAsync(db);
+    } catch (_) {
+      deviceName = null;
+    }
+    deviceName = nomeImpressoraValido(deviceName);
+
+    if (!deviceName) {
+      return res.status(400).json({
+        sucesso: false,
+        error: 'Impressora de cupom não configurada no PDV.',
+        codigo: 'SEM_IMPRESSORA_CUPOM',
+        dllChamada: false,
+        etapas: etapas.map((e) => ({ id: e.id, html: e.html })),
+        pendencia: true
+      });
+    }
+
+    const impressor = typeof req.app?.locals?.imprimirHtmlCupom === 'function'
+      ? req.app.locals.imprimirHtmlCupom
+      : (html, nome) => imprimirHtmlCupomElectron(html, nome);
+
+    const sequencia = await filaCupom.enfileirarSequencia({
+      jobId,
+      deviceName,
+      etapas,
+      concluidas,
+      imprimirHtml: impressor
+    });
+
+    return res.status(sequencia.ok ? 200 : 500).json({
+      sucesso: sequencia.ok === true,
+      success: sequencia.ok === true,
+      transacaoId,
+      tipo,
+      dllChamada: false,
+      motor: 'electron-cupom',
+      impressora: deviceName,
+      jobId,
+      codigo: sequencia.codigo,
+      etapas: sequencia.etapas,
+      concluidas: sequencia.concluidas,
+      pendencia: sequencia.pendencia === true,
+      nivel: 'instalacao'
     });
   } catch (error) {
     console.error('Erro impressão TEF:', error);
     res.status(500).json({
-      error: error.message
+      sucesso: false,
+      error: error.message,
+      dllChamada: false
     });
   }
 });
+
+router._filaCupomParaTestes = filaCupom;
+router._montarEtapasViasTef = montarEtapasViasTef;
 
 module.exports = router;

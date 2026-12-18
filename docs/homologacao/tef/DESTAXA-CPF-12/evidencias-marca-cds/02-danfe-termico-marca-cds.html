@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>DANFE NFC-e termico</title>
+  <style>
+    @page { size: 80mm auto; margin: 0; }
+    html, body {
+      margin: 0; padding: 0;
+      width: 72mm; max-width: 72mm;
+      background: #fff; color: #000;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    body.danfe-termico {
+      --qr: 42mm;
+      width: 72mm; max-width: 72mm;
+      margin: 0;
+      padding: 1.2mm 3.5mm 2mm 2mm;
+      box-sizing: border-box;
+      font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-size: 11px;
+      line-height: 1.2;
+      font-weight: 600;
+    }
+    .header, .documento, .chave, .rodape, .itens, .totais, .pagamentos { width: 100%; max-width: 100%; box-sizing: border-box; }
+    .header, .documento, .chave, .rodape { text-align: center; }
+    .fantasia {
+      font-size: 18px; font-weight: 800; line-height: 1.12;
+      text-transform: uppercase; overflow-wrap: anywhere;
+    }
+    .razao { font-size: 13px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+    .cnpj, .addr, .consumidor, .meta { font-size: 11px; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+    .doc-title { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; line-height: 1.2; }
+    .doc-sub { font-size: 11px; line-height: 1.2; }
+    .meta-row, .row, .item-linha {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 2mm; width: 100%; max-width: 100%; box-sizing: border-box; line-height: 1.2;
+    }
+    .row span:first-child, .item-qtd, .item-nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .row span:last-child, .item-tot {
+      flex: 0 1 auto; max-width: 50%; min-width: 0;
+      text-align: right; overflow-wrap: anywhere;
+      padding-right: 1.5mm; box-sizing: border-box;
+    }
+    .sec-title { font-size: 12px; font-weight: 800; text-align: center; line-height: 1.2; }
+    .sep { border: 0; border-top: 1px solid #000; margin: 0.8mm 0; height: 0; }
+    .item { margin: 0 0 0.9mm; width: 100%; max-width: 100%; box-sizing: border-box; }
+    .item-nome { font-size: 11px; font-weight: 700; line-height: 1.2; }
+    .cod { font-weight: 800; }
+    .item-qtd { font-size: 11px; line-height: 1.2; }
+    .item-tot { text-align: right; font-size: 11px; font-weight: 800; line-height: 1.2; }
+    .sub { font-size: 11px; }
+    .total-row {
+      font-size: 16px; font-weight: 700; line-height: 1.15;
+      margin: 0.4mm 0; padding: 0.4mm 0;
+      border-top: 1px solid #000; border-bottom: 1px solid #000;
+    }
+    .pays { font-size: 11px; width: 100%; max-width: 100%; }
+    .pago { font-weight: 800; }
+    .chave { font-size: 10px; line-height: 1.25; overflow-wrap: anywhere; }
+    .chave .sec-title { margin-bottom: 0.4mm; }
+    .qr { text-align: center; margin: 0.8mm 0; width: 100%; max-width: 100%; }
+    .qr img {
+      display: block; margin-left: auto; margin-right: auto;
+      width: var(--qr); height: var(--qr); max-width: 100%;
+      image-rendering: pixelated;
+    }
+    .proto, .info { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; }
+    .thanks { font-size: 11px; font-weight: 800; line-height: 1.2; }
+    .marca-cds {
+      text-align: center;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+      margin-top: 1.6mm;
+    }
+    .homolog { font-size: 10px; font-weight: 800; line-height: 1.2; margin-top: 0.4mm; }
+    body.danfe-termico-58 .fantasia { font-size: 13px; }
+    body.danfe-termico-58 .razao { font-size: 10px; }
+    body.danfe-termico-58 .cnpj,
+    body.danfe-termico-58 .addr,
+    body.danfe-termico-58 .consumidor,
+    body.danfe-termico-58 .meta,
+    body.danfe-termico-58 .doc-sub,
+    body.danfe-termico-58 .item-nome,
+    body.danfe-termico-58 .item-qtd,
+    body.danfe-termico-58 .item-tot,
+    body.danfe-termico-58 .pays,
+    body.danfe-termico-58 .sub,
+    body.danfe-termico-58 .thanks { font-size: 9px; }
+    body.danfe-termico-58 .marca-cds { font-size: 8px; margin-top: 1.2mm; }
+    body.danfe-termico-58 .doc-title,
+    body.danfe-termico-58 .total-row { font-size: 12px; }
+    body.danfe-termico-58 .sec-title { font-size: 10px; }
+    body.danfe-termico-58 .chave,
+    body.danfe-termico-58 .proto,
+    body.danfe-termico-58 .info,
+    body.danfe-termico-58 .homolog { font-size: 8px; }
+  </style>
+</head>
+<body class="danfe-termico danfe-termico-80">
+  <header class="header">
+    <div class="fantasia">Loja HML</div>
+    <div class="razao">EMPRESA HML LTDA</div>
+    <div class="cnpj">CNPJ: 65.957.340/0001-50</div>
+    
+    
+  </header>
+  <hr class="sep" />
+  <section class="documento">
+    <div class="doc-title">DANFE NFC-e</div>
+    <div class="doc-sub">Documento Auxiliar da NFC-e</div>
+    <div class="meta-row"><span>Nº 12001</span><span>SÉRIE 1</span></div>
+    <div class="meta">2026-12-18 12:00:00</div>
+    <div class="consumidor">CPF/CNPJ: 529.982.247-25</div>
+    <div class="homolog">EMITIDA EM HOMOLOGACAO — SEM VALOR FISCAL</div>
+  </section>
+  <hr class="sep" />
+  <section class="itens">
+    <div class="sec-title">ITENS</div>
+    <div class="item">
+      <div class="item-nome"><span class="cod">1</span> <span class="desc">ITEM HML</span></div>
+      <div class="item-linha">
+        <span class="item-qtd">1,00 x R$ 25,00</span>
+        <span class="item-tot">R$ 25,00</span>
+      </div>
+    </div>
+  </section>
+  <hr class="sep" />
+  <section class="totais">
+    <div class="row sub"><span>SUBTOTAL</span><span>R$ 25,00</span></div>
+    
+    
+    <div class="row total-row"><span>TOTAL</span><span>R$ 25,00</span></div>
+  </section>
+  <section class="pagamentos">
+    <div class="sec-title">PAGAMENTOS</div>
+    <div class="pays"><div class="row"><span>CARTÃO DÉBITO</span><span>R$ 25,00</span></div><div class="row pago"><span>TOTAL PAGO</span><span>R$ 0,00</span></div></div>
+  </section>
+  
+  <hr class="sep" />
+  <section class="chave">
+    <div class="sec-title">CHAVE DE ACESSO</div>
+    <div>2326 0865 9573 4000</div><div>0150 6500 1000 0120</div><div>0114 3316 2957</div>
+  </section>
+  
+  <footer class="rodape">
+    <div class="proto">Protocolo: 135250000000001</div><div class="proto">Autorizado pela SEFAZ</div>
+    
+    <div class="thanks">Obrigado pela preferencia!</div>
+    <div class="marca-cds">CDS SISTEMAS</div>
+  </footer>
+</body>
+</html>

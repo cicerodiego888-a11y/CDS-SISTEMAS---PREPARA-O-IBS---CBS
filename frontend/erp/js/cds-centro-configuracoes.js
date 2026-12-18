@@ -10,7 +10,7 @@
     { id: 'empresa', icon: 'fa-building', label: 'Empresa', keywords: 'implantação tipo erp cfop csosn origem cest padrão fiscal empresa validade controlar lote fefo' },
     { id: 'plataformaFiscal', icon: 'fa-university', label: 'Plataforma Fiscal', keywords: 'ambiente produção homologação certificado csc uf sefaz urls qrcode nfc-e nf-e contingência webservices diagnóstico fiscal', fiscal: true },
     { id: 'modulosLicenciados', icon: 'fa-puzzle-piece', label: 'Módulos Licenciados', keywords: 'pdv pedidos expedição faturamento entregas nfe nfce compra fácil marketplace crm invisibilidade' },
-    { id: 'configuracoesPdv', icon: 'fa-shopping-cart', label: 'Configurações do PDV', keywords: 'pdv composição unificar separar automático preço desconto estoque ncm impressão cupom transferência fiscal operacional caixa' },
+    { id: 'configuracoesPdv', icon: 'fa-shopping-cart', label: 'Configurações do PDV', keywords: 'pdv composição unificar separar automático preço desconto estoque ncm impressão cupom transferência fiscal operacional caixa cpf pinpad teclado consumidor' },
     { id: 'motores', icon: 'fa-brain', label: 'Motores Inteligentes', keywords: 'midp miip mib motor busca distribuição pagamentos ativar central entradas assistido automático' },
     { id: 'equipamentos', icon: 'fa-cash-register', label: 'Equipamentos', keywords: 'tef pinpad equipamento' },
     { id: 'integracoes', icon: 'fa-plug', label: 'Integrações', keywords: 'pix tef pinpad automação bancária' },
@@ -931,6 +931,34 @@
           </div>
         `, 'cupom impressão imprimir pdv fiscal super usuário vias')}
 
+        <h3 class="cds-cfg-pane__section mt-4 mb-2">Identificação do consumidor</h3>
+        ${card('<i class="fas fa-id-card"></i> Solicitar CPF no início da venda', `
+          <p class="cds-cfg-hint mb-3">
+            Somente <strong>Super Usuário (proprietário)</strong>.
+            Quando marcado, o PDV solicita o CPF antes dos produtos.
+            Uma única informação alimenta o campo fiscal <code>cpf_cnpj_nota</code> (NFC-e).
+            Modalidades: <strong>PinPad</strong> (Destaxa) ou <strong>Teclado</strong> (operador).
+          </p>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="cfgPdvSolicitarCpfConsumidor"
+              data-cfg-search="cpf pinpad teclado consumidor início venda">
+            <label class="form-check-label" for="cfgPdvSolicitarCpfConsumidor">
+              Solicitar CPF no início da venda
+            </label>
+          </div>
+          <label class="form-label" for="cfgPdvCpfModalidade">Forma de coleta</label>
+          <select class="form-select" id="cfgPdvCpfModalidade" disabled
+            data-cfg-search="cpf pinpad teclado modalidade">
+            <option value="PINPAD">PinPad</option>
+            <option value="TECLADO">Teclado</option>
+          </select>
+          <div class="cds-cfg-actions mt-2">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSalvarPdvSolicitarCpf">
+              <i class="fas fa-save"></i> Salvar
+            </button>
+          </div>
+        `, 'cpf pinpad teclado consumidor início venda super usuário')}
+
         <h3 class="cds-cfg-pane__section mt-4 mb-2">Comportamento Fiscal</h3>
         ${card('<i class="fas fa-file-invoice-dollar"></i> Operação fiscal no PDV', `
           <p class="cds-cfg-hint mb-0">
@@ -1098,6 +1126,63 @@
     }).catch(() => {
       sel.value = 'DESATIVADO';
     });
+  }
+
+  function sincronizarUiCpfConsumidor() {
+    const chk = document.getElementById('cfgPdvSolicitarCpfConsumidor');
+    const sel = document.getElementById('cfgPdvCpfModalidade');
+    if (!chk || !sel) return;
+    sel.disabled = !chk.checked;
+  }
+
+  function hidratarSolicitarCpfConsumidorPdv() {
+    const chk = document.getElementById('cfgPdvSolicitarCpfConsumidor');
+    const sel = document.getElementById('cfgPdvCpfModalidade');
+    if (!chk || !sel) return;
+    const api = typeof API_URL !== 'undefined' ? API_URL : '/api';
+    fetch(`${api}/configuracoes/pdv_solicitar_cpf_consumidor`, {
+      headers: headersCfgApi()
+    }).then((r) => r.ok ? r.json() : { solicitar: false, modalidade: 'PINPAD' }).then((data) => {
+      chk.checked = data && data.solicitar === true;
+      sel.value = data && data.modalidade === 'TECLADO' ? 'TECLADO' : 'PINPAD';
+      sincronizarUiCpfConsumidor();
+    }).catch(() => {
+      chk.checked = false;
+      sel.value = 'PINPAD';
+      sincronizarUiCpfConsumidor();
+    });
+    chk.addEventListener('change', sincronizarUiCpfConsumidor);
+  }
+
+  async function salvarSolicitarCpfConsumidorPdv() {
+    const chk = document.getElementById('cfgPdvSolicitarCpfConsumidor');
+    const sel = document.getElementById('cfgPdvCpfModalidade');
+    if (!chk || !sel) return;
+    const api = typeof API_URL !== 'undefined' ? API_URL : '/api';
+    try {
+      const resp = await fetch(`${api}/configuracoes/pdv_solicitar_cpf_consumidor`, {
+        method: 'PUT',
+        headers: headersCfgApi(),
+        body: JSON.stringify({
+          solicitar: chk.checked === true,
+          modalidade: sel.value === 'TECLADO' ? 'TECLADO' : 'PINPAD'
+        })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.error || data.erro || 'Não foi possível salvar.');
+      }
+      chk.checked = data.solicitar === true;
+      sel.value = data.modalidade === 'TECLADO' ? 'TECLADO' : 'PINPAD';
+      sincronizarUiCpfConsumidor();
+      if (typeof global.showNotification === 'function') {
+        global.showNotification(data.message || 'Configuração de CPF salva.', 'success');
+      }
+    } catch (err) {
+      if (typeof global.showNotification === 'function') {
+        global.showNotification(err.message || 'Erro ao salvar configuração.', 'danger');
+      }
+    }
   }
 
   async function salvarExigirNcmCadastroPdv() {
@@ -1854,6 +1939,10 @@
     hidratarExigirNcmCadastroPdv();
     document.getElementById('btnSalvarPdvExigirNcmCadastro')?.addEventListener('click', () => {
       void salvarExigirNcmCadastroPdv();
+    });
+    hidratarSolicitarCpfConsumidorPdv();
+    document.getElementById('btnSalvarPdvSolicitarCpf')?.addEventListener('click', () => {
+      void salvarSolicitarCpfConsumidorPdv();
     });
     hidratarImprimirCupomPdv();
     document.getElementById('btnSalvarPdvImprimirCupom')?.addEventListener('click', () => {

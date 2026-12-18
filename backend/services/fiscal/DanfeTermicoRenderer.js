@@ -253,6 +253,8 @@ function montarLinhasDanfeTermico(dados = {}) {
     quebrarTexto(String(dados.informacoesAdicionais), cols).forEach(push);
   }
   linhas.push(centralizar('Obrigado pela preferencia!', cols));
+  linhas.push('');
+  linhas.push(centralizar('CDS SISTEMAS', cols));
 
   return linhas.flatMap((l) => String(l ?? '').split('\n')).flatMap((texto) => {
     if (texto.length <= cols) return [padRight(texto, cols)];
@@ -453,6 +455,14 @@ function montarHtmlTermico(linhas, dados = {}) {
     }
     .proto, .info { font-size: 10px; line-height: 1.2; overflow-wrap: anywhere; }
     .thanks { font-size: 11px; font-weight: 800; line-height: 1.2; }
+    .marca-cds {
+      text-align: center;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      line-height: 1.2;
+      margin-top: 1.6mm;
+    }
     .homolog { font-size: 10px; font-weight: 800; line-height: 1.2; margin-top: 0.4mm; }
     body.danfe-termico-58 .fantasia { font-size: 13px; }
     body.danfe-termico-58 .razao { font-size: 10px; }
@@ -467,6 +477,7 @@ function montarHtmlTermico(linhas, dados = {}) {
     body.danfe-termico-58 .pays,
     body.danfe-termico-58 .sub,
     body.danfe-termico-58 .thanks { font-size: 9px; }
+    body.danfe-termico-58 .marca-cds { font-size: 8px; margin-top: 1.2mm; }
     body.danfe-termico-58 .doc-title,
     body.danfe-termico-58 .total-row { font-size: 12px; }
     body.danfe-termico-58 .sec-title { font-size: 10px; }
@@ -520,6 +531,7 @@ function montarHtmlTermico(linhas, dados = {}) {
     ${protocolo}
     ${info}
     <div class="thanks">Obrigado pela preferencia!</div>
+    <div class="marca-cds">CDS SISTEMAS</div>
   </footer>
 </body>
 </html>`;

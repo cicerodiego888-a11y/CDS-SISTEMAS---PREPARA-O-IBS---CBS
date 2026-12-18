@@ -1727,6 +1727,7 @@ async function imprimirComprovanteTEFFisico(transacaoId, tipo) {
             ? 'lojista (2ª via)'
             : 'todas as vias';
     try {
+        // TEF-IMPRESSÃO-01 — mesma impressora de cupom do PDV (Electron), sem ESC/POS USB.
         const printResponse = await fetch(`${API_URL}/impressao/tef`, {
             method: 'POST',
             headers: {
@@ -1739,7 +1740,46 @@ async function imprimirComprovanteTEFFisico(transacaoId, tipo) {
             })
         });
         const printData = await printResponse.json().catch(() => ({}));
-        if (!printResponse.ok) {
+
+        // Fallback: se o backend devolveu HTML (sem Electron no processo API), imprime no renderer.
+        if (
+            printData
+            && Array.isArray(printData.etapas)
+            && printData.etapas.some((e) => e && e.html)
+            && (
+                printData.codigo === 'SEM_IMPRESSORA_CUPOM'
+                || printData.motor === 'html'
+                || (printResponse.ok !== true && window.electronAPI?.imprimirDANFESilencioso)
+            )
+        ) {
+            const deviceName = typeof obterDeviceNameImpressoraCupom === 'function'
+                ? await obterDeviceNameImpressoraCupom()
+                : null;
+            if (!deviceName || !window.electronAPI?.imprimirDANFESilencioso) {
+                throw new Error(
+                    printData.error
+                    || 'Impressora de cupom indisponível para reimpressão TEF.'
+                );
+            }
+            for (const etapa of printData.etapas) {
+                if (!etapa || !etapa.html) continue;
+                if (tipo === 'cliente' && etapa.id === 'loja') continue;
+                if (tipo === 'loja' && etapa.id === 'cliente') continue;
+                const r = await window.electronAPI.imprimirDANFESilencioso(etapa.html, deviceName);
+                if (r && r.sucesso === false) {
+                    throw new Error(r.motivo || 'Falha na impressão da via TEF.');
+                }
+            }
+            if (typeof showNotification === 'function') {
+                showNotification(
+                    `Reimpressão TEF (${rotuloTipo}) concluída na impressora de cupom.`,
+                    'success'
+                );
+            }
+            return;
+        }
+
+        if (!printResponse.ok || printData.sucesso !== true) {
             throw new Error(
                 printData.error
                 || printData.mensagem
@@ -1752,10 +1792,10 @@ async function imprimirComprovanteTEFFisico(transacaoId, tipo) {
         }
 
         if (typeof showNotification === 'function') {
-            showNotification(
-                `Reimpressão TEF (${rotuloTipo}) enviada à impressora.`,
-                'success'
-            );
+            const msg = printData.pendencia
+                ? `Reimpressão TEF (${rotuloTipo}) parcial — verifique a impressora.`
+                : `Reimpressão TEF (${rotuloTipo}) concluída na impressora de cupom.`;
+            showNotification(msg, printData.pendencia ? 'warning' : 'success');
         }
     } catch (error) {
         console.error('Erro ao imprimir comprovante TEF:', error);

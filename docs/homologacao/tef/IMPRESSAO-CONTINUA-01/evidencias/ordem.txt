@@ -1,0 +1,4 @@
+1. VIA ESTABELECIMENTO
+2. VIA PORTADOR
+3. DANFE NFC-e
+Impressora: impressora_cupom (PDV/Electron)

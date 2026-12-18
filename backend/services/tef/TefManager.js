@@ -539,14 +539,40 @@ class TefManager {
       );
       const semOutrasPendencias = execucaoAutorizada
         && linhasParaBloqueio.every((linha) => String(linha.id) === transactionId);
+      // DESTAXA-CPF-09 — coleta administrativa: permit tipado por identidade cpf-coleta:
+      // sem tef_transacoes; bloqueado se houver pendências financeiras.
+      const {
+        INTENT_PURPOSE_CPF_COLETA,
+        intentCpfColetaValido,
+        ehIdentidadeCpfColeta
+      } = require('./tefNativeHostIntentCpf');
+      const execucaoAutorizadaCpf = Boolean(
+        transactionId
+        && ehIdentidadeCpfColeta(transactionId)
+        && intentCpfColetaValido(intent, transactionId)
+        && this._emExecucao.has(transactionId)
+        && Array.isArray(intent?.allowedOperations)
+        && intent.allowedOperations.includes(operation)
+        && ['TX_START', 'TX_CONTINUE', 'TX_FINALIZE'].includes(operation)
+        && intent?.purpose === INTENT_PURPOSE_CPF_COLETA
+        && linhasParaBloqueio.length === 0
+      );
+      // Isolamento: intent CPF nunca emite permit financeiro e vice-versa.
       const bootstrapId = crypto.randomBytes(16).toString('hex');
-      const permit = semOutrasPendencias
-        ? {
+      let permit = null;
+      if (semOutrasPendencias && !ehIdentidadeCpfColeta(transactionId)) {
+        permit = {
           permitId: bootstrapId,
           operation,
           transactionId
-        }
-        : null;
+        };
+      } else if (execucaoAutorizadaCpf) {
+        permit = {
+          permitId: bootstrapId,
+          operation,
+          transactionId
+        };
+      }
       const { permitExcluiIdentidade } = require('./tefBootstrapBloqueio');
       const blockedIdentities = linhasParaBloqueio
         .filter((linha) => !permitExcluiIdentidade(permit, linha))
@@ -3896,6 +3922,90 @@ class TefManager {
       return await ciclo.adapter.reimprimirComprovante(transacaoId, tipo, opcoes || {});
     } catch (error) {
       return Promise.reject(error);
+    }
+  }
+
+  /**
+   * DESTAXA-CPF-02/09 — coleta CPF PinPad (Novo Fluxo) sob envelope Native Host
+   * com identidade não financeira `cpf-coleta:*`. Não cria pagamento/NSU/tef_transacoes.
+   */
+  async coletarCpfPinpad(opcoes = {}) {
+    const {
+      mintIdentidadeCpfColeta,
+      INTENT_PURPOSE_CPF_COLETA,
+      OPERACOES_TX_CPF
+    } = require('./tefNativeHostIntentCpf');
+
+    const identidadeInformada = opcoes && opcoes.transactionId != null
+      ? String(opcoes.transactionId)
+      : (opcoes && opcoes.identidadeCpfColeta != null ? String(opcoes.identidadeCpfColeta) : '');
+    const {
+      ehIdentidadeCpfColeta
+    } = require('./tefNativeHostIntentCpf');
+    const identidade = (identidadeInformada && ehIdentidadeCpfColeta(identidadeInformada))
+      ? identidadeInformada
+      : mintIdentidadeCpfColeta();
+
+    try {
+      const envelope = await this.runWithNativeHostIntent({
+        transactionId: identidade,
+        allowedOperations: [...OPERACOES_TX_CPF],
+        purpose: INTENT_PURPOSE_CPF_COLETA,
+        operacaoDestaxa: 'CPF'
+      }, async () => {
+        const adapter = await obterAdapter();
+        if (!adapter || typeof adapter.coletarCpfPinpad !== 'function') {
+          return {
+            sucesso: false,
+            cpf: null,
+            codigo: 'DESTAXA_CPF_ADAPTER_AUSENTE',
+            mensagem: 'Adapter Destaxa não oferece coleta CPF PinPad.',
+            financialState: 'UNCHANGED',
+            geraNsuFinanceiro: false,
+            geraPagamento: false,
+            dllChamada: false,
+            identidadeCpfColeta: identidade
+          };
+        }
+        return adapter.coletarCpfPinpad({
+          ...(opcoes || {}),
+          transactionId: identidade,
+          identidadeCpfColeta: identidade
+        });
+      });
+
+      if (envelope && envelope.ok === false && envelope.codigo === 'TEF_EM_EXECUCAO') {
+        return {
+          sucesso: false,
+          cpf: null,
+          codigo: 'DESTAXA_CPF_EM_EXECUCAO',
+          mensagem: envelope.mensagem || 'Coleta CPF já em execução para esta identidade.',
+          financialState: 'UNCHANGED',
+          geraNsuFinanceiro: false,
+          geraPagamento: false,
+          dllChamada: false,
+          identidadeCpfColeta: identidade
+        };
+      }
+
+      return {
+        ...(envelope && typeof envelope === 'object' ? envelope : {}),
+        identidadeCpfColeta: identidade,
+        geraNsuFinanceiro: false,
+        geraPagamento: false
+      };
+    } catch (error) {
+      return {
+        sucesso: false,
+        cpf: null,
+        codigo: error.codigo || 'DESTAXA_CPF_ERRO',
+        mensagem: error.message || 'Falha na coleta CPF PinPad.',
+        financialState: 'UNCHANGED',
+        geraNsuFinanceiro: false,
+        geraPagamento: false,
+        dllChamada: false,
+        identidadeCpfColeta: identidade
+      };
     }
   }
 

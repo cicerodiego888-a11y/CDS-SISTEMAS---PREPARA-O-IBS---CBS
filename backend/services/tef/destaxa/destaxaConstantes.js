@@ -114,14 +114,28 @@ function inspecionarGateFinanceiro(ambiente = process.env) {
 /**
  * Allowlist do gate financeiro global (DESTAXA_REAL_TRANSACTION_ENABLED=1).
  * PIX Destaxa NÃO entra aqui — usa permit TEF-28 tipado PIX (ISSUED).
+ * CPF NÃO entra aqui — coleta administrativa (OPERACOES_COLETA_PERMITIDAS).
  */
 const OPERACOES_REAIS_PERMITIDAS = Object.freeze(['CRT']);
 
 /**
+ * DESTAXA-CPF-02 — allowlist de coleta PinPad (não financeira).
+ * Autoriza operação CPF no Novo Fluxo; não gera NSU/pagamento.
+ */
+const OPERACOES_COLETA_PERMITIDAS = Object.freeze(['CPF']);
+
+/**
  * Operações reais suportadas pelo adapter com controle explícito.
  * PIX: somente via permit TEF-28 tipado (nunca reutiliza permit CRT).
+ * CPF: coleta PinPad (OPERACOES_COLETA_PERMITIDAS), não pagamento.
  */
-const OPERACOES_REAIS_SUPORTADAS = Object.freeze(['CRT', 'PIX']);
+const OPERACOES_REAIS_SUPORTADAS = Object.freeze(['CRT', 'PIX', 'CPF']);
+
+/** True se a operação pode passar pelo orquestrador com gate real (financeiro ou coleta). */
+function operacaoDllPermitidaNoGate(operacao) {
+  const op = String(operacao || '').trim().toUpperCase();
+  return OPERACOES_REAIS_PERMITIDAS.includes(op) || OPERACOES_COLETA_PERMITIDAS.includes(op);
+}
 
 /**
  * Tipos de coleta do RTF §3 (Digital Pagar - PIX) além do Anexo I básico.
@@ -392,6 +406,8 @@ module.exports = {
   transacaoRealHabilitada,
   inspecionarGateFinanceiro,
   OPERACOES_REAIS_PERMITIDAS,
+  OPERACOES_COLETA_PERMITIDAS,
+  operacaoDllPermitidaNoGate,
   OPERACOES_REAIS_SUPORTADAS,
   TIPOS_DADO_COLETA_PIX_QR,
   VALOR_HOMOLOGACAO_CENTAVOS,

@@ -34,8 +34,38 @@ const {
 const {
   calcularDistribuicaoFiscalOficial
 } = require('./calcularDistribuicaoFiscalOficial');
+const {
+  normalizarCpfCnpjNotaPersistencia,
+  decidirSincronizacaoCpfAntesEmissao
+} = require('../pdv/pdvCpfConsumidorLogica');
 
 const STATUS_AGUARDANDO = 'aguardando_pagamento';
+
+/**
+ * DESTAXA-CPF-12 — grava CPF/CNPJ na venda pendente antes da NFC-e (sem sobrescrever outro doc).
+ */
+async function sincronizarCpfConsumidorAntesEmissao({
+  vendaId,
+  body,
+  vendaRow,
+  runAsyncFn
+}) {
+  const decisao = decidirSincronizacaoCpfAntesEmissao({
+    cpfAtualVenda: vendaRow && vendaRow.cpf_cnpj_nota,
+    cpfBody: body && body.cpf_cnpj_nota
+  });
+  if (!decisao.aplicar || !decisao.valor) {
+    return vendaRow;
+  }
+  await runAsyncFn(
+    `UPDATE vendas
+     SET cpf_cnpj_nota = ?
+     WHERE id = ?
+       AND (cpf_cnpj_nota IS NULL OR trim(cpf_cnpj_nota) = '')`,
+    [decisao.valor, vendaId]
+  );
+  return { ...vendaRow, cpf_cnpj_nota: decisao.valor };
+}
 
 function flagVerdadeira(valor) {
   if (valor === true || valor === 1) return true;
@@ -683,7 +713,7 @@ async function confirmarFechamentoMultiTefSequencial(req, res, deps = {}) {
   try {
     const venda = await getAsync(
       `SELECT id, codigo, total, desconto, status, status_pagamento, valor_fiscal,
-              valor_nao_fiscal, forma_pagamento, tef_transacao_id,
+              valor_nao_fiscal, forma_pagamento, tef_transacao_id, cpf_cnpj_nota,
               idempotency_response_json, caixa_sessao_id, caixa_id, terminal_id, operador_id
        FROM vendas WHERE id = ?`,
       [vendaId]
@@ -735,9 +765,9 @@ async function confirmarFechamentoMultiTefSequencial(req, res, deps = {}) {
     await beginImmediateSafe();
     restaurarContextoTxChamador();
     try {
-      const vendaAtual = await getAsync(
+      let vendaAtual = await getAsync(
         `SELECT id, codigo, total, desconto, status, status_pagamento, valor_fiscal,
-                valor_nao_fiscal, forma_pagamento, tef_transacao_id,
+                valor_nao_fiscal, forma_pagamento, tef_transacao_id, cpf_cnpj_nota,
                 idempotency_response_json
          FROM vendas WHERE id = ?`,
         [vendaId]
@@ -764,6 +794,13 @@ async function confirmarFechamentoMultiTefSequencial(req, res, deps = {}) {
           statusCode: 409
         });
       }
+      // DESTAXA-CPF-12 — CPF da confirmação entra na venda antes da NFC-e.
+      vendaAtual = await sincronizarCpfConsumidorAntesEmissao({
+        vendaId,
+        body: req.body || {},
+        vendaRow: vendaAtual,
+        runAsyncFn: runAsync
+      });
       const cachedAtual = parseRespostaIdempotente(vendaAtual.idempotency_response_json) || {};
       const stampAtual = lerStampComposicaoSequencial(cachedAtual);
       if (!stampAtual.protecao_ativa || cachedAtual.composicao_sequencial_valida !== true) {
@@ -1529,9 +1566,8 @@ async function persistirAguardandoTef(req, res) {
 
     const idem = req.__vendaIdempotencia || null;
     const emitirFiscalIntent = resolverIntencaoEmitirFiscal({ body });
-    const cpfCnpjNota = emitirFiscalIntent
-      ? String(body.cpf_cnpj_nota || '').replace(/\D/g, '') || null
-      : null;
+    // DESTAXA-CPF-12 / CPF-04 — persiste CPF quando informado (NFC-e usa no fluxo fiscal).
+    const cpfCnpjNota = normalizarCpfCnpjNotaPersistencia(body.cpf_cnpj_nota);
 
     // COR-06: serialização pela autoridade da conexão singleton (não mutex local).
     {
@@ -1790,9 +1826,10 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
   }
 
   try {
-    const venda = await getAsync(
+    let venda = await getAsync(
       `SELECT id, codigo, total, desconto, status, status_pagamento, valor_fiscal,
-              valor_nao_fiscal, forma_pagamento, tef_transacao_id, idempotency_response_json
+              valor_nao_fiscal, forma_pagamento, tef_transacao_id, cpf_cnpj_nota,
+              idempotency_response_json
        FROM vendas WHERE id = ?`,
       [vendaId]
     );
@@ -2031,6 +2068,14 @@ async function confirmarPagamentoTef(req, res, deps = {}) {
     await beginImmediateSafe();
     restaurarContextoTxChamador();
     try {
+      // DESTAXA-CPF-12 — CPF da confirmação entra na venda antes da NFC-e.
+      venda = await sincronizarCpfConsumidorAntesEmissao({
+        vendaId,
+        body,
+        vendaRow: venda,
+        runAsyncFn: runAsync
+      });
+
       const upd = await runAsync(
         `UPDATE vendas
          SET status = 'concluida',
@@ -2680,6 +2725,7 @@ module.exports = {
   resolverIntencaoEmitirFiscal,
   parseRespostaIdempotente,
   aplicarEmissaoFiscalAposConfirmacaoTef,
+  sincronizarCpfConsumidorAntesEmissao,
   ehContratoPersistenciaSequencial,
   lerStampComposicaoSequencial,
   mesclarPreservandoStamp,

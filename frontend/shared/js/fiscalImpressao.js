@@ -255,6 +255,14 @@ function montarHtmlCupomNaoFiscal(vendaId, venda, total, desconto) {
   .item { margin: 0 0 0.8mm; width: 100%; }
   .item-nome { font-weight: 700; }
   .total .rotulo, .total .valor { font-size: ${estreito ? '12px' : '16px'}; font-weight: 700; }
+  .marca-cds {
+    text-align: center;
+    font-weight: 800;
+    font-size: ${estreito ? '8px' : '9px'};
+    letter-spacing: 0.4px;
+    line-height: 1.2;
+    margin-top: 1.6mm;
+  }
 </style>
 </head>
 <body class="cupom-nao-fiscal-${papelMm}">
@@ -277,6 +285,7 @@ ${clienteNome ? `<div class="txt">Cliente: ${escapeHtmlCupom(clienteNome)}</div>
 <div class="aviso">ESTE COMPROVANTE NÃO POSSUI VALOR FISCAL</div>
 <div class="aviso">OBRIGADO PELA PREFERÊNCIA!</div>
 <div class="aviso">VOLTE SEMPRE.</div>
+<div class="marca-cds">CDS SISTEMAS</div>
 </main>
 </body>
 </html>`;
@@ -442,6 +451,28 @@ async function imprimirDANFEFiscal(vendaId, opcoes) {
 
         const automatico = !!(opcoes && opcoes.automatico);
         const reimpressao = !!(opcoes && opcoes.reimpressao) || (!automatico && deveEnviarCupomParaImpressora(opcoes));
+
+        // TEF-IMPRESSÃO-01 — sequência contínua lojista→portador→DANFE na mesma impressora.
+        const Cont = window.ImpressaoContinuaTefDanfe;
+        if (
+            automatico
+            && !reimpressao
+            && Cont
+            && typeof Cont.temSessaoPendenteDanfe === 'function'
+            && Cont.temSessaoPendenteDanfe(vendaId)
+            && typeof Cont.aposNfceAutorizada === 'function'
+        ) {
+            const seq = await Cont.aposNfceAutorizada({
+                vendaId,
+                htmlDanfe: htmlCupom
+            });
+            console.log('[IMPRESSAO-CONTINUA] sequência pós-NFC-e', seq && seq.codigo);
+            if (seq && seq.ok) {
+                return;
+            }
+            // Falha parcial: ainda apresenta DANFE na tela para o operador (sem forçar reprint das vias).
+        }
+
         await apresentarCupomNaTela(htmlCupom, htmlCupom, {
             tipo: 'FISCAL',
             vendaId,
